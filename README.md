@@ -56,7 +56,7 @@ Harbor is made for a computer with a mouse and keyboard. It saves by itself in y
 
 ## הסבר בעברית
 
-**Harbor** הוא משחק ניהול נמל בתלת-ממד, שרץ ישר בדפדפן. לא צריך להתקין כלום, והוא חינם.
+המשחק **Harbor** הוא משחק ניהול נמל בתלת-ממד, שרץ ישר בדפדפן. לא צריך להתקין כלום, והוא חינם.
 
 ### [◀ לשחק עכשיו](https://userdesaley.github.io/harbor/)
 
