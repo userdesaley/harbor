@@ -1,5 +1,7 @@
 # Harbor
 
+**[Play now](https://userdesaley.github.io/harbor/)** in your browser. Nothing to install.
+
 A harbor management game for the browser. You start with a debt, a broken dock and one bad boat, and work up to the Grand Harbor. Every morning brings a page with the choices of the day: which trips to take, whom to welcome, and what to do when Vivian comes for your best trips. Three.js, plain ES modules, no build step, no internet needed. In English and Hebrew: switch on the title screen or in Settings, page Play.
 
 ## Start
