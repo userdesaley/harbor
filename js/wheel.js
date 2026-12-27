@@ -1,0 +1,68 @@
+// You at the wheel: takes the keys, moves the boat through begin.js, and draws the rings and the arrow that show the way.
+import * as THREE from 'three';
+import { HULLS } from './layout.js';
+import { berthPose } from './nav.js';
+import { groundHeight } from './terrain.js';
+import { Helm, JOBS, NOTES } from './begin.js';
+
+const GOLD = new THREE.Color('#ffd24a'), GREEN = new THREE.Color('#5fe08a');
+
+export class Wheel {
+  constructor(scene, app) {
+    this.app = app; this.keys = { go: 0, turn: 0 }; this.pads = { go: 0, turn: 0 }; this.H = null; this.others = []; this.time = 0; this.now = { go: 0, turn: 0 }; this.bump = -1;
+    const basic = o => new THREE.MeshBasicMaterial({ color: '#ffd24a', transparent: true, fog: false, toneMapped: false, ...o });
+    this.ring = new THREE.Mesh(new THREE.TorusGeometry(1, 0.035, 8, 48).rotateX(Math.PI / 2), basic({ opacity: 0.95 }));
+    const wall = new THREE.CylinderGeometry(1, 1, 1, 48, 1, true).translate(0, 0.5, 0), n = wall.attributes.position.count, c = new Float32Array(n * 4);
+    for (let i = 0; i < n; i++) { c[i * 4] = c[i * 4 + 1] = c[i * 4 + 2] = 1; c[i * 4 + 3] = wall.attributes.position.getY(i) > 0.5 ? 0 : 0.45; }
+    wall.setAttribute('color', new THREE.BufferAttribute(c, 4));
+    this.wall = new THREE.Mesh(wall, basic({ vertexColors: true, depthWrite: false, side: THREE.DoubleSide }));
+    const s = new THREE.Shape(); s.moveTo(0, 2.2); s.lineTo(1.5, 0); s.lineTo(0.55, 0); s.lineTo(0.55, -1.8); s.lineTo(-0.55, -1.8); s.lineTo(-0.55, 0); s.lineTo(-1.5, 0); s.closePath();
+    this.arrow = new THREE.Mesh(new THREE.ExtrudeGeometry(s, { depth: 0.25, bevelEnabled: false }).rotateX(Math.PI / 2), basic({ opacity: 0.95 }));   // the point looks along +z
+    this.group = new THREE.Group(); this.group.add(this.ring, this.wall, this.arrow); this.group.visible = false; for (const m of this.group.children) m.frustumCulled = false; scene.add(this.group);
+  }
+  get on() { return !!this.H; }
+
+  start(job) {
+    const { app } = this, { sim } = app; if (!sim.sail(job)) return app.ui.refuse(sim.whyNotSail(job));
+    const b = sim.s.boats[0]; this.H = new Helm(job, b.berth, berthPose(b.berth, b.type), groundHeight);
+    sim.helm.pose = { x: this.H.x, z: this.H.z, h: this.H.h, v: 0 }; this.keys.go = this.keys.turn = this.pads.go = this.pads.turn = 0; this.bump = -1;
+    app.select(null); app.ui.closeDrawer(false); app.setSpeed(1); app.cam.stop(); app.riding = true; this.pose = { x: 0, y: 0, z: 0, h: this.H.h, top: 4 };
+    app.cam.ride(() => this.H && this.eye()); app.cam.look.dist = 2.3; app.play('horn'); app.ui.dirty = true; return true;
+  }
+  // The camera turns a little later than the boat, and stands still while she backs out.
+  eye() { const p = this.app.fleet.pose(this.app.sim.helm?.boat); if (!p) return null; const o = this.pose; o.x = p.x; o.z = p.z; o.y = 0; return o; }
+  stop() { this.H = null; this.group.visible = false; this.app.stopFollow(); }
+  tow() {
+    const { app } = this; if (!this.H) return; const calm = this.H.hearts; this.stop(); app.sim.land({ hearts: calm, towed: true });
+  }
+
+  update(dt) {
+    const { app } = this, { sim } = app; this.time += dt;
+    if (!this.H) return; if (!sim.helm) return this.stop();                          // another harbor was loaded
+    if (!sim.speed || app.ui.dialogOpen()) return;
+    const H = this.H, k = this.now, others = this.others; k.go = this.keys.go || this.pads.go; k.turn = this.keys.turn || this.pads.turn; others.length = 0;
+    for (const v of sim.s.visitors) { const p = app.fleet.pose(v.id); if (p && p.vis) others.push({ x: p.x, z: p.z, r: HULLS[v.type].len * 0.4 }); }
+    let ev = ''; for (let i = 0; i < 2 && ev !== 'done'; i++) ev = H.step(dt / 2, k, others) || ev;
+    const q = sim.helm.pose; q.x = H.x; q.z = H.z; q.h = H.h; q.v = H.v;
+    const o = this.pose, d = Math.atan2(Math.sin(H.h - o.h), Math.cos(H.h - o.h)); o.h += d * (1 - Math.exp(-dt * (H.phase === 'launch' ? 1.6 : 3.2)));
+    if (ev === 'ring' || ev === 'full') app.play('find');
+    if (ev === 'full') app.ui.toast('The net is full. Bring her home.'); else if (ev === 'free') app.ui.toast(NOTES.free);
+    else if (ev === 'bump') { app.play('error'); this.bump = (this.bump + 1) % NOTES.bump.length; app.ui.toast(NOTES.bump[this.bump], true); }
+    else if (ev === 'moored') app.play('horn');
+    if (ev) app.ui.dirty = true;
+    if (ev === 'done') { const hearts = H.hearts; this.stop(); sim.land({ hearts }); return; }
+    this.draw();
+  }
+  draw() {
+    const H = this.H, T = H.target(), g = this.group, pulse = this.app.settings.reduce ? 0 : Math.sin(this.time * 3), col = T.berth ? GREEN : GOLD; g.visible = !this.app.photo;
+    const r = T.r * (1 + 0.025 * pulse); this.ring.position.set(T.x, 1.3, T.z); this.ring.scale.set(r, r, r); this.wall.position.set(T.x, 0.2, T.z); this.wall.scale.set(r, T.berth ? 6 : 13, r);
+    for (const m of [this.ring, this.wall, this.arrow]) m.material.color.copy(col);
+    const a = this.arrow, w = H.waypoint(); a.visible = H.phase === 'sail' && Math.hypot(T.x - H.x, T.z - H.z) > T.r * 0.7; a.position.set(H.x, 6.2 + pulse * 0.2, H.z); a.rotation.y = Math.atan2(w.x - H.x, w.z - H.z);
+  }
+  // What the panel shows.
+  info() {
+    const H = this.H, T = H.target(), J = JOBS[H.job], d = Math.hypot(T.x - H.x, T.z - H.z);
+    const text = H.phase === 'launch' ? 'Tomas pushes you off' : H.phase !== 'sail' ? 'Home' : T.berth ? (d < 40 ? 'Slowly now. Touch the green ring to dock' : 'Back to the dock') : T.hold ? (d < T.r ? (Math.abs(H.v) < 3 ? 'The net is filling' : 'Slow down and stop here') : 'To the fishing spot') : H.i + 1 === H.pts.length ? 'Back through the harbor entrance' : H.i ? J.text : 'Out through the harbor entrance';
+    return { label: J.label, text, left: Math.max(0, Math.round((d - T.r) / 5) * 5), hearts: H.hearts, speed: Math.round(Math.abs(H.v) * 1.94), hold: T.hold ? H.hold / T.hold : null };
+  }
+}

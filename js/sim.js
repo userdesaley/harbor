@@ -1,0 +1,1562 @@
+// The rules of the harbor. No page access and no drawing: this file also runs in Node (see tools/bots.mjs).
+// All chance comes from s.rng, so the same seed and the same calls give the same harbor.
+import { BERTHS, BERTH, PLOTS, DESTS, HULLS } from './layout.js';
+import * as N from './nav.js';
+import * as D from './data.js';
+import * as C from './content.js';
+import * as B0 from './begin.js';
+
+const DAY = D.MIN_PER_DAY, HOUR = 60, BLOCK_MIN = 6 * HOUR;   // weather changes every 6 hours at most
+const QUEUE = 30;                                         // minutes a trip usually loses at the harbor entrance
+const SAVE_KEY = 'harbor-save-v2', BROKEN_KEY = 'harbor-save-v2-broken';
+const LEVEL_XP = [0, 0, 6, 15, 30, 50];                    // experience needed for skipper level 1..5
+const SIZE_NAME = { S: 'small', M: 'large', L: 'deep' };
+const PLACE = { bay: 'in Harbor Bay', isle: 'at Lighthouse Isle', shoal: 'on the Fisher Bank', deep: 'on the Deep Grounds', cove: 'at Palm Cay', gull: 'at Gull Island', coast: 'off the coast', ocean: 'on the open ocean', edge: 'at sea' };
+const FLAGGED = ['bay', 'isle', 'shoal', 'deep', 'cove', 'gull'];       // the places Vivian may want
+const BUSY_WHY = { turn: 'She is being prepared for the next trip.', fuel: 'She is refuelling.', repair: 'She is in repair.', refit: 'She is being refitted.' };
+const HELD = { storm: 'Waiting for the storm to pass', night: 'Waiting for morning, 06:00', last: 'Leaves the last good trip', empty: 'Waiting for new good trips', black: 'Waiting until Vivian leaves', guard: 'Stands guard at noon', room: 'Leaves room there for your guard', rest: 'Does not sail there, for Tomas' };
+const RESCUE = ['ask', 'tow', 'limp'];                     // what happens when a boat breaks down: a card, a tug, or home at half speed
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+const round10 = v => Math.round(v / 10) * 10;
+const has = (o, k) => (typeof k === 'string' || typeof k === 'number') && Object.prototype.hasOwnProperty.call(o, k);
+const num = v => typeof v === 'number' && Number.isFinite(v) && Math.abs(v) <= 1e12;
+const emptyLedger = day => ({ day, in: { trips: 0, fish: 0, visitors: 0, contracts: 0, other: 0 }, out: { fuel: 0, repair: 0, wages: 0, upkeep: 0, purchases: 0, interest: 0, other: 0 } });
+const lower = t => t[0].toLowerCase() + t.slice(1);
+const noMarks = () => ({ best: null, worst: null });
+const goods = R => !!R.lots || (!!R.big && !R.pax);       // fish and freight
+const plural = (n, one, many = one + 's') => `${n} ${n === 1 ? one : many}`;
+
+const hhmm = t => { const m = Math.floor(t) % DAY; return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`; };
+export const usd = n => { const v = Math.round(Math.abs(n) || 0); return (n < 0 && v ? '-$' : '$') + String(v).replace(/\B(?=(\d{3})+(?!\d))/g, ','); };
+
+export class Sim {
+  constructor({ storage = null, seed = null } = {}) {
+    this.storage = storage; this.s = null; this.version = 0; this.speed = 0; this.hasSave = false; this.brokenSave = false;
+    this._subs = new Map(); this._movers = []; this._fc = null; this.words = []; this._saveFailed = false;
+    let text = null;
+    try { text = storage ? storage.getItem(SAVE_KEY) : null; } catch { /* storage blocked: start fresh */ }
+    if (text) {
+      const s = readSave(text);
+      if (s) { this.s = s; this.hasSave = true; }
+      else { this.brokenSave = true; try { storage.setItem(BROKEN_KEY, text); } catch { /* cannot keep a copy */ } }
+    }
+    if (!this.s) this.newGame('standard', seed);
+  }
+
+  /* ================= game, clock, events ================= */
+  // hands = true: the beginning "From nothing", see begin.js. The bots and the tests use the ordinary start.
+  newGame(difficulty = 'standard', seed = null, hands = false) {
+    this.helm = null; this.words = [];
+    const first = seed === null || !Number.isFinite(+seed) ? Math.floor(Math.random() * 2147483647) : Math.trunc(+seed) | 0;
+    const now = D.START.minute;
+    const s = this.s = {
+      v: 2, seed: first, rng: first, difficulty: has(D.DIFFICULTY, difficulty) ? difficulty : 'standard',
+      now, money: D.START.money, loan: 0, due: 0, earned: 0, rep: D.START.rep, tier: 1, nextId: 1,
+      boats: [], visitors: [], docks: ['s1'], dockWork: {}, closed: [],
+      plots: PLOTS.map(() => null), weather: [],
+      sea: Object.fromEntries(Object.keys(D.ROUTES).map(r => [r, Math.round(D.ROUTES[r].grow * 1.5)])), strip: {}, black: {},      // good trips waiting, places to take all from today, places where Vivian sits and until when
+      asks: [], picks: 0, tomas: false, door: null, flag: null,
+      fish: { price: D.FISH.base, stock: 0, sellAbove: D.FISH.base },
+      contracts: { offers: [], active: [], done: 0, failed: 0 }, cards: [], rescue: 'ask', crew: [], rival: null, busy: null, wish: null, week: [noWeek()],
+      invest: { gull: null, verran: null }, finale: { stage: 0, left: 0, contracts: 0 }, mods: [],
+      tally: {},                                           // income per route, today first, at most 5 days (Vivian reads it)
+      marks: [noMarks(), noMarks()],                       // the best and the worst thing of today and of yesterday
+      ledger: { today: emptyLedger(1), days: [] }, stats: { trips: 0, lots: 0, visitors: 0, happy: 0, big: 0, turned: 0, deals: 0, incidents: 0, contracts: 0 },
+      guide: { step: 0, off: false }, tips: [], lentAt: null, lastEvent: 0, ended: false, log: [],
+      people: {}, album: {}, sets: [], told: {}, sight: null, show: null, lastTale: 0, lastSight: 0, lastRare: 0, hands: null, past: null,
+    };
+    const b = this._makeBoat('motorboat', 's1.0'); b.name = 'Sandpiper'; b.condition = 80; b.livery = 0; b.nav = { st: 'berth' };
+    s.boats.push(b);
+    s.weather.push({ from: 0, to: 1.5 * DAY, state: 'calm', guess: 'calm', look: 'clear' });
+    this._extendWeather();
+    this._renewCrew(); this._easyOffers(); this._renewOffers();
+    if (hands) B0.begin(this);
+    this.speed = 0; this._fc = null; this.version++;
+    this.emit('reset', {}); this.emit('speed', { speed: 0 });
+  }
+  save() {
+    if (!this.storage) return false;
+    try { this.storage.setItem(SAVE_KEY, JSON.stringify(this.s)); return true; }
+    catch { if (!this._saveFailed) { this._saveFailed = true; this.emit('notice', { text: 'This browser does not allow saving.', kind: 'bad', at: null }); } return false; }
+  }
+  exportText() { return JSON.stringify(this.s); }
+  importText(text) {
+    if (typeof text !== 'string' || !text.trim()) return 'Paste the saved text first.';
+    const s = readSave(text.trim());
+    if (!s) return 'This text is not a complete Harbor save.';
+    this.s = s; this.helm = null; this.words = []; this.speed = 0; this._fc = null; this.version++;
+    this.emit('reset', {}); this.emit('speed', { speed: 0 }); this.save();
+    return '';
+  }
+  setSpeed(v) { if (!D.SPEEDS.includes(v) || v === this.speed) return; this.speed = v; this.emit('speed', { speed: v }); }
+  tick(realSeconds) {
+    if (!this.speed || !(realSeconds > 0) || this.s.hands?.scene) return;       // time stands still while somebody talks
+    this._run(this.speed * N.MIN_PER_SEC * Math.min(0.25, realSeconds), true);
+  }
+  advance(minutes) { if (minutes > 0 && Number.isFinite(minutes)) this._run(minutes, false); }
+  _run(minutes, live) {
+    const s = this.s, target = s.now + minutes;
+    while (Math.floor(s.now) < Math.floor(target)) {
+      s.now = Math.floor(s.now) + 1; this._step(s.now);
+      if (this.s !== s) return;                            // a listener loaded another game
+      if (live && !this.speed) return;                     // a listener paused the game (urgent card)
+    }
+    s.now = target;
+  }
+  on(name, fn) {
+    if (!this._subs.has(name)) this._subs.set(name, new Set());
+    this._subs.get(name).add(fn); return () => this._subs.get(name).delete(fn);
+  }
+  emit(name, data) {
+    this.version++;
+    const set = this._subs.get(name); if (!set) return;
+    for (const fn of [...set]) try { fn(data); } catch (e) { console.error(`Listener for "${name}" failed:`, e); }
+  }
+  _done() { this._guide(); this.version++; this.emit('change', {}); return true; }
+
+  /* ================= chance ================= */
+  rand() {
+    const s = this.s; s.rng = (s.rng + 0x6D2B79F5) | 0;
+    let t = Math.imul(s.rng ^ s.rng >>> 15, 1 | s.rng); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+    return ((t ^ t >>> 14) >>> 0) / 4294967296;
+  }
+  pickOne(list) { return list[Math.floor(this.rand() * list.length)]; }
+  _int(a, b) { return a + Math.floor(this.rand() * (b - a + 1)); }
+  _id(prefix) { return prefix + this.s.nextId++; }
+
+  /* ================= small helpers shared with content.js ================= */
+  say(text, kind = 'info', at = null) { this._log(text, kind); this.emit('notice', { text, kind, at }); }
+  _log(text, kind = 'info') { const L = this.s.log; L.unshift({ t: this.s.now, text, kind }); if (L.length > 40) L.length = 40; }
+  _tip(key) { const s = this.s; if (s.tips.includes(key)) return; s.tips.push(key); this._log(C.TIPS[key]); this.emit('tip', { key, text: C.TIPS[key] }); }
+  // Something new is explained once, in one spoken line, by somebody who would say it.
+  _intro(key) {
+    const s = this.s, I = C.INTROS[key]; if (s.tips.includes(key)) return false; s.tips.push(key);
+    const line = { face: I.who, name: C.CAST[I.who].name, text: typeof I.text === 'function' ? I.text(this) : I.text };
+    this.words.push(line); this._log(`${line.name}: ${line.text}`); this.emit('word', { ...line, intro: key }); return true;
+  }
+  _intros(now) {
+    const s = this.s, h = now / HOUR % 24; if (h < 6 || h > 20) return;
+    const due = { flag: s.flag && !s.flag.let, sea: !s.past || h === 6, storm: s.boats.length > 0 && this.stormAhead(), goals: s.tier >= 2, jobs: s.contracts.offers.some(c => c.aim), guests: s.asks.length > 0,
+      name: s.tier >= 2 && s.rep >= 2 * D.GUESTS.fame, front: s.asks.some(a => has(D.BUILDINGS, a.wish)) || s.plots.filter(p => p && p.level > 0).length >= 2 };
+    for (const k of Object.keys(due)) if (due[k] && this._intro(k)) return;       // one an hour is enough
+  }
+  // Remembers the best and the worst thing of a day. v = what it was worth.
+  _mark(v, text, day = 0) { const m = this.s.marks[day], k = v > 0 ? 'best' : 'worst'; if (v && (!m[k] || Math.abs(v) > Math.abs(m[k].v))) m[k] = { v, text }; }
+  // Above 50 points good news counts for less and less, so a top reputation has to be kept up.
+  repGain(v) { const r = this.s.rep; return v > 0 && r > D.REP.easy ? v * (100 - r) / (100 - D.REP.easy) : v; }
+  addRep(v) { const s = this.s; s.rep = clamp(s.rep + this.repGain(v), 5, 100); }
+  addMod(key, route, value, minutes = null, uses = null) { this.s.mods.push({ key, route, value, until: minutes === null ? null : this.s.now + minutes, uses }); }
+  _factor(key) { let f = 1; for (const m of this.s.mods) if (m.key === key) f *= m.value; return f; }
+  _extra(key, route = null) { let n = 0; for (const m of this.s.mods) if (m.key === key && m.route === route) n += m.value; return n; }
+  wearBoat(b, points) { b.condition = clamp(b.condition - points, 5, 100); }
+  placeName(b) { return PLACE[b.nav.dest] || 'at sea'; }
+
+  // Income. `counts` = part of the lifetime earnings that decide the next tier.
+  earn(category, amount, reason, ref = {}, counts = true) {
+    amount = Math.round(amount); if (!amount) return 0;
+    const s = this.s; s.money += amount; s.ledger.today.in[category] += amount; if (counts) s.earned += amount;
+    this.emit('money', { amount, reason, ...ref }); return amount;
+  }
+  spend(category, amount, reason, ref = {}) {
+    amount = Math.round(amount); if (!amount) return;
+    this.s.money -= amount; this.s.ledger.today.out[category] += amount;
+    this.emit('money', { amount: -amount, reason, ...ref });
+  }
+  // A cost that cannot be refused: what does not fit in the overdraft becomes debt.
+  _bill(category, amount, reason) { this.spend(category, amount, reason); this._spill(); }
+  _spill() { const s = this.s, floor = -this._overdraft(); if (s.money < floor) { s.loan += floor - s.money; s.money = floor; s.due = Math.max(s.due, Math.ceil(s.loan / D.LOAN.parts)); } }
+  _overdraft() { return this.dailyCost() + 500; }
+  _tally(key, amount) { const T = this.s.tally; if (!T[key]) T[key] = [0]; T[key][0] += amount; }
+  _tallySum(key) { return (this.s.tally[key] || []).reduce((a, b) => a + b, 0); }
+
+  /* ================= vessels: looking things up ================= */
+  boat(id) { for (const b of this.s.boats) if (b.id === id) return b; return null; }
+  visitor(id) { for (const v of this.s.visitors) if (v.id === id) return v; return null; }
+  mover(id) { return this.boat(id) || this.visitor(id); }
+  movers() { const M = this._movers, s = this.s; M.length = 0; for (const b of s.boats) M.push(b); for (const v of s.visitors) M.push(v); return M; }
+  day() { return Math.floor(this.s.now / DAY) + 1; }
+  clock() { return hhmm(this.s.now); }
+  _boatAt(berth) { for (const b of this.s.boats) if (b.berth === berth) return b; return null; }
+  _visitorAt(berth) { for (const v of this.s.visitors) if (v.berth === berth) return v; return null; }
+  _berthOpen(id) { const d = BERTH[id]?.dock; return !!d && this.s.docks.includes(d) && !this.s.closed.includes(d); }
+  berths() { return BERTHS.map(b => ({ id: b.id, dock: b.dock, size: b.size, open: this._berthOpen(b.id), boat: this._boatAt(b.id)?.id ?? null, visitor: this._visitorAt(b.id)?.id ?? null })); }
+  _free(b) { return this._berthOpen(b.id) && !this._boatAt(b.id) && !this._visitorAt(b.id); }
+  freeBerths(size) { return BERTHS.filter(b => b.size === size && this._free(b)).map(b => b.id); }
+  freeBerth(size) { return this.freeBerths(size)[0] ?? null; }
+  _idle(b) { return b.nav.st === 'berth' && !b.trip && !b.busy; }
+  _whyBusy(b) {
+    if (!b) return 'That boat is not in your harbor.';
+    if (b.mine) return 'You sail her yourself.';
+    if (b.trip) return b.trip.helps ? 'She is helping another boat.' : 'She is already on a trip.';
+    if (b.nav.st !== 'berth') return 'She is still on her way in.';
+    return b.busy ? BUSY_WHY[b.busy.kind] : '';
+  }
+
+  /* ================= buildings and prices ================= */
+  building(type) { const P = this.s.plots; for (let i = 0; i < P.length; i++) if (P[i] && P[i].type === type) return { plot: i, level: P[i].level }; return null; }
+  level(type) { for (const p of this.s.plots) if (p && p.type === type) return p.level; return 0; }
+  _perk(type, field, none = 0) { const l = this.level(type); return l ? D.BUILDINGS[type][field][l - 1] : none; }
+  contractSlots() { return D.JOBS.slots; }
+  // How many clients ask in the morning. One of them can be chosen.
+  clients() { return this._perk('office', 'clients', D.PAIR.clients); }
+  // A building helps the docks right in front of its plot.
+  front(type, dock) { const b = this.building(type); return !!b && b.level > 0 && has(D.FRONT, dock) && D.FRONT[dock].includes(b.plot); }
+  frontOf(dock) { return has(D.FRONT, dock) ? D.FRONT[dock].map(i => this.s.plots[i]).filter(p => p && p.level > 0).map(p => p.type) : []; }
+  _helps(type, route) { const R = D.ROUTES[route]; return type === 'warehouse' ? goods(R) : type === 'restaurant' ? !!R.pax && route !== 'gull' : type === 'terminal' ? route === 'gull' : type === 'office' && this._forJob(route); }
+  // Does a contract ask for this trip?
+  _forJob(route) { return this.s.contracts.active.some(c => c.kind === 'catch' ? !!D.ROUTES[route].lots : c.route === route); }
+  placement(type, plot) {
+    const good = [], bad = []; if (!has(D.BUILDINGS, type) || !PLOTS[plot]) return { good, bad }; const text = C.FRONT_TEXT[type]; if (!text) return { good: ['Works the same on every plot'], bad };
+    for (const d of Object.keys(D.FRONT)) {
+      if (!D.FRONT[d].includes(plot)) continue; const name = D.DOCKS[d].label, size = BERTHS.find(b => b.dock === d).size, sails = { restaurant: 'makes day trips or charters', terminal: 'sails to the island', warehouse: 'brings fish or freight' }[type];
+      if (sails && !Object.values(D.BOATS).some(T => T.size === size && T.routes.some(r => this._helps(type, r)))) { bad.push(`${name}: no boat there ${sails}`); continue; }
+      good.push(`${name}: ${lower(text)}`); if (!this.s.docks.includes(d)) bad.push(`${name} is not built yet`);
+    }
+    return { good, bad };
+  }
+  price(kind, id) {
+    if (kind === 'boat' && has(D.BOATS, id)) return Math.round(D.BOATS[id].price * (this.level('boatyard') ? D.BUILDINGS.boatyard.buy : 1));
+    if (kind === 'dock' && has(D.DOCKS, id)) return D.DOCKS[id].cost;
+    if (kind === 'building' && has(D.BUILDINGS, id)) { const b = this.building(id); return D.BUILDINGS[id].cost[b ? Math.max(1, b.level) : 0] ?? 0; }
+    return 0;
+  }
+  _refitCost(b) { return Math.round(D.BOATS[b.type].price * 0.25 * (this.level('boatyard') ? D.BUILDINGS.boatyard.refit : 1)); }
+  refuelCost(boatId) { const b = this.boat(boatId); return b ? Math.round(Math.max(0, D.BOATS[b.type].tank - b.fuel) * this._fuelFor(b.berth)) : 0; }
+  _fuelFor(berth) { return this.front('fuel', BERTH[berth].dock) ? 0 : this._fuelPrice(); }
+  _fuelPrice() { return D.FUEL_PRICE * (1 - this._perk('fuel', 'discount')) * this._factor('fuelprice'); }
+  _pointPrice(b) { return D.BOATS[b.type].repair * (1 - this._perk('workshop', 'discount')); }
+  repairCost(boatId) { const b = this.boat(boatId); return b ? Math.round((100 - b.condition) * this._pointPrice(b)) : 0; }
+  resale(boatId) { const b = this.boat(boatId); return b ? round10(D.BOATS[b.type].price * D.BUILDINGS.boatyard.resale * (0.4 + 0.6 * b.condition / 100)) : 0; }
+  _wageOf(type, k) { return Math.round((60 + 40 * k.level) * D.BOATS[type].wage); }
+  wage(boatId) { const b = this.boat(boatId); return b ? this._wageOf(b.type, b.skipper) : 0; }
+  _staff() { let n = 0; for (const p of this.s.plots) if (p && p.level) n += D.BUILDINGS[p.type].staff * p.level; return n; }
+  _dockUpkeep() { let n = 0; for (const d of this.s.docks) if (!this.s.closed.includes(d)) n += D.DOCKS[d].upkeep; return n; }
+  dailyCost() { let n = this._staff() + this._dockUpkeep(); for (const b of this.s.boats) n += this._wageOf(b.type, b.skipper) + D.BOATS[b.type].upkeep; return n; }
+  // What the next 06:00 will take, as things stand now. For the Money panel.
+  nextBill() { const s = this.s, wages = s.boats.reduce((n, b) => n + this._wageOf(b.type, b.skipper), 0), upkeep = this.dailyCost() - wages, loan = Math.min(s.due, s.loan); return { wages, upkeep, loan, sum: wages + upkeep + loan }; }
+  // Running result of a day. Purchases, grants and boat sales are left out, so the figure shows what the harbor itself earns.
+  _result(l) { return l.in.trips + l.in.fish + l.in.visitors + l.in.contracts - l.out.fuel - l.out.repair - l.out.wages - l.out.upkeep - l.out.interest - l.out.other; }
+  netPerDay() {
+    const days = this.s.ledger.days.slice(0, 3), list = days.length ? days : [this.s.ledger.today];
+    let n = 0; for (const l of list) n += this._result(l);
+    return Math.round(n / list.length);
+  }
+  fuelPerDay() { const days = this.s.ledger.days.slice(0, 3); let n = 0; for (const l of days) n += l.out.fuel; return days.length ? Math.round(n / days.length) : 0; }
+  loanOffer() { const get = D.LOAN.offer[this.s.tier], back = Math.round(get * D.LOAN.cost); return { get, back, part: Math.ceil(back / D.LOAN.parts), parts: D.LOAN.parts }; }
+
+  /* ================= routes ================= */
+  // Good trips that come back to a place every morning.
+  grows(route) {
+    if (!has(D.ROUTES, route)) return 0;
+    const s = this.s, V = s.invest; let g = D.ROUTES[route].grow + (s.rival && s.rival.gone ? 1 : 0) + this._extra('sea', route);
+    if (route === 'shoal' && this.friend('tomas')) g++;
+    if (route === 'cove') g += this._perk('restaurant', 'coveQ') + (V.gull === 'resort' ? 1 : 0);
+    if (route === 'deep' && V.gull === 'fishery') g += 2;
+    if (route === 'gull') g += this._perk('terminal', 'gullQ') + (V.verran === 'cruise' ? 1 : 0);
+    if (route === 'coast') g += this._perk('warehouse', 'coastQ') + (V.verran === 'freight' ? 1 : 0);
+    if (route === 'ocean') g += this._perk('warehouse', 'oceanQ');
+    return g;
+  }
+  // A person whose story is told is a friend of the harbor, and helps it for good.
+  friend(who) { return this.s.people[who]?.picks.length >= C.CAST[who].tale.length; }
+  // Guests in port who brought this present.
+  gifts(kind) { let n = 0; for (const v of this.s.visitors) if (v.gift === kind && v.nav.st === 'berth') n++; return n; }
+  seaMax(route) { return D.SEA.max * this.grows(route) + D.SEA.gift * this.gifts(route); }
+  // What the next morning brings when `have` good trips are left tonight. The last one taken means that only one comes back.
+  _regrow(route, have) {
+    const s = this.s, now = s.now, six = Math.floor((now - 6 * HOUR) / DAY) * DAY + DAY + 6 * HOUR, back = s.black[route];
+    if (back) return back > six ? 0 : this.grows(route);
+    return Math.max(0, Math.min(this.seaMax(route) - have, (have > 0 ? this.grows(route) : D.SEA.empty) + D.SEA.gift * this.gifts(route)));
+  }
+  addSea(route, n) { const s = this.s; if (!s.black[route]) s.sea[route] = Math.min(Math.max(this.seaMax(route), s.sea[route]), s.sea[route] + n); }
+  // Good trips nobody has the order for yet.
+  free(route, b = null) { let n = this.s.sea[route] || 0; for (const x of this.s.boats) if (x !== b && x.nav.st === 'berth' && x.trip && !x.trip.helps && !x.trip.guard && x.trip.route === route) n--; return Math.max(0, n); }
+  sea(route) {
+    if (!has(D.ROUTES, route)) return null; const s = this.s, free = this.free(route);
+    return { route, label: D.ROUTES[route].label, place: DESTS[D.ROUTES[route].dest].label, have: s.sea[route], free, max: this.seaMax(route), grow: this.grows(route), gifts: this.gifts(route), tomorrow: this._regrow(route, free), strip: !!s.strip[route], black: s.black[route] || null, busy: s.busy && s.busy.route === route && s.busy.to > s.now ? { ...s.busy, on: s.now >= s.busy.from, why: C.BUSY[route], leave: Math.min(free, Math.max(0, this.seaMax(route) - this.grows(route) - D.SEA.gift * this.gifts(route))), short: `${s.now < s.busy.from ? 'Busy tomorrow' : 'Busy'}: +${Math.round((D.BUSY.pay - 1) * 100)}%`, more: Math.round((D.BUSY.pay - 1) * 100), text: `${s.now < s.busy.from ? 'Busy from tomorrow' : s.busy.to - s.now > DAY ? 'Busy today and tomorrow' : 'Busy, last day'}: +${Math.round((D.BUSY.pay - 1) * 100)}%` } : null,
+      boats: s.boats.filter(b => D.BOATS[b.type].routes.includes(route)).length };
+  }
+  // A contract asks for its own trips: those are paid in full, as long as the boats already under way do not cover them.
+  _jobWants(route, b = null) {
+    let under = 0; for (const x of this.s.boats) if (x !== b && x.trip && !x.trip.helps && !x.trip.guard && !x.trip.recalled && x.trip.route === route) under++;
+    return this.s.contracts.active.some(c => c.route === route && under < c.need - c.have);
+  }
+  demand(route, b = null) { return this.free(route, b) > 0 || this._jobWants(route, b) ? 1 : D.SEA.thin; }
+  _pace(b) { return 1 / (1 - D.SKILL.pace * (b.skipper.level - 1)) / (b.refit === 'engine' ? 0.85 : 1) * (this.wx().state === 'fog' ? 0.77 : 1); }
+  _leg(b, dest, dir) { return N.legMinutes(b.type, b.berth, dest, Math.floor(DESTS[dest].slots.length / 2), dir, this._pace(b)); }
+  _minutes(b, routeId) { const r = D.ROUTES[routeId]; return this._leg(b, r.dest, 'out') + r.work / this._pace(b) + this._leg(b, r.dest, 'back'); }
+  _fuelUse(b, routeId) { return D.ROUTES[routeId].fuel * (b.skipper.trait === 'thrifty' ? 0.8 : 1); }
+  _wearUse(b, routeId, state) { return D.ROUTES[routeId].wear * C.WEATHER[state].wear * (b.refit === 'hull' ? 0.6 : 1) * (b.skipper.trait === 'mechanic' ? 0.75 : 1); }
+  _roughPay(route, state) { const R = D.ROUTES[route]; return state !== 'rough' || !R.far ? 1 : R.lots ? D.ROUGH.fish : 1 - (1 - (R.pax ? D.ROUGH.pax : D.ROUGH.freight)) * (this.level('lighttower') ? D.BUILDINGS.lighttower.rough : 1); }
+  // The buildings that make this trip pay more from her dock, and how much they add together.
+  _frontBy(berth, route) { return D.FRONT[BERTH[berth].dock].map(i => this.s.plots[i]).filter(p => p && p.level > 0 && this._helps(p.type, route)); }
+  _frontPay(b, route) { return this._frontBy(b.berth, route).reduce((f, p) => f + D.HELP[p.type][p.level - 1] - 1, 1); }
+  _giftPay(route) { return 1 + D.GUESTS.pay * ((route === 'cove' ? this.gifts('charter') : 0) + (D.ROUTES[route].pax ? this.gifts('pax') : 0)); }
+  // A busy place pays more for every trip that leaves while it is busy.
+  crowd(route) { const B = this.s.busy; return B && B.route === route && this.s.now >= B.from && this.s.now < B.to ? D.BUSY.pay : 1; }
+  // Names the next busy place in the morning, one day ahead. Never the same place twice in a row, and none where Vivian is or will be.
+  _nameBusy(now) {
+    const s = this.s, last = s.busy; if (s.tier < D.BUSY.tier || (last && now < last.to + (D.BUSY.rest - 1) * DAY)) return;
+    const open = Object.keys(D.ROUTES).filter(r => D.ROUTES[r].tier <= s.tier && r !== last?.route && !s.black[r] && (!s.flag || s.flag.deal || s.flag.route !== r) && s.boats.some(b => D.BOATS[b.type].routes.includes(r))); if (!open.length) return;
+    const route = this.pickOne(open), from = now + DAY; s.busy = { route, from, to: from + D.BUSY.days * DAY };
+    this.words.push({ face: 'tomas', name: C.CAST.tomas.name, text: `${C.BUSY[route]}. ${C.tripNames(route)} pay ${Math.round((D.BUSY.pay - 1) * 100)}% more tomorrow and the day after.` }); this._log(`${C.tripNames(route)} pay ${Math.round((D.BUSY.pay - 1) * 100)}% more tomorrow and the day after.`, 'good');
+  }
+  _payFactor(b, routeId, state) {
+    const k = b.skipper.trait; let f = this._roughPay(routeId, state) * this._frontPay(b, routeId) * this._giftPay(routeId);
+    f *= 1 + D.SKILL.pay * (b.skipper.level - 1); if (b.refit === 'comfort') f *= 1.2;
+    for (const p of this.s.mods) if ((p.key === 'perk' || p.key === 'thanks') && p.route === routeId) f *= p.value;
+    if (D.ROUTES[routeId].pax && k === 'charming') f *= 1.12;
+    if (D.ROUTES[routeId].lots && k === 'fishnose') f *= 1.18;
+    return f * D.DIFFICULTY[this.s.difficulty].pay;
+  }
+  // Pay promised for the next departures on a route (events). Boats that already wait to leave use it up first.
+  _bonus(routeId, b) {
+    let ahead = 0, f = this.crowd(routeId); for (const x of this.s.boats) if (x !== b && x.trip && !x.trip.helps && !x.trip.guard && x.trip.route === routeId && x.nav.st === 'berth') ahead++;
+    for (const m of this.s.mods) if (m.key === 'pay' && m.route === routeId && (m.uses === null || m.uses > ahead)) f *= m.value; return f;
+  }
+  _takeBonus(routeId) { let f = this.crowd(routeId); for (const m of this.s.mods) if (m.key === 'pay' && m.route === routeId && m.uses !== 0) { f *= m.value; if (m.uses !== null) m.uses--; } return f; }
+  _risk(b, state) {
+    if (this.s.now < 2 * DAY) return 0;
+    let p = C.WEATHER[state].risk + Math.max(0, 60 - b.condition) / 100;
+    p *= D.SKILL.risk ** (b.skipper.level - 1); if (b.skipper.trait === 'steady') p *= 0.5; if (b.refit === 'hull') p *= 0.6;
+    if (this.level('lighttower')) p *= D.BUILDINGS.lighttower.incidents;
+    return clamp(p, 0, 1);
+  }
+  _paxOpen() { const h = this.s.now / HOUR % 24; return h >= D.PAX_HOURS[0] && h < D.PAX_HOURS[1]; }
+  _immune(b) { return b.refit === 'hull' || b.skipper.trait === 'stormhand' || this.level('lighttower') > 0; }
+  // When she would tie up again, with the usual wait at the entrance.
+  _homeAt(b, routeId) { return this.s.now + this._minutes(b, routeId) + QUEUE; }
+  // The first storm the forecast shows between now and `spare` minutes after her return, or null.
+  _stormFor(b, routeId, spare = 0) {
+    const from = this.s.now, home = this._homeAt(b, routeId) + spare;
+    for (const w of this.forecast()) if (w.state === 'storm' && w.from < home && w.to > from) return { from: Math.max(w.from, from), sure: w.sure };
+    return null;
+  }
+  // The next storm that is certain.
+  stormAhead() { return this.forecast().find(w => w.sure && w.state === 'storm' && w.from > this.s.now) || null; }
+  // What a trip would bring if she left now. notes: the reasons behind the number, the weightiest first.
+  quote(boatId, routeId) {
+    const b = this.boat(boatId), r = has(D.ROUTES, routeId) ? D.ROUTES[routeId] : null, s = this.s;
+    if (!b || !r || !D.BOATS[b.type].routes.includes(routeId)) return { route: routeId, label: r ? r.label : '', why: 'This boat cannot sail that route.', minutes: 0, seconds: 0, home: 0, pay: [0, 0], bonus: 1, fuelCost: 0, wearCost: 0, net: [0, 0], perHour: 0, demand: 0, free: 0, grow: 0, storm: null, risk: 0, riskWord: 'Low', notes: [] };
+    const minutes = this._minutes(b, routeId), home = this._homeAt(b, routeId), there = s.now + this._leg(b, r.dest, 'out') + 10, state = (this.forecast().find(w => w.to > there) || this.wx()).state;
+    const storm = this._immune(b) ? null : this._stormFor(b, routeId), free = this.free(routeId, b), demand = this.demand(routeId, b), bonus = this._bonus(routeId, b), f = this._payFactor(b, routeId, state) * demand * bonus * (storm && storm.sure ? D.STORM.pay : 1);
+    const base = r.lots ? r.lots.map(n => n * this.fishPrice()) : [r.pay, r.pay], pay = [round10(base[0] * f * 0.95), round10(base[1] * f * 1.05)];
+    const fuelCost = Math.round(this._fuelUse(b, routeId) * this._fuelFor(b.berth)), wearCost = Math.round((this._wearUse(b, routeId, state) + (storm && storm.sure ? D.STORM.wear : 0)) * this._pointPrice(b));
+    const net = [pay[0] - fuelCost - wearCost, pay[1] - fuelCost - wearCost], risk = this._risk(b, state), notes = [], pct = v => `${Math.round(v * 100)}%`;
+    if (this._guards(b) && home > this._guardStart(b)) notes.push('She will not be back for the guard');
+    if (this._crowds(b, routeId)) notes.push('She takes the place of your guard there');
+    if (storm) notes.push(storm.from <= this.s.now ? r.pax ? 'No passengers in a storm' : 'She sails into the storm' : storm.sure ? `The storm at ${this.at(storm.from)} catches her` : `A storm may come at ${this.at(storm.from)}`);
+    if (demand < 1) notes.push(s.black[routeId] ? 'Vivian is there: half pay' : 'No good trip left: half pay');
+    else if (free === 1) { const n = this._regrow(routeId, 0); notes.push(`Last one: only ${n} ${n === 1 ? 'comes' : 'come'} back tomorrow`); }
+    if (this._jobWants(routeId, b)) notes.push('For your contract: full pay');
+    if (this._roughPay(routeId, state) !== 1) notes.push(`Rough sea: ${pct(this._roughPay(routeId, state))}`);
+    if (this.resting(routeId)) notes.push('Tomas asked you not to sail there'); const thanks = s.mods.filter(m => m.key === 'thanks' && m.route === routeId).reduce((n, m) => n * m.value, 1); if (thanks > 1) notes.push(`+${pct(thanks - 1)} thanks from the town`);
+    if (this.crowd(routeId) > 1 && bonus) notes.push(`+${pct(D.BUSY.pay - 1)} busy place`); if (bonus !== this.crowd(routeId)) notes.push(bonus ? `Promised: ${pct(bonus / this.crowd(routeId))}` : 'A free trip, as promised');
+    for (const p of this._frontBy(b.berth, routeId)) notes.push(`+${pct(D.HELP[p.type][p.level - 1] - 1)} ${lower(D.BUILDINGS[p.type].label)} dock`);
+    const gift = this._giftPay(routeId) * (r.lots ? this.fishPrice() / s.fish.price : 1); if (gift > 1) notes.push(`+${pct(gift - 1)} thanks to a guest`);
+    const next = !storm && this.stormAhead(); if (next && next.from - home < 6 * HOUR && !this._immune(b)) notes.push(`Home at ${this.at(home)}, before the storm`);
+    return { route: routeId, label: r.label, why: this.whyNotSend(boatId, routeId), minutes: Math.round(minutes), seconds: Math.round(minutes / N.MIN_PER_SEC), home, pay, bonus, fuelCost, wearCost, net,
+      perHour: Math.round((net[0] + net[1]) / 2 / ((minutes + D.BOATS[b.type].turn) / HOUR)), demand, free, grow: this.grows(routeId), storm, risk, riskWord: risk < 0.05 ? 'Low' : risk < 0.15 ? 'Medium' : 'High', notes };
+  }
+  // In the order of the boat's routes, those she cannot sail now last.
+  quotes(boatId) { const b = this.boat(boatId); return b ? D.BOATS[b.type].routes.map(r => this.quote(boatId, r)).sort((x, y) => (x.why ? 1 : 0) - (y.why ? 1 : 0)) : []; }
+  // What n boats of a type bring in on an ordinary day when they share the good trips of their places, the best trips first.
+  _yield(type, n, berth) {
+    const T = D.BOATS[type], s = this.s, trips = [], W = C.WEATHER, dock = BERTH[berth].dock, point = T.repair * (1 - this._perk('workshop', 'discount')); if (!n) return 0;
+    for (const r of T.routes) {
+      const R = D.ROUTES[r]; if (R.tier > Math.max(s.tier, T.tier)) continue; const mid = Math.floor(DESTS[R.dest].slots.length / 2), h = (N.legMinutes(type, berth, R.dest, mid, 'out') + R.work + N.legMinutes(type, berth, R.dest, mid, 'back') + T.turn + 30) / HOUR;
+      const sky = 1 + W.rough.share * (this._roughPay(r, 'rough') - 1) - (R.pax ? W.storm.share / 2 : 0), wear = R.wear * (1 + W.rough.share);
+      const v = (R.pay || (R.lots[0] + R.lots[1]) / 2 * D.FISH.base) * sky * D.DIFFICULTY[s.difficulty].pay * this._frontPay({ berth }, r) - R.fuel * D.FUEL_PRICE * (this.front('fuel', dock) ? 0 : 1 - this._perk('fuel', 'discount')) - wear * point;
+      for (let q = this.grows(r) * D.SEA.use; q > 0; q--) trips.push({ h: R.pax ? h * 24 / 17 : h, v: v * Math.min(1, q), k: Math.min(1, q), wear });
+    }
+    let left = n * 22, sum = 0, worn = 0; trips.sort((a, b) => b.v / b.h - a.v / a.h);
+    for (const t of trips) { if (left <= 0 || t.v <= 0) break; const k = Math.min(1, left / (t.h * t.k)); sum += t.v * k; worn += t.wear * t.k * k; left -= t.h * t.k * k; }
+    return sum + (this.front('workshop', dock) ? Math.min(worn, n * D.HELP.workshop[this.level('workshop') - 1]) * point : 0);
+  }
+  // About how much one more boat of this type would earn a day here, and in how many days she pays for herself (null: never).
+  estimate(type, berth = null) {
+    if (!has(D.BOATS, type)) return null; const T = D.BOATS[type], n = this.s.boats.filter(b => b.type === type).length, at = berth || this.freeBerth(T.size) || BERTHS.find(b => b.size === T.size).id;
+    const perDay = Math.round((this._yield(type, n + 1, at) - this._yield(type, n, at) - T.upkeep - 100 * T.wage) / 50) * 50; return { perDay, days: perDay > 0 ? Math.max(1, Math.round(this.price('boat', type) / perDay)) : null };
+  }
+  status(boatId) {
+    if (this.helm?.boat === boatId) return { key: 'out', text: 'You are at the wheel', left: null, part: null };
+    const b = this.boat(boatId), now = this.s.now, R = (key, text, left = null, part = null) => ({ key, text, left: left === null ? null : Math.max(0, left), part: part === null ? null : clamp(part, 0, 1) });
+    if (!b) {
+      const v = this.visitor(boatId); if (!v) return R('idle', 'At the dock');
+      if (v.nav.st === 'berth') return R('idle', 'At the dock', v.leaveAt === null ? null : v.leaveAt - now, v.leaveAt === null ? null : 1 - (v.leaveAt - now) / v.stay);
+      return v.nav.st === 'work' ? R('waitback', 'Waiting to come in') : this._legStatus(v, R);
+    }
+    const t = b.trip, n = b.nav;
+    if (n.st === 'berth') {
+      const held = this.held(b); if (held) return R('waiting', HELD[held]);
+      if (t) return R('waiting', 'Waiting to leave');
+      if (b.busy) {
+        const k = b.busy, part = 1 - k.left / (k.total || 1);
+        if (k.kind === 'fuel') return R('fuel', 'Refuelling', k.left, part);
+        if (k.kind === 'repair') return k.waiting ? R('workshopwait', 'Waiting for the workshop') : R('repair', 'In repair', k.left, part);
+        return k.kind === 'refit' ? R('refit', 'Being refitted', k.left, part) : R('turn', 'Preparing', k.left, part);
+      }
+      return this._onDuty(b) ? R('waiting', 'Preparing') : R('idle', 'At the dock');
+    }
+    if (t && t.trouble && t.trouble.state !== 'limping') return R(t.trouble.state === 'waiting' ? 'trouble' : 'helped', t.trouble.state === 'waiting' ? 'Needs help' : 'Tug on the way', t.trouble.until === null ? null : t.trouble.until - now);
+    if (t && t.trouble) return n.st === 'back' ? { ...this._legStatus(b, R), text: 'Limping home' } : R('waitback', 'Limping home');
+    if (n.st !== 'work') return this._legStatus(b, R);
+    if (!t) return R('back', 'Coming home'); if (t.guard && t.workEnd > now) return R('work', 'Standing guard', t.workEnd - now, 1 - (t.workEnd - now) / (t.workEnd - n.t0 || 1));
+    if (t.workEnd !== null && t.workEnd <= now) return R('waitback', 'Coming home');
+    const left = t.workEnd === null ? null : t.workEnd - now;
+    return R(DESTS[n.dest].off ? 'off' : 'work', t.helps ? 'On salvage' : C.WORK_TEXT[t.route], left, left === null ? null : 1 - left / (t.workEnd - n.t0 || 1));
+  }
+  // A standing order looks after her: she sails, refuels or repairs by herself within minutes.
+  _onDuty(b) {
+    const o = b.order; if (!o.repeat || !o.route) return false;
+    return !(b.condition < 15 && this.whyNotRepair(b.id)) && !(this._orderRoutes(b).some(r => b.fuel < this._fuelUse(b, r)) && this.whyNotRefuel(b.id));
+  }
+  // Would she take a mooring that the guard needs before noon? Boats that are gone again when the first guard arrives do not count.
+  _crowds(b, r) {
+    const f = this.s.flag, dest = D.ROUTES[r].dest; if (!f || f.let || !f.boats.length || dest !== D.ROUTES[f.route].dest || f.boats.includes(b.id)) return false;
+    const from = f.at - HOUR * (f.boats.length + 2), stays = (x, route, leaves) => leaves + D.ROUTES[route].work / this._pace(x) > from, there = this.s.now + this._leg(b, dest, 'out'); if (there > f.at || !stays(b, r, there)) return false;
+    const others = this.s.boats.filter(x => x !== b && x.trip && !x.trip.guard && D.ROUTES[x.trip.route].dest === dest && (x.nav.st === 'work' ? (x.trip.workEnd ?? Infinity) > from : x.nav.st === 'out' ? stays(x, x.trip.route, N.legEnd(x)) : x.nav.st === 'berth' && stays(x, x.trip.route, this.s.now + this._leg(x, dest, 'out')))).length;
+    return others + 1 + f.boats.length > DESTS[dest].slots.length;
+  }
+  _able(b) { return D.BOATS[b.type].routes.filter(r => D.ROUTES[r].tier <= this.s.tier); }
+  _orderRoutes(b) { return b.order.route === 'either' ? this._able(b) : [b.order.route]; }
+  // Why Repeat does not send her there now. The last good trip is yours to take, not hers.
+  _whyWait(b, r) {
+    const s = this.s; if (D.ROUTES[r].pax) { if (this.wx().state === 'storm') return 'storm'; if (!this._paxOpen()) return 'night'; }
+    if (this._guards(b) && this._homeAt(b, r) + D.BOATS[b.type].turn > this._guardStart(b)) return 'guard';
+    if (this._crowds(b, r)) return 'room'; if (this.resting(r)) return 'rest';
+    const free = this.free(r, b); if (free < 1 && !this._jobWants(r, b)) return s.black[r] ? 'black' : 'empty'; if (free === 1 && !s.strip[r]) return 'last';
+    return !this._immune(b) && this._stormFor(b, r, HOUR)?.sure ? 'storm' : '';
+  }
+  // What keeps a boat with orders in port (a key of HELD), or '' when nothing does.
+  held(b) {
+    if (b.nav.st !== 'berth' || b.busy) return ''; const t = b.trip, storm = this.wx().state === 'storm';
+    if (t) return t.helps || t.guard || !D.ROUTES[t.route].pax ? '' : storm ? 'storm' : this._paxOpen() ? '' : 'night';
+    if (!this._onDuty(b)) return this._guards(b) ? 'guard' : ''; const why = this._orderRoutes(b).map(r => this._whyWait(b, r)); return why.includes('') ? '' : why[0];
+  }
+  // The reason when every boat is held and there is nothing to do but wait.
+  allHeld() {
+    const list = this.s.boats.map(b => this.held(b)); if (!list.length || list.includes('')) return '';
+    return ['storm', 'night', 'guard', 'room', 'rest', 'last', 'empty', 'black'].find(k => list.includes(k));
+  }
+  whyNotSkip() { return this.s.cards.length ? 'Answer the open card first.' : this.allHeld() ? '' : 'Your boats are not all waiting.'; }
+  _legStatus(m, R) {
+    const end = N.legEnd(m), start = m.nav.t0, now = this.s.now;
+    return R(m.nav.st, m.nav.st === 'out' ? 'Sailing out' : 'Coming home', end - now, (now - start) / (end - start || 1));
+  }
+
+  /* ================= weather ================= */
+  wx() { return this.s.weather[0]; }
+  // Certain is what comes before the next 06:00, and at least the next 12 hours. Further ahead it is a guess that is right four times out of five.
+  _certain() { const now = this.s.now; return Math.max(now + 12 * HOUR, Math.floor((now - 6 * HOUR) / DAY) * DAY + DAY + 6 * HOUR); }
+  forecast() {
+    const s = this.s, key = Math.floor(s.now); if (this._fc && this._fc.key === key && this._fc.first === s.weather[0] && this._fc.level === this.level('office')) return this._fc.list;
+    const certain = this._certain(), until = Math.max(certain, s.now + this._perk('office', 'forecast') * HOUR), list = [];
+    for (const b of s.weather) {
+      if (b.from >= until) break;
+      const sure = b.from < certain, state = sure ? b.state : b.guess;
+      list.push({ from: b.from, to: b.to, state, guess: b.guess, look: state === b.state ? b.look : state === 'calm' ? 'clear' : state === 'rough' ? 'rain' : state, sure });
+    }
+    this._fc = { key, first: s.weather[0], level: this.level('office'), list }; return list;
+  }
+  _rollState(from, before) {
+    for (;;) {
+      let r = this.rand(), state = 'calm';
+      for (const k of Object.keys(C.WEATHER)) { if (r < C.WEATHER[k].share) { state = k; break; } r -= C.WEATHER[k].share; }
+      if (state === 'storm' && (from < 2 * DAY || before === 'storm')) continue;
+      return state;
+    }
+  }
+  _guess(state) { return this.rand() < 0.8 ? state : state === 'rough' ? this.pickOne(['calm', 'storm']) : state === 'fog' ? 'calm' : 'rough'; }
+  _extendWeather() {
+    const s = this.s, W = s.weather; while (W.length > 1 && W[0].to <= s.now) W.shift();
+    while (W[W.length - 1].to < s.now + 72 * HOUR) {
+      const last = W[W.length - 1], from = last.to, state = this._rollState(from, last.state), parts = state === 'storm' ? this._int(1, s.tier < 3 ? 1 : 2) : state === 'fog' ? 1 : this._int(2, 4);
+      const look = state === 'calm' ? (this.rand() < 0.65 ? 'clear' : 'cloudy') : state === 'rough' ? 'rain' : state;
+      W.push({ from, to: Math.floor(from / BLOCK_MIN) * BLOCK_MIN + parts * BLOCK_MIN, state, guess: this._guess(state), look });
+    }
+  }
+  _weather(now) {
+    const W = this.s.weather, first = W[0];
+    if (W[0].to <= now) {
+      this._extendWeather(); const b = W[0];
+      if (b !== first) { this._fc = null; this.emit('weather', { state: b.state, look: b.look, soon: false }); if (b.state === 'storm') for (const x of this.s.boats) if (x.trip && x.nav.st !== 'berth') this._caught(x); }
+    }
+    for (const b of W) if (b.state === 'storm' && b.from - now === 3 * HOUR) { this._log('A storm is three hours away.', 'bad'); this.emit('weather', { state: b.state, look: b.look, soon: true }); }
+  }
+  // At sea in a storm: most of the pay is lost, and the hull takes a beating.
+  _caught(b) {
+    const t = b.trip; if (t.caught || t.helps || this._immune(b)) return; t.caught = true; if (t.pay !== null) t.pay *= D.STORM.pay; if (t.lots !== null) t.lots *= D.STORM.pay;
+    this.wearBoat(b, D.STORM.wear); this.say(`The storm has caught ${b.name}: ${t.guard ? '' : `only ${Math.round(D.STORM.pay * 100)}% of her pay is left, and `}she lost ${D.STORM.wear}% condition.`, 'bad', { boat: b.id });
+  }
+
+  /* ================= one game minute ================= */
+  _step(now) {
+    const s = this.s;
+    this._weather(now);
+    this._legs(now);
+    this._busy();
+    this._construction();
+    this._timers(now);
+    if (now % DAY === 0) this._midnight(now);
+    if (now % DAY === 6 * HOUR) this._morning(now);
+    if (now % HOUR === 0) this._hourly(now);
+    this._guide(); if (this.s !== s) return;
+    if (now % DAY === 6 * HOUR && !s.hands) return this.emit('morning', {});       // nobody leaves before the page of the morning has been read
+    if (now % 3 === 0) { if (s.flag) this._guardDuty(now); for (const b of s.boats) if (b.order.repeat) this._auto(b); this._dispatch(now); }
+  }
+
+  /* ---------- movement ---------- */
+  _legs(now) {
+    const M = this.movers();
+    for (let i = 0; i < M.length; i++) {
+      const m = M[i]; if (m.nav.st !== 'out' && m.nav.st !== 'back') continue;
+      const end = N.legEnd(m); if (now < end) continue;
+      if (m.trip !== undefined) { if (m.nav.st === 'out') this._arriveWork(m, end); else this._moor(m, end); }
+      else if (m.nav.st === 'back') this._visitorMoors(m, end);
+      else this._visitorGone(m);
+    }
+  }
+  // Work at sea is billed in three parts: 45% of fuel and wear on the way out, 10% at work, 45% on the way home.
+  _use(b, part) {
+    const t = b.trip; if (!t || t.helps) return;           // rescues are free
+    if (t.guard) { b.fuel = Math.max(0, b.fuel - this._guardFuel(b) * part); return this.wearBoat(b, D.RIVAL.wear * part); }
+    b.fuel = Math.max(0, b.fuel - this._fuelUse(b, t.route) * part); this.wearBoat(b, this._wearUse(b, t.route, t.wx || 'calm') * part);
+  }
+  _arriveWork(b, end) {
+    const s = this.s, t = b.trip, r = t ? D.ROUTES[t.route] : null; b.nav = { st: 'work', dest: b.nav.dest, slot: b.nav.slot, t0: end, pace: b.nav.pace, still: !!t?.guard }; b.since = null;
+    if (!t) return;
+    t.wx = this.wx().state;
+    if (t.helps) {
+      t.workEnd = end + 20; const other = this.boat(t.helps);
+      if (other && other.trip && other.trip.trouble && other.trip.trouble.tug === b.id) other.trip.trouble.until = t.workEnd;
+      this.emit('work', { id: b.id, dest: b.nav.dest }); return;
+    }
+    if (t.guard) { t.workEnd = s.flag ? Math.max(end, s.flag.at) : end; this._use(b, 0.45); this.emit('work', { id: b.id, dest: b.nav.dest }); return; }
+    const f = this._payFactor(b, t.route, t.wx) * t.demand * t.bonus * (t.caught ? D.STORM.pay : 1) * (0.95 + this.rand() * 0.1) * (t.recalled ? 0.3 : 1);
+    if (r.lots) { t.lots = (r.lots[0] + this.rand() * (r.lots[1] - r.lots[0])) * f; t.pay = null; } else { t.pay = r.pay * f; t.lots = null; }
+    this._use(b, 0.45);
+    if (t.recalled) t.workEnd = end;
+    else {
+      t.workEnd = end + r.work / b.nav.pace;
+      const scripted = s.guide.step === 7 && !s.guide.off;
+      if (scripted || this.rand() < this._risk(b, t.wx)) this._breakdown(b, scripted);
+    }
+    this.emit('work', { id: b.id, dest: b.nav.dest });
+  }
+  _breakdown(b, scripted) {
+    const s = this.s; s.stats.incidents++; this.wearBoat(b, 20); b.nav.still = true;
+    if (!scripted && s.rescue !== 'ask') return this._ownRescue(b);
+    const card = this._deal('breakdown', { boat: b.id, scripted }); this._mark(-card.options[1].cost, `${b.name} broke down ${this.placeName(b)}.`);
+    b.trip.trouble = { state: 'waiting', until: card.until, tug: null };
+    this._log(`${b.name} has broken down ${this.placeName(b)}.`, 'bad'); this.emit('trouble', { id: b.id, card }); if (s.stats.incidents >= 3) this._tip('rescue');
+  }
+  // Standing order for breakdowns: the answer is given at once, without a card.
+  _ownRescue(b) {
+    b.trip.trouble = { state: 'waiting', until: this.s.now, tug: null };
+    const rule = C.CARDS.breakdown, card = this._card('breakdown', { boat: b.id }), hire = card.options[1].cost;
+    this._mark(-hire, `${b.name} broke down ${this.placeName(b)}.`);
+    const pick = this.s.rescue === 'limp' ? 2 : rule.tug(this) ? 0 : this._needMoney(hire) ? 2 : 1; if (pick === 1) this.spend('other', hire, card.title, { boat: b.id });
+    rule.apply(this, card, pick, true); this.emit('trouble', { id: b.id, card: null });
+    this.say(`${card.title}. ${['Your tug is on the way.', `A hired tug is coming for ${usd(hire)}.`, 'She limps home.'][pick]}`, 'bad', { boat: b.id });
+  }
+  sendRescue(tug, b) {
+    b.trip.trouble = { state: 'tug', until: null, tug: tug.id };
+    tug.trip = { ...this._trip('salvage'), helps: b.id }; tug.since = null;
+  }
+  _moor(b, end) {
+    const s = this.s, t = b.trip; if (t) this._use(b, 0.45);
+    b.nav = { st: 'berth' }; b.trip = null; b.since = null; let pay = 0;
+    if (t) {
+      const turn = D.BOATS[b.type].turn;
+      b.busy = { kind: 'turn', left: Math.max(1, turn - (s.now - end)), total: turn, waiting: false };
+      if (!t.helps && !t.guard) pay = this._settle(b, t);
+    } else this.say(`${b.name} has come in and is ready to work.`, 'good', { boat: b.id });
+    this.emit('arrive', { id: b.id, type: b.type, own: true, pay });
+  }
+  _settle(b, t) {
+    const s = this.s, r = D.ROUTES[t.route]; let cash = 0, worth = 0;
+    if (t.lots !== null) {
+      worth = t.lots * this.fishPrice(); s.stats.lots += t.lots; this._wished('fish', t.lots); cash = this._land(t.lots, b); this._progress('catch', null, t.lots);
+    } else { worth = round10(t.pay || 0); cash = this.earn('trips', worth, r.label, { boat: b.id }); }
+    b.earned += worth; b.trips++; this._tally(t.route, worth);
+    this._mark(worth, `${b.name} brought in ${usd(worth)} with ${C.tripName(t.route)}.`);
+    if (t.caught) this._mark(-worth * (1 / D.STORM.pay - 1) - D.STORM.wear * this._pointPrice(b), `The storm caught ${b.name} on ${C.tripName(t.route)}.`);
+    else if (t.demand < 1) this._mark(-worth, `${b.name} found no good trip and came home with half the pay.`);
+    if (!t.recalled) {
+      s.stats.trips++; if (r.big) s.stats.big++; this.addRep(t.route === 'salvage' ? 0.3 : r.pax ? 0.15 : 0.05);
+      this._progress('trips', t.route, 1); if (r.pax) this._wished('tours', 1); if (t.route === 'salvage') this._wished('salvage', 1);
+      this.learn(b, this._minutes(b, t.route) / HOUR / 5); if (r.lots) this._netFind(b);
+    }
+    return cash;
+  }
+  learn(b, xp) {
+    const k = b.skipper; k.xp += xp;
+    while (k.level < 5 && k.xp >= LEVEL_XP[k.level + 1]) { k.level++; this.say(`${k.name} of ${b.name} is now a level ${k.level} skipper.`, 'good', { boat: b.id }); this._tip('skippers'); }
+  }
+  // Harbor control: everybody who is ready asks for clearance, longest wait first.
+  _dispatch(now) {
+    if (this.helm) return;                                                       // nobody else gets clearance while you are at the wheel
+    const s = this.s, M = this.movers(), Q = [], taken = M.filter(m => !(m.nav.st === 'back' && m.nav.t0 <= now));
+    const storm = this.wx().state === 'storm', slot = (dest, still) => N.freeSlot(dest, taken, still);
+    const ask = (m, plan) => { if (m.since === null) m.since = now; Q.push({ m, since: m.since, plan }); };
+    for (const b of s.boats) {
+      const t = b.trip, n = b.nav;
+      if (n.st === 'berth') {
+        if (!t || b.busy) continue;
+        if (t.helps) { const o = this.boat(t.helps); if (o && o.nav.st === 'work') ask(b, () => ({ st: 'out', dest: o.nav.dest, slot: N.rescueSlot(o.nav.slot), t0: now, pace: this._pace(b) })); continue; }
+        const r = D.ROUTES[t.route]; if (r.pax && !t.guard && (storm || !this._paxOpen())) { b.since = null; continue; }
+        ask(b, () => { const i = slot(r.dest, t.guard && b); return i < 0 ? null : { st: 'out', dest: r.dest, slot: i, t0: now, pace: this._pace(b), still: t.guard }; });
+      } else if (n.st === 'work') {
+        if (!t && n.dest === 'edge' && n.slot < 0) { const i = slot('edge'); if (i < 0) continue; n.slot = i; }   // bought while the approach was full
+        if (t && (t.workEnd === null || t.workEnd > now || (t.trouble && t.trouble.state !== 'limping'))) continue;
+        ask(b, () => this._homeward(b, now));
+      }
+    }
+    for (const v of s.visitors) {
+      if (v.nav.st === 'work') ask(v, () => N.backNav(v, now));
+      else if (v.nav.st === 'berth' && v.leaveAt !== null && v.leaveAt <= now) ask(v, () => { const i = slot('edge'); return i < 0 ? null : { st: 'out', dest: 'edge', slot: i, t0: now, pace: 1 }; });
+    }
+    if (Q.length) N.dispatch(Q, now, M, (m, nav) => this._cleared(m, nav, now));
+  }
+  // The way home at today's pace. The circle already sailed keeps its phase, so the boat does not jump.
+  _homeward(b, now) {
+    const n = b.nav, pace = b.trip ? this._pace(b) * (b.trip.trouble ? 0.6 : 1) : 1;
+    return N.backNav({ type: b.type, berth: b.berth, nav: { ...n, pace, t0: now - (now - n.t0) * n.pace / pace } }, now);
+  }
+  _cleared(m, nav, now) {
+    const own = m.trip !== undefined;
+    if (nav.st === 'back' && own && m.trip) this._use(m, 0.1);
+    m.nav = nav; m.since = null; const s = this.s, t = own ? m.trip : null;
+    if (nav.st === 'out' && t && !t.helps) {
+      if (!t.guard) { if (!t.helps && this.resting(t.route)) s.wish.broke = true; t.demand = s.sea[t.route] > 0 || this._jobWants(t.route, m) ? 1 : D.SEA.thin; if (s.sea[t.route] > 0) s.sea[t.route]--; t.bonus = this._takeBonus(t.route); }
+      if (this.wx().state === 'storm') this._caught(m);
+    }
+    if (nav.st === 'out') this.emit('depart', { id: m.id, type: m.type, own });
+  }
+
+  /* ---------- service and standing orders ---------- */
+  _busy() {
+    const s = this.s, bays = Math.max(1, this._perk('workshop', 'bays')); let active = 0, waiting = null;
+    for (const b of s.boats) if (b.busy && b.busy.kind === 'repair') { if (!b.busy.waiting) active++; else if (!waiting || (b.since ?? 0) < (waiting.since ?? 0)) waiting = b; }
+    if (waiting && active < bays) { waiting.busy.waiting = false; waiting.since = null; this.version++; }
+    for (const b of s.boats) {
+      const k = b.busy; if (!k || k.waiting) continue;
+      k.left--; if (k.left > 0) continue;
+      b.busy = null; this.version++;
+      if (k.kind === 'fuel') b.fuel = D.BOATS[b.type].tank;
+      if (k.kind === 'repair') b.condition = 100;
+      if (k.kind === 'refit') b.refit = k.refit;
+      if (k.kind !== 'turn') this.emit('service', { id: b.id, kind: k.kind, done: true });
+    }
+  }
+  _startFuel(b) {
+    const cost = this.refuelCost(b.id), t = 20;
+    this._service(b, 'fuel', cost, 'Fuel'); b.busy = { kind: 'fuel', left: t, total: t, waiting: false }; this.emit('service', { id: b.id, kind: 'fuel', done: false });
+  }
+  _repairTime(b) { return Math.round((30 + 2 * (100 - b.condition)) * (D.BOATS[b.type].size === 'L' ? 2 : 1) * (this.level('workshop') ? 1 : 2)); }
+  _startRepair(b) {
+    const cost = this.repairCost(b.id), t = this._repairTime(b);
+    let n = 0; for (const o of this.s.boats) if (o.busy && o.busy.kind === 'repair') n++;
+    const waiting = n >= Math.max(1, this._perk('workshop', 'bays'));
+    this._service(b, 'repair', cost, 'Repair'); b.busy = { kind: 'repair', left: t, total: t, waiting }; b.since = waiting ? this.s.now : null; this.emit('service', { id: b.id, kind: 'repair', done: false });
+  }
+  _service(b, kind, cost, reason) { this.spend(kind, cost, reason, { boat: b.id }); b.spent += cost; this._spill(); }
+  // Service may use the overdraft. When none of your boats can earn anything, the rest goes on the loan, so nobody is stuck in port.
+  _whyNoCredit(cost) {
+    const s = this.s; if (cost <= 0 || s.money - cost >= -this._overdraft()) return '';
+    if (!s.boats.some(b => b.trip || b.nav.st !== 'berth' || b.busy || (b.condition >= 15 && D.BOATS[b.type].routes.some(r => D.ROUTES[r].tier <= s.tier && b.fuel >= this._fuelUse(b, r))))) return '';
+    return `Your overdraft is used up. You need ${usd(cost - s.money - this._overdraft())} more.`;
+  }
+  _auto(b) {
+    if (!this._idle(b) || !b.order.route) return; const spare = this._guards(b) ? this._guardStart(b) - this.s.now : Infinity;
+    if (b.condition < b.order.repairAt && !this.whyNotRepair(b.id) && this._repairTime(b) < spare) { this._startRepair(b); return; }
+    const list = this._orderRoutes(b), route = list.find(r => !this._whyWait(b, r)), tank = D.BOATS[b.type].tank;
+    if ((route ? b.fuel < this._fuelUse(b, route) : b.fuel < tank * 0.6) && !this.whyNotRefuel(b.id)) { this._startFuel(b); return; }   // a wait is used to fill up
+    if (route && !this.whyNotSend(b.id, route)) this.startTrip(b, route);
+  }
+  _trip(route) { return { route, demand: 1, wx: null, pay: null, lots: null, workEnd: null, recalled: false, trouble: null, bonus: 1, helps: null, guard: false, caught: false }; }
+  startTrip(b, routeId) {
+    b.trip = { ...this._trip(routeId), demand: this.demand(routeId, b) }; b.since = null;
+    if (!b.order.repeat && b.order.route !== 'either') b.order.route = routeId;
+    this.version++;
+  }
+
+  /* ---------- buildings, docks, timers ---------- */
+  _construction() {
+    const s = this.s;
+    for (const id of Object.keys(s.dockWork)) {
+      const w = s.dockWork[id]; if (--w.left > 0) continue;
+      delete s.dockWork[id]; s.docks.push(id); this._log(`${D.DOCKS[id].label} is open.`, 'good'); this.emit('built', { kind: 'dock', id, plot: null, level: 1 });
+    }
+    for (let i = 0; i < s.plots.length; i++) {
+      const p = s.plots[i]; if (!p || !p.work || --p.work.left > 0) continue;
+      const w = p.work; p.work = null; p.level = w.to; this._fc = null;
+      this._log(w.move ? `${D.BUILDINGS[p.type].label} has moved.` : `${D.BUILDINGS[p.type].label}${w.to > 1 ? `, level ${w.to},` : ''} is ready.`, 'good');
+      this.emit('built', { kind: 'building', id: p.type, plot: i, level: p.level }); if (p.type === 'warehouse' && !w.move) this._tip('warehouse');
+    }
+    const f = s.finale;
+    if (f.left > 0 && --f.left <= 0) {
+      f.left = 0; f.stage++; this._log(`Stage ${f.stage} of ${D.FINALE.label} is finished.`, 'good'); this.emit('built', { kind: 'finale', id: 'finale', plot: null, level: f.stage });
+      if (f.stage >= D.FINALE.stages && !s.ended) { s.ended = true; this.addRep(10); this.emit('ending', { stats: { ...s.stats, days: this.day(), earned: s.earned, boats: s.boats.length } }); }
+    }
+  }
+  _timers(now) {
+    const s = this.s;
+    if (s.sight && now >= s.sight.until) { s.sight = null; this.version++; }
+    if (s.show !== null && now >= s.show && !s.sight) { s.show = null; this.show('fireworks'); }
+    for (const c of [...s.cards]) if (now >= c.until && s.cards.includes(c)) this._close(c, c.fallback, true);
+    for (const b of s.boats) {
+      const t = b.trip && b.trip.trouble; if (!t) continue;
+      if (t.state === 'waiting' && (t.until === null || now >= t.until)) { t.state = 'limping'; t.until = null; b.trip.workEnd = now; if (b.trip.pay !== null) b.trip.pay *= 0.5; if (b.trip.lots !== null) b.trip.lots *= 0.5; }
+      else if (t.state === 'tug' && t.until === null && this.boat(t.tug)?.trip?.helps !== b.id) { t.state = 'hired'; t.until = now + 60; t.tug = null; }
+      else if ((t.state === 'hired' || t.state === 'tug') && t.until !== null && now >= t.until) { b.trip.trouble = null; b.trip.workEnd = t.until; this.version++; }
+    }
+    for (const c of [...s.contracts.active]) {
+      if (c.due !== null && now >= c.due && (now >= c.due + 16 * HOUR || !this._outOn(c).length)) this._failContract(c, `Out of time: "${c.title}".`);      // the client waits for boats that are still out
+    }
+    for (let i = s.contracts.offers.length - 1; i >= 0; i--) if (now >= s.contracts.offers[i].expires) { s.contracts.offers.splice(i, 1); this.version++; }
+    for (let i = s.mods.length - 1; i >= 0; i--) { const m = s.mods[i]; if ((m.until !== null && now >= m.until) || (m.uses !== null && m.uses <= 0)) { s.mods.splice(i, 1); this.version++; } }
+    if (s.flag && now >= s.flag.at) this._noon(now);
+  }
+  _hourly(now) {
+    const s = this.s; if (s.hands) return B0.hourly(this, now);
+    this._authority(now); this._checkTier(); this._intros(now); this._randomEvent(now); this._life(now);
+  }
+  _midnight(now) {
+    const s = this.s; s.ledger.days.unshift(s.ledger.today); if (s.ledger.days.length > 7) s.ledger.days.length = 7;
+    s.ledger.today = emptyLedger(Math.floor(now / DAY) + 1); s.marks = [noMarks(), s.marks[0]];
+    for (const k of Object.keys(s.tally)) { const a = s.tally[k]; a.unshift(0); if (a.length > 5) a.length = 5; if (!a.some(v => v)) delete s.tally[k]; }
+  }
+  _morning(now) {
+    const s = this.s; let wages = 0, upkeep = this._staff() + this._dockUpkeep();
+    for (const b of s.boats) { const w = this._wageOf(b.type, b.skipper), u = D.BOATS[b.type].upkeep; wages += w; upkeep += u; b.spent += w + u; }
+    if (s.hands) wages = upkeep = 0;                                             // you do everything yourself
+    this._bill('wages', wages, 'Wages'); this._bill('upkeep', upkeep, 'Upkeep and staff');
+    if (s.loan > 0) {                                      // the bank takes its part, as far as the overdraft goes
+      const v = Math.round(Math.min(s.due, s.loan, Math.max(0, s.money + this._overdraft()))); s.loan -= v; if (v) this.spend('interest', v, 'Loan'); if (s.loan < 1) s.loan = s.due = 0;
+    }
+    const spendPer = (this._perk('fuel', 'sales') + this._perk('restaurant', 'spend')) * (this.friend('bruno') ? D.FRIENDS.bruno : 1);
+    let guests = 0; for (const v of s.visitors) if (v.nav.st === 'berth') { const m = Math.round(D.GUESTS.eq[BERTH[v.berth].size] * spendPer * this._club()); v.spent += m; guests += m; }
+    this.earn('visitors', guests, 'Guests spending');
+    const F = s.fish; F.price = clamp(F.price + (this.rand() * 2 - 1) * D.FISH.drift * D.FISH.base, D.FISH.base * D.FISH.min, D.FISH.base * D.FISH.max); if (F.stock > 0 && this.fishPrice() >= F.sellAbove) this.sellStock(1);
+    if (s.rep > D.REP.easy) s.rep -= (s.rep - D.REP.easy) * D.REP.fade;
+    this.words.length = 0; this._seaMorning(now); this._dockMorning();
+    this._renewCrew(); this._renewOffers(); this._renewAsks(); this._vivian(now); this._nameBusy(now); this._townWeek(now);
+    if (s.tomas) this._tomasPicks();
+    const ledger = s.ledger.days[0] || s.ledger.today, worst = s.boats.reduce((a, b) => !a || b.condition < a.condition ? b : a, null);
+    const net = Math.round(this._result(ledger)), bought = ledger.out.purchases;
+    const text = `Day ${ledger.day}: ${net < 0 ? 'lost' : 'earned'} ${usd(Math.abs(net))}${bought > 0 ? `, invested ${usd(bought)}` : ''}.${worst && worst.condition < 60 ? ` ${worst.name} needs a repair.` : ''}`;
+    this._log(text, net < 0 ? 'bad' : 'info'); this.emit('report', { ledger, net, worstBoat: worst ? worst.id : null, text });
+  }
+
+  /* ---------- the sea, the docks and the guests ---------- */
+  _club() { return this.level('beachclub') ? D.BUILDINGS.beachclub.guests : 1; }
+  _seaMorning(now) {
+    const s = this.s; if (this.wishFor('rest')) { if (!s.wish.broke) this._wished('rest', 1); s.wish.broke = false; }
+    for (const r of Object.keys(D.ROUTES)) {
+      const have = s.sea[r], mine = D.ROUTES[r].tier <= s.tier && s.boats.some(b => D.BOATS[b.type].routes.includes(r));
+      if (s.black[r]) { if (s.black[r] <= now) { delete s.black[r]; s.sea[r] = this.grows(r); if (mine) this._log(`Vivian has left ${DESTS[D.ROUTES[r].dest].label}. The good trips are back.`, 'good'); } continue; }
+      s.sea[r] = have + this._regrow(r, have);
+      if (have <= 0 && mine) this._mark(-(this.grows(r) - D.SEA.empty) * this._worth(r), `Nobody left a good trip at ${DESTS[D.ROUTES[r].dest].label}, so only ${s.sea[r]} came back.`, 1);
+    }
+    s.strip = {};
+  }
+  // What a full trip is worth on an ordinary day.
+  _worth(route) { const R = D.ROUTES[route]; return (R.pay || (R.lots[0] + R.lots[1]) / 2 * this.s.fish.price) * D.DIFFICULTY[this.s.difficulty].pay; }
+  // What the buildings and the guests do for the boats while everybody sleeps.
+  _dockMorning() {
+    const s = this.s, home = s.boats.filter(b => b.nav.st === 'berth'), up = (b, v) => { b.condition = Math.min(100, b.condition + v); };
+    if (this.friend('mia')) for (const b of home) up(b, D.FRIENDS.mia);
+    for (const b of home) { const d = BERTH[b.berth].dock; if (this.front('workshop', d)) up(b, D.HELP.workshop[this.level('workshop') - 1]); }
+    for (let i = this.gifts('mend'); i > 0 && home.length; i--) up(home.reduce((a, b) => b.condition < a.condition ? b : a), D.GUESTS.mend);
+    for (let i = this.gifts('learn'); i > 0; i--) for (const b of s.boats) this.learn(b, D.GUESTS.learn);
+  }
+  // Boats that ask for a berth today. The rest of yesterday's sail on.
+  _sizes() { return ['S', 'M', 'L'].filter(z => BERTHS.some(b => b.size === z && this._berthOpen(b.id)) && (z !== 'L' || this.level('terminal'))); }
+  _ask(size, door = false) {
+    const G = D.GUESTS, nights = door ? 1 : this._int(...G.nights), type = this._guestType(size), s = this.s, fee = G.fee[size] * (1 + (this.rand() * 2 - 1) * G.vary) * nights * (G.name[0] + s.rep * G.name[1]) * this._club() * (type === 'liner' && s.invest.verran === 'cruise' ? 1.4 : 1);
+    return { id: this._id('a'), type, name: this._guestName(type), livery: this._int(0, 5), size, nights, fee: round10(fee), wish: door ? null : this._wish(size), gift: door ? 'rep' : this.pickOne(G.gifts[size]), door, left: door ? D.RIVAL.waits : 1 };
+  }
+  // No two guests with the same name in port or at the gate, as long as there are names left.
+  _guestName(type) { const s = this.s, used = new Set([...s.visitors, ...s.asks, s.door, s.flag?.door].map(v => v?.name)), free = C.VISITOR_NAMES[type].filter(n => !used.has(n)); return this.pickOne(free.length ? free : C.VISITOR_NAMES[type]); }
+  // Most guests wish for something this harbor can give to a boat of their size, some for something else.
+  _wish(size) { return this.pickOne(D.GUESTS.wishes.flatMap(w => Array(w && w !== 'alone' && BERTHS.some(b => b.size === size && this._berthOpen(b.id) && this.front(w, b.dock)) ? D.GUESTS.known : 1).fill(w))); }
+  // The better the name of the harbor, the more boats to choose from.
+  askers() { return this.s.tier < 2 ? 0 : D.GUESTS.asks + Math.floor(this.s.rep / D.GUESTS.fame) + (this.friend('vales') ? 1 : 0) - (this.rivalLevel() === 'strong' ? D.RIVAL.draws : 0); }
+  _renewAsks() {
+    const s = this.s, G = D.GUESTS, extra = this._extra('guest'); for (const m of s.mods) if (m.key === 'guest' && m.uses) m.uses--;
+    s.asks = s.asks.filter(a => a.door && --a.left > 0); if (s.door) s.asks.push(s.door); s.door = null; s.picks = s.tier < 2 ? 0 : G.picks[s.tier] + extra; if (s.tier < 2) return;
+    const bag = this._sizes().flatMap(z => Array(G.share[z]).fill(z)); for (let i = 0; bag.length && i < this.askers() + extra; i++) s.asks.push(this._ask(this.pickOne(bag)));
+  }
+  likes(ask, berthId) {
+    const d = BERTH[berthId]?.dock; if (!ask || !d) return false; if (!ask.wish) return false;
+    return ask.wish === 'alone' ? !this.s.visitors.some(v => BERTH[v.berth].dock === d) : this.front(ask.wish, d);
+  }
+  _tomasPicks() { for (const a of this.s.asks.filter(x => !x.door)) { const b = this.freeBerth(a.size); if (b && !this.whyNotWelcome(a.id, b)) this._welcome(a, b); } }
+  _welcome(a, berth) {
+    const s = this.s, happy = a.door || this.likes(a, berth); s.asks.splice(s.asks.indexOf(a), 1); if (!a.door) s.picks--;
+    const v = this.addVisitor(berth, a.type, a.nights); v.name = a.name; v.livery = a.livery; v.happy = happy; v.gift = a.gift; v.wish = a.wish;
+    v.fee = this.earn('visitors', round10(a.fee * (happy && !a.door ? D.GUESTS.happy : 1)), 'Berth fee', { visitor: v.id }); this._mark(v.fee, `${v.name} paid ${usd(v.fee)} for ${plural(a.nights, 'night')}.`);
+    if (a.gift === 'rep') this.addRep(D.GUESTS.rep); return v;
+  }
+  _guestType(size) { return size === 'L' ? 'liner' : size === 'M' ? (this.rand() < 0.6 ? 'yacht' : 'sailboat') : (this.rand() < 0.65 ? 'sailboat' : 'motorboat'); }
+  // A guest who sails in from the open sea.
+  addVisitor(berth, type, days) {
+    const slot = N.freeSlot('edge', this.movers()), v = { id: this._id('v'), type, name: this._guestName(type), livery: this._int(0, 5), berth, nav: { st: 'work', dest: 'edge', slot: slot < 0 ? -1 : slot, t0: this.s.now, pace: 1 },
+      since: null, stay: days * DAY, leaveAt: null, fee: 0, spent: 0, gift: null, happy: false, wish: null };
+    this.s.visitors.push(v); return v;
+  }
+  _visitorMoors(v, end) {
+    const s = this.s; v.nav = { st: 'berth' }; v.since = null; v.leaveAt = end + v.stay;
+    s.stats.visitors++; if (v.happy) { s.stats.happy++; this._wished('happy', 1); }
+    this.emit('arrive', { id: v.id, type: v.type, own: false, pay: 0 });
+  }
+  _visitorGone(v) { this.s.visitors.splice(this.s.visitors.indexOf(v), 1); this.addRep(0.2); this.version++; }
+
+  /* ---------- fish ---------- */
+  fishPrice() { return this.s.fish.price * (1 + D.GUESTS.pay * this.gifts('price')); }
+  _land(lots, b) {
+    const s = this.s, cap = this._perk('warehouse', 'lots'), F = s.fish; F.stock += lots;
+    if (!cap || this.fishPrice() >= F.sellAbove) return this.sellStock(1, { boat: b.id });
+    if (F.stock <= cap) return 0;
+    const over = F.stock - cap; F.stock = cap; return this.earn('fish', over * this.fishPrice(), 'Fish sold', { boat: b.id });
+  }
+  sellStock(factor = 1, ref = {}) { const F = this.s.fish, cash = F.stock * this.fishPrice() * factor; F.stock = 0; return this.earn('fish', cash, 'Fish sold', ref); }
+
+  /* ---------- skippers ---------- */
+  newSkipper(level = 1, trait = this.rand() < 0.7) {
+    const used = new Set([...this.s.boats.map(b => b.skipper.name), ...this.s.crew.map(k => k.name)]), free = C.SKIPPER_NAMES.filter(n => !used.has(n));
+    return { id: this._id('k'), name: this.pickOne(free.length ? free : C.SKIPPER_NAMES), level, xp: LEVEL_XP[level], trait: trait ? this.pickOne(Object.keys(C.TRAITS)) : null };
+  }
+  _renewCrew() { const s = this.s; s.crew = []; for (let i = 0; i < 3; i++) s.crew.push(this.newSkipper(this._int(1, Math.min(4, s.tier)))); }
+
+  /* ---------- contracts ---------- */
+  _offer(kind, route, need, days, reward, rep, open = 2, aim = null) {
+    this.s.contracts.offers.push({ id: this._id('c'), kind, client: C.contractClient(this), title: C.contractTitle(kind, route, need), route, need, have: 0, reward: round10(reward), rep, days, expires: this.s.now + open * DAY, due: null, aim });
+  }
+  _easyOffers() {
+    const O = this.s.contracts.offers;
+    for (const r of ['bay', 'isle']) if (!O.some(c => c.kind === 'trips' && c.route === r)) this._offer('trips', r, 2, 3, D.JOBS.pay * 2 * D.ROUTES[r].pay, 2);
+  }
+  _tripsPerDay(b, routeId) { const h = (this._minutes(b, routeId) + D.BOATS[b.type].turn) / HOUR; return D.ROUTES[routeId].pax ? Math.max(1, Math.floor((D.PAX_HOURS[1] - D.PAX_HOURS[0]) / h + 0.6)) : 22 / h; }
+  _fleetTrips(route) { let n = 0; for (const b of this.s.boats) if (!b.lentUntil && D.BOATS[b.type].routes.includes(route)) n += this._tripsPerDay(b, route); return n; }
+  _renewOffers() {
+    const s = this.s, O = s.contracts.offers; if (s.tier >= D.PAIR.tier) return this._clientsAsk();
+    for (let tries = 0; O.length < D.JOBS.offers && tries < 14; tries++) {
+      const ease = s.contracts.done < 4 ? 0.65 : 1;            // the first jobs leave plenty of time to spare
+      const kind = this.rand() < 0.7 ? 'trips' : 'catch', fleet = s.boats.filter(b => !b.lentUntil), dup = route => [...O, ...s.contracts.active].some(c => c.kind === kind && c.route === route);
+      if (kind === 'trips') {
+        const routes = Object.keys(D.ROUTES).filter(x => D.ROUTES[x].tier <= s.tier && fleet.some(b => D.BOATS[b.type].routes.includes(x)) && !dup(x)); if (!routes.length) continue;
+        const route = this.pickOne(routes), R = D.ROUTES[route], days = this._int(2, 5), share = 0.3 + this.rand() * 0.3;
+        const able = this._fleetTrips(route) * days * 0.4 * ease, need = Math.round(Math.min(this.grows(route) * days * share, able));
+        if (need >= 2) this._offer(kind, route, need, days, D.JOBS.pay * need * (R.pay || (R.lots[0] + R.lots[1]) / 2 * D.FISH.base), share < 0.4 ? 2 : share < 0.5 ? 3 : 4);
+      } else {
+        const n = fleet.filter(b => b.type === 'fishing').length; if (!n || dup(null)) continue;
+        const days = this._int(2, 4), need = Math.round((Math.min(n, 4) * 24 + Math.max(0, n - 4) * 14) * days * (0.3 + this.rand() * 0.2) * ease); this._offer(kind, null, need, days, D.JOBS.pay * need * D.FISH.base, 3);
+      }
+    }
+  }
+  // Clients with different wishes: the bigger jobs pay more, the smaller ones bring a guest. All are for boats you have.
+  _clientsAsk() {
+    const s = this.s, O = s.contracts.offers, fleet = s.boats.filter(b => !b.lentUntil), ease = s.contracts.done < 4 ? 0.65 : 1, dup = (kind, route) => (route && this.resting(route)) || s.contracts.active.some(c => c.kind === kind && c.route === route); O.length = 0;
+    const jobs = Object.keys(D.ROUTES).filter(r => D.ROUTES[r].tier <= s.tier && fleet.some(b => D.BOATS[b.type].routes.includes(r)) && !dup('trips', r)).map(route => ({ kind: 'trips', route })); if (fleet.some(b => b.type === 'fishing') && !dup('catch', null)) jobs.push({ kind: 'catch', route: null });
+    const make = (j, aim) => {                                    // null when it would be too small to ask for
+      const P = D.PAIR[aim], days = j.days ??= this._int(2, 5), part = P.share[0] + j.luck * (P.share[1] - P.share[0]); let need, worth;
+      if (j.kind === 'catch') { const n = fleet.filter(b => b.type === 'fishing').length; need = Math.round((Math.min(n, 4) * 24 + Math.max(0, n - 4) * 14) * days * part * 0.9 * ease); worth = D.FISH.base; }
+      else { const R = D.ROUTES[j.route]; need = Math.round(Math.min(this.grows(j.route) * days * part, this._fleetTrips(j.route) * days * 0.4 * ease)); worth = R.pay || (R.lots[0] + R.lots[1]) / 2 * D.FISH.base; }
+      return need < (j.kind === 'catch' ? 5 : 2) ? null : { ...j, aim, need, days, value: need * worth, reward: P.pay * need * worth, rep: P.rep };
+    };
+    for (const j of jobs) j.luck = this.rand(); const can = jobs.filter(j => make(j, 'guest')); if (!can.length) return;
+    const size = j => make(j, 'money').value, a = this.pickOne(can), list = [a], far = j => Math.abs(Math.log(size(j) / size(a)));
+    while (list.length < this.clients()) { const rest = can.filter(j => !list.includes(j)), near = rest.filter(j => far(j) <= Math.log(D.PAIR.far)); if (!rest.length) break; list.push(near.length ? this.pickOne(near) : rest.reduce((x, y) => far(y) < far(x) ? y : x)); }
+    list.sort((x, y) => size(y) - size(x)).forEach((j, i) => { const o = make(j, i < list.length / 2 ? 'money' : 'guest'); this._offer(o.kind, o.route, o.need, o.days, o.reward, o.rep, 1, o.aim); });
+  }
+  /* ---------- the wishes of the town ---------- */
+  _mySea() { const s = this.s; return Object.keys(D.ROUTES).filter(r => D.ROUTES[r].tier <= s.tier && s.boats.some(b => D.BOATS[b.type].routes.includes(r))); }
+  wishFor(kind) { const W = this.s.wish; return !!W && W.pick === kind && !W.done && this.s.now <= W.until; }
+  // Places that can be left alone: the boats that sail there have somewhere else to go, and no job is waiting there.
+  _restPlaces() { const s = this.s; return this._mySea().filter(r => !s.black[r] && s.flag?.route !== r && !s.contracts.active.some(c => c.route === r) && s.boats.some(b => this._able(b).includes(r)) && s.boats.every(b => !this._able(b).includes(r) || this._able(b).length > 1)); }
+  resting(route) { return this.wishFor('rest') && this.s.wish.place === route; }
+  wishText(o, W = this.s.wish) { return C.TOWN[o.kind].ask(o.need, o.kind === 'rest' ? lower(C.tripNames(W.place)) : ''); }
+  // What you did in the last 7 days, counted each morning.
+  lastWeek(kind) { const W = this.s.week.slice(1, D.TOWN.days + 1); return W.length ? W.reduce((n, d) => n + d[kind], 0) * D.TOWN.days / W.length : 0; }
+  // How much each of them asks for: a bit more than in your last week. 0 when this harbor cannot do it.
+  _wishSize(kind) {
+    const s = this.s, T = D.TOWN, last = kind === 'rest' ? 0 : this.lastWeek(kind); if (kind === 'rest') return this._restPlaces().length ? T.rest : 0;
+    if (kind === 'happy') return Math.min(D.GUESTS.picks[s.tier] * T.days - 2, Math.max(T.least.happy, Math.round(last) + T.more.happy));
+    if (!this._mySea().some(r => kind === 'fish' ? D.ROUTES[r].lots : kind === 'tours' ? D.ROUTES[r].pax : r === 'salvage')) return 0;
+    const n = Math.max(T.least[kind], last * T.more[kind]); return kind === 'fish' ? Math.ceil(n / 10) * 10 : Math.ceil(n);
+  }
+  // The first morning of a week: last week is over, and three people come with a wish. Nobody comes two weeks in a row after you helped them.
+  _townWeek(now) {
+    const s = this.s, W = s.wish; s.week.unshift(noWeek()); if (s.week.length > D.TOWN.days + 1) s.week.length = D.TOWN.days + 1; if (s.tier < D.TOWN.tier || s.week.length <= D.TOWN.known || (W && now < W.until)) return;
+    if (W && W.pick && !W.done) this.say(`The week is over. ${this.wishName(W.pick)} still thanks you for trying.`, 'info');
+    const free = Object.keys(C.TOWN).filter(k => W?.pick !== k).map(kind => ({ kind, need: this._wishSize(kind), last: kind === 'rest' ? null : Math.round(this.lastWeek(kind)) })).filter(o => o.need), list = []; while (free.length && list.length < D.TOWN.list) list.push(...free.splice(this._int(0, free.length - 1), 1));
+    const places = this._restPlaces(); s.wish = { list, place: places.length ? this.pickOne(places) : null, cash: Math.max(500, Math.round(D.TOWN.thanks.rosa * this.netPerDay() / 100) * 100), broke: false, pick: null, have: 0, until: now + D.TOWN.days * DAY, done: false }; this._tip('town'); this._log('Three people of the town have a wish for this week.');
+  }
+  wishName(kind) { const T = C.CAST[C.TOWN[kind].who]; return T.short ? T.short[0].toUpperCase() + T.short.slice(1) : T.name; }
+  whyNotChooseWish(kind) {
+    const W = this.s.wish; if (!W || !W.list.some(o => o.kind === kind)) return 'Nobody wishes for this now.'; return W.pick ? 'You have chosen a wish for this week.' : '';
+  }
+  chooseWish(kind) { if (this.whyNotChooseWish(kind)) return false; const W = this.s.wish; W.pick = kind; W.have = 0; W.broke = false; if (kind === 'rest') for (const b of this.s.boats) if (b.order.route === W.place) b.order.route = 'either'; return this._done(); }
+  _wished(kind, n) {
+    if (kind in this.s.week[0]) this.s.week[0][kind] += n; if (!this.wishFor(kind)) return; const W = this.s.wish, need = W.list.find(o => o.kind === kind).need; W.have = Math.min(need, W.have + n); this.version++; if (W.have < need) return;
+    W.done = true; this._thank(kind); this.say(`${this.wishText({ kind, need })}: done! ${this.wishName(kind)} ${C.CAST[C.TOWN[kind].who].short ? 'thank' : 'thanks'} you. ${C.TOWN[kind].once ? 'You get' : 'For a week:'} ${C.TOWN[kind].thanks(W.cash)}.`, 'good'); this.emit('wish', { kind });
+  }
+  // Seven mornings and the days that follow them.
+  _thank(kind) {
+    const s = this.s, V = D.TOWN.thanks, six = Math.floor((s.now - 6 * HOUR) / DAY) * DAY + DAY + 6 * HOUR, mins = six + (D.TOWN.days - 1) * DAY + HOUR - s.now, all = f => Object.keys(D.ROUTES).filter(r => f(D.ROUTES[r]));
+    if (kind === 'fish') this.addMod('guest', null, V.bruno, mins); if (kind === 'salvage') this.earn('other', s.wish.cash, 'Rosa\u2019s find', {}, false);
+    if (kind === 'tours') for (const r of all(R => R.lots)) this.addMod('thanks', r, V.mia, mins); if (kind === 'happy') for (const r of all(R => R.pax)) this.addMod('thanks', r, V.vales, mins);
+    if (kind === 'rest') for (const r of all(R => R.pax || R.lots)) this.addMod('sea', r, V.tomas, mins);
+  }
+  _sailsFor(c, b) { return c.kind === 'catch' ? b.type === 'fishing' : D.BOATS[b.type].routes.includes(c.route); }
+  // Boats that are out on this job now.
+  _outOn(c) { return this.s.boats.filter(b => b.trip && !b.trip.helps && !b.trip.guard && !b.trip.recalled && this._sailsFor(c, b) && (c.kind === 'catch' || b.trip.route === c.route)); }
+  // '14:00', '14:00 tomorrow' or '14:00 on day 9'.
+  at(t) { const d = Math.floor(t / DAY) - Math.floor(this.s.now / DAY); return hhmm(t) + (d === 0 ? '' : d === 1 ? ' tomorrow' : ` on day ${Math.floor(t / DAY) + 1}`); }
+  _boatFor(c) { return lower(D.BOATS[Object.keys(D.BOATS).find(t => c.kind === 'catch' ? t === 'fishing' : D.BOATS[t].routes.includes(c.route))].label); }
+  // What to do for a contract, in words: how it counts, and how it stands now.
+  contractInfo(id) {
+    const K = this.s.contracts, c = [...K.active, ...K.offers].find(x => x.id === id); if (!c) return { how: '', now: '' };
+    const out = this._outOn(c).length, late = c.due !== null && this.s.now >= c.due;
+    const under = late ? 'Time is up, but the client waits for the boat that is still out.' : out ? `${plural(out, 'boat')} out on this job now.` : '';
+    if (c.kind === 'trips') return { how: `Send a ${this._boatFor(c)} on "${D.ROUTES[c.route].label}" ${plural(c.need, 'time')}. These trips always pay in full. A trip counts when the boat is back at her dock.`, now: under || (this.contractWorking(c) ? 'Your boat is getting ready for the next trip.' : 'No boat is out on this job.') };
+    return { how: 'Send fishing boats out, inshore or deep-sea. The fish counts when the boat is back at her dock.', now: under || (this.contractWorking(c) ? 'Your boats are getting ready for the next trip.' : 'No fishing boat is out.') };
+  }
+  // Boats on Repeat already do this job, so there is nothing left to press.
+  contractWorking(c) { return !this._workers(c).length && this.s.boats.some(b => this._sailsFor(c, b)); }
+  // Nobody works on this contract although something could be done.
+  contractIdle(c) { return !this._outOn(c).length && !this.s.boats.some(b => this._works(c, b)) && !this.whyNotWorkContract(c.id); }
+  // She does this job by herself: she repeats its trip, or any trip when only the fish counts.
+  _works(c, b) { return this._sailsFor(c, b) && b.order.repeat && (c.kind === 'catch' || b.order.route === c.route); }
+  _workers(c) {
+    const free = this.s.boats.filter(b => this._sailsFor(c, b) && !this._works(c, b) && !(b.trip && b.trip.helps)), busy = this.s.boats.filter(b => this._works(c, b)).length;
+    return free.sort((a, b) => (this._idle(b) ? 1 : 0) - (this._idle(a) ? 1 : 0) || (a.order.repeat ? 1 : 0) - (b.order.repeat ? 1 : 0)).slice(0, c.kind === 'catch' ? free.length : Math.max(0, Math.min(3, Math.ceil(c.need - c.have)) - busy));
+  }
+  _paidCost(c) { return this.s.contracts.done < 3 ? 0 : c.reward * D.JOBS.late; }
+  // What failing or dropping a contract costs. The first jobs are for learning and cost nothing.
+  failCost(id) { const A = this.s.contracts, c = [...A.active, ...A.offers].find(x => x.id === id); return c ? { money: this._paidCost(c), rep: A.done < 3 ? 0 : D.JOBS.rep } : { money: 0, rep: 0 }; }
+  _progress(kind, route, amount) {
+    const A = this.s.contracts;
+    for (const c of [...A.active]) {
+      if (c.kind !== kind || c.route !== route) continue;
+      c.have += amount; if (c.have < c.need) { this.emit('contract', { id: c.id, state: 'progress', reward: c.reward, title: c.title }); continue; }
+      c.have = c.need; A.active.splice(A.active.indexOf(c), 1); A.done++; this.s.stats.contracts++; if (this.s.tier >= 5) this.s.finale.contracts++;
+      this.earn('contracts', c.reward, c.title); this.addRep(c.rep); if (c.aim === 'guest') this.addMod('guest', null, 1, null, 1); this._log(`Contract done: ${c.title}. ${usd(c.reward)} from ${c.client}.${c.aim === 'guest' ? ' One more guest next morning.' : ''}`, 'good'); this._mark(c.reward, `Contract done: ${c.title}, ${usd(c.reward)}.`);
+      this.emit('contract', { id: c.id, state: 'done', reward: c.reward, title: c.title, guest: c.aim === 'guest' });
+    }
+  }
+  _failContract(c, text) {
+    const A = this.s.contracts; const cost = this._paidCost(c); A.active.splice(A.active.indexOf(c), 1); A.failed++; if (cost) { this._bill('other', cost, 'Contract penalty'); this.addRep(-D.JOBS.rep); } this._log(text, 'bad'); this._mark(-c.reward, text);
+    this.emit('contract', { id: c.id, state: 'failed', reward: c.reward, title: c.title }); this._taunt('failed');
+  }
+
+  /* ---------- cards and random events ---------- */
+  _card(key, ctx = {}) {
+    const m = C.CARDS[key].make(this, ctx), now = this.s.now;
+    return { id: this._id('q'), key, kind: m.kind || 'decision', title: m.title, text: m.text, options: m.options, fallback: m.options.length - 1, from: now, until: Math.max(now + 1, m.until || now + (m.minutes || 360)), at: m.at || null, ctx: m.ctx || {} };
+  }
+  _deal(key, ctx) { const card = this._card(key, ctx); this.s.cards.push(card); this.emit('card', { card }); return card; }
+  // The answers as they stand now: some prices and counts change while a card is open.
+  cardOptions(card) { const rule = C.CARDS[card.key]; return rule.live ? rule.live(this, card) : card.options; }
+  _close(card, option, auto) {
+    const s = this.s, rule = C.CARDS[card.key], i = s.cards.indexOf(card); if (i < 0) return; s.cards.splice(i, 1);
+    const cost = this.cardOptions(card)[option].cost; if (cost) this.spend(rule.costKind || 'other', cost, card.title);
+    rule.apply(this, card, option, auto); if (C.EVENTS[card.key] && !auto) this._log(`${card.title}: ${lower(card.options[option].label)}.`);
+    this.emit('cardClosed', { id: card.id, option, auto });
+  }
+  _randomEvent(now) {
+    const s = this.s, h = now / HOUR % 24; if (now < D.START.minute + DAY || h < 7 || h > 19 || now - s.lastEvent < 20 * HOUR || (!s.guide.off && s.guide.step < 8 && this.day() < 4)) return;
+    if (s.cards.some(c => C.EVENTS[c.key]) || this.rand() > 0.14) return;
+    const list = Object.keys(C.EVENTS).filter(k => C.EVENTS[k].when(this)); if (!list.length) return;
+    s.lastEvent = now; this._deal(this.pickOne(list));
+  }
+
+  /* ---------- people, sights and the collection ---------- */
+  _life(now) {
+    const s = this.s, h = now / HOUR % 24, day = this.day(); if (!s.guide.off && s.guide.step < 8 && day < 4) return;
+    // something to see
+    if (!s.sight && s.show === null && now - s.lastSight > (s.people.ingrid?.picks.length ? 28 : 44) * HOUR && this.rand() < 0.2) {
+      const w = this.wx(), list = Object.keys(C.SIGHTS).filter(k => { const q = C.SIGHTS[k]; return !q.asked && day >= (q.from || 0) && q.ok(w) && [h, h + 24].some(t => t >= q.hours[0] && t < q.hours[1]); });
+      const fresh = list.filter(k => s.album[k] === undefined); if (list.length) this.show(this.pickOne(fresh.length && this.rand() < 0.7 ? fresh : list));
+    }
+    if (h < 8 || h >= 20 || s.cards.filter(c => c.kind !== 'urgent').length > 1) return;
+    // the next chapter of a story, one at a time
+    if (now - s.lastTale > 16 * HOUR && !s.cards.some(c => c.key === 'tale') && this.rand() < 0.3) {
+      const open = Object.values(s.people).filter(p => p.picks.length < 4).length;
+      const list = Object.keys(C.CAST).filter(k => {
+        const T = C.CAST[k], p = s.people[k], t = T.tale[p ? p.picks.length : 0]; if (!t || (p ? now < p.next : open >= 3 || !T.when(this))) return false;
+        return !t.when || t.when(this, p);
+      });
+      if (list.length) { const who = this.pickOne(list), p = s.people[who] ??= { picks: [], next: 0 }; s.lastTale = now; this._deal('tale', { who, step: p.picks.length }); return; }
+    }
+    // rare things, and moments with your own skippers
+    if (now - s.lastRare > 40 * HOUR && !s.cards.some(c => c.key === 'rare' || c.key === 'moment') && this.rand() < 0.15) {
+      const rested = k => s.told[k] === undefined || now - s.told[k] > 20 * DAY, crew = s.boats.filter(b => !b.lentUntil), b = crew.length ? this.pickOne(crew) : null;
+      const rare = Object.keys(C.RARE).filter(k => rested(k) && C.RARE[k].when(this)), mine = b ? Object.keys(C.MOMENTS).filter(k => rested(k) && (!C.MOMENTS[k].when || C.MOMENTS[k].when(b.skipper))) : [];
+      const own = mine.length && (!rare.length || this.rand() < 0.45), what = own ? this.pickOne(mine) : rare.length ? this.pickOne(rare) : null; if (!what) return;
+      s.lastRare = s.told[what] = now; if (own) this._deal('moment', { what, boat: b.id, skipper: b.skipper.id }); else this._deal('rare', { what });
+    }
+  }
+  faceName(face) { return face.startsWith('k:') ? face.slice(2) : C.CAST[face]?.name || ''; }
+  // Who speaks on a card: a name from the cast, 'k:' and the name of a skipper, or null.
+  cardFace(card) { return card.key === 'tale' ? card.ctx.who : card.key === 'moment' ? (b => b ? `k:${b.skipper.name}` : null)(this.boat(card.ctx.boat)) : null; }
+  _taunt(kind) { const s = this.s; if (s.people.vivian?.picks.length && s.rival && !s.rival.gone && this.rand() < 0.7) this.emit('word', { face: 'vivian', name: C.CAST.vivian.name, text: this.pickOne(C.TAUNTS[kind]) }); }
+  show(kind) { const s = this.s, q = C.SIGHTS[kind]; s.lastSight = s.now; s.sight = { kind, from: s.now, until: s.now + q.minutes, seen: false }; this._log(q.text); this.emit('sight', { kind }); }
+  showTonight() { const s = this.s, at = Math.floor(s.now / DAY) * DAY + 21 * HOUR + 10; s.show = at > s.now ? at : at + DAY; }
+  whyNotLook() { return this.s.sight ? '' : 'It is gone.'; }
+  look() {
+    if (this.whyNotLook()) return false; const s = this.s, v = s.sight;
+    if (!v.seen) { const Q = C.SIGHTS[v.kind], n = s.sea[Q.trip]; v.seen = true; this.addRep(0.5); this.find(v.kind); if (Q.trip) this.addSea(Q.trip, 1); if (s.sea[Q.trip] > n) this.say(`${Q.title}: everybody wants to go and look. 1 more good trip to ${DESTS[D.ROUTES[Q.trip].dest].label} today.`, 'good'); }
+    return this._done();
+  }
+  _netFind(b) {
+    const s = this.s; if (s.now - (s.told.net ?? -DAY) < 14 * HOUR || this.rand() > 0.09) return;
+    const left = Object.keys(C.FINDS).filter(k => C.FINDS[k][0] === 'net' && s.album[k] === undefined); if (!left.length) return;
+    s.told.net = s.now; this.find(this.pickOne(left), { boat: b.id });
+  }
+  find(key, at = null) {
+    const s = this.s, F = C.FINDS[key]; if (!F || s.album[key] !== undefined) return; s.album[key] = s.now;
+    this._log(`New in your collection: ${F[1]}. People come to look at it: reputation +${+this.repGain(1).toFixed(1)}.`, 'good'); this.addRep(1); this.emit('found', { key, set: F[0], label: F[1], text: F[2], at });
+    const set = F[0], Q = C.SETS[set]; if (s.sets.includes(set) || Object.keys(C.FINDS).some(k => C.FINDS[k][0] === set && s.album[k] === undefined)) return;
+    s.sets.push(set); const pay = this.earn('other', C.purse(this) * Q.pay, Q.label, {}, false); this.addRep(Q.rep); this.say(`${Q.label}: complete! ${Q.prize} ${usd(pay)}.`, 'good'); this.showTonight();
+  }
+
+  /* ---------- Vivian ---------- */
+  // Now and then she names a place in the morning: tomorrow at noon she comes there with n boats.
+  _vivian(now) {
+    const s = this.s; if (s.tier < 2 || s.rival?.gone) return;
+    if (!s.rival) { s.rival = { strength: D.RIVAL.strength, next: now + D.RIVAL.first * DAY, gone: false }; return; }
+    const R = s.rival; R.strength = clamp(R.strength + D.DIFFICULTY[s.difficulty].rival, 0, 100); if (s.flag || now < R.next) return;
+    const open = FLAGGED.filter(r => D.ROUTES[r].tier <= s.tier && !s.black[r] && !(s.busy && s.busy.route === r && s.busy.to > now) && s.boats.some(b => D.BOATS[b.type].routes.includes(r))); if (!open.length) return;
+    const stakes = open.map(r => this._stake(r)), top = Math.max(...stakes.map(x => x.worth)), [big, small] = D.RIVAL.matters.map(k => k * top), spare = this.rand() < 0.5 ? 0 : 1, main = open.filter((r, i) => stakes[i].worth >= big), side = open.filter((r, i) => stakes[i].worth < big && stakes[i].worth >= small), route = this.pickOne(spare && side.length ? side : main);
+    s.flag = { route, n: clamp(D.RIVAL.boats[s.tier] + { weak: -1, normal: 0, strong: D.RIVAL.more }[this.rivalLevel()] - (this.friend('vivian') ? 1 : 0), 1, DESTS[D.ROUTES[route].dest].slots.length - 1), boats: [], at: now + 30 * HOUR, let: false, deal: false, door: null }; s.flag.door = this._doorGuest(s.flag, D.RIVAL.odds[spare]);
+    R.next = now + (D.RIVAL.every + (R.strength < D.RIVAL.weak ? 1 : R.strength > D.RIVAL.strong ? -1 : 0)) * DAY; const F = this.flag(); this.say(`${C.RIVAL_NAME} comes to ${F.place} at noon tomorrow with ${plural(F.n, 'boat')}.`, 'bad'); this.emit('rival', { kind: 'flag', text: this.s.log[0].text }); if (s.tips.includes('flag')) this._taunt('move');
+  }
+  // weak, normal or strong; '' when there is no rival.
+  rivalLevel() { const R = this.s.rival; return !R || R.gone ? '' : R.strength < D.RIVAL.weak ? 'weak' : R.strength > D.RIVAL.strong ? 'strong' : 'normal'; }
+  // What a place brings while she would sit there: the good trips of those mornings, as many as your boats can really sail, and the last one that stands there now, at what your crews and docks make of them.
+  _stake(route) {
+    const grow = this.grows(route), L = this.s.boats.filter(b => D.BOATS[b.type].routes.includes(route)), can = L.reduce((n, b) => n + this._tripsPerDay(b, route) / this._able(b).length, 0), R = D.ROUTES[route], sky = 1 + C.WEATHER.rough.share * (this._roughPay(route, 'rough') - 1);
+    const trips = Math.max(1, Math.round((D.RIVAL.days - 1) * Math.min(grow, can) + 1)); return { trips, worth: round10(trips * sky * (R.pay || (R.lots[0] + R.lots[1]) / 2 * this.fishPrice()) * L.reduce((n, b) => n + this._payFactor(b, route, 'calm'), 0) / Math.max(1, L.length)) };
+  }
+  // What the boats that can be spared most easily would earn that morning.
+  _guardCost(n) {
+    const each = {}, list = this.s.boats.map(b => { each[b.type] ??= this._yield(b.type, 1, b.berth); return { n: b.type === 'tug' ? D.RIVAL.tug : 1, v: each[b.type] * D.RIVAL.morning + this._guardFuel(b) * this._fuelFor(b.berth) + D.RIVAL.wear * this._pointPrice(b) }; }).sort((a, b) => a.v / a.n - b.v / b.n);
+    let sum = 0; for (const x of list) { if (n <= 0) break; sum += x.v; n -= x.n; } return round10(sum);
+  }
+  // Her guest pays clearly less or clearly more than a guard would leave you: then also what her berth would have brought. A small sum comes in a small boat, a large one never does, even if you have to make room first.
+  _doorGuest(f, [a, b]) {
+    const { worth } = this._stake(f.route), G = D.GUESTS, all = this._sizes(), pay = Math.max(worth - this._guardCost(f.n), worth * 0.2) * (a + this.rand() * (b - a)), fit = all.filter(z => pay < G.fee[z] * D.RIVAL.rich), sizes = fit.length ? fit : all.slice(-1), room = sizes.filter(z => this.freeBerth(z)), far = z => Math.abs(Math.log(pay / G.fee[z] / 3)), size = (room.length ? room : sizes).reduce((p, z) => far(z) < far(p) ? z : p);
+    return { ...this._ask(size, true), fee: Math.max(100, round10(pay + (a > 1 ? 2 * G.fee[size] : 0))) };
+  }
+  // Her plan and what hangs on it. trips = good trips you lose if she stays, worth = what those would bring, cost = what the guards would earn that morning, lasting = what stays when she turns back.
+  flag() {
+    const s = this.s, f = s.flag; if (!f) return null; const { trips, worth } = this._stake(f.route);
+    return { route: f.route, place: DESTS[D.ROUTES[f.route].dest].label, n: f.n, have: Math.min(f.n, this._guardOf(f.boats.map(id => this.boat(id)))), boats: [...f.boats], at: f.at, let: f.let, deal: f.deal, level: this.rivalLevel(), strength: Math.round(s.rival.strength), door: f.door, days: D.RIVAL.days, trips, worth, cost: this._guardCost(f.n), lasting: `${C.tripNames(f.route)} pay ${Math.round(D.RIVAL.proud * 100)}% more, for good` };
+  }
+  // A tug is strong enough to count for two.
+  _guardOf(list) { return list.reduce((n, b) => n + (b?.type === 'tug' ? D.RIVAL.tug : 1), 0); }
+  _guards(b) { return !!this.s.flag && this.s.flag.boats.includes(b.id) && !b.trip?.guard; }
+  // When a guard has to leave, with two hours to spare for the queue at the entrance.
+  _guardStart(b) { const f = this.s.flag, i = f.boats.indexOf(b.id); return f.at - this._leg(b, D.ROUTES[f.route].dest, 'out') - HOUR * (2 + (i < 0 ? f.boats.length : i)); }
+  _guardFuel(b) { return D.BOATS[b.type].tank * D.RIVAL.fuel; }
+  // When she is ready to leave again, as far as anybody can tell.
+  _readyAt(b) {
+    const now = this.s.now, t = b.trip, n = b.nav, turn = D.BOATS[b.type].turn; if (n.st === 'berth') return now + (b.busy ? b.busy.left + (b.busy.waiting ? 120 : 0) : t ? (t.helps ? 6 * HOUR : this._minutes(b, t.route) + turn) : 0);
+    if (n.st === 'back') return N.legEnd(b) + turn; const back = this._leg(b, n.dest, 'back') + turn; if (n.st === 'work') return Math.max(now, t && t.workEnd !== null ? t.workEnd : now + 2 * HOUR) + back;
+    return N.legEnd(b) + (t && !t.helps ? D.ROUTES[t.route].work / this._pace(b) : 20) + back;
+  }
+  whyNotGuard(boatId, on = true) {
+    const f = this.s.flag, b = this.boat(boatId); if (!b) return this._whyBusy(null); if (!f) return 'Vivian has not named a place.';
+    if (!on) return f.boats.includes(boatId) ? '' : 'She does not stand guard.'; if (f.boats.includes(boatId)) return 'She already stands guard.'; if (this.flag().have >= f.n) return 'Enough boats stand guard.';
+    if (b.condition < 15) return 'She is too worn to sail. Repair her first.'; return this._readyAt(b) > this._guardStart(b) + 40 ? 'She cannot be there by noon.' : '';
+  }
+  // Puts a boat on guard or takes her off. She works until it is time, sails there by herself and comes home after noon.
+  guard(boatId, on = true) {
+    if (this.whyNotGuard(boatId, on)) return false; const f = this.s.flag; f.let = f.deal = false; if (on) f.boats.push(boatId); else this._offGuard(this.boat(boatId)); return this._done();
+  }
+  _offGuard(b) { const f = this.s.flag; if (f && f.boats.includes(b.id)) f.boats.splice(f.boats.indexOf(b.id), 1); if (b.trip?.guard) { if (b.nav.st === 'berth') { b.trip = null; b.since = null; } else if (b.nav.st === 'work') b.trip.workEnd = this.s.now; } }
+  whyNotLetGo() { return !this.s.flag ? 'Vivian has not named a place.' : this.s.flag.let && !this.s.flag.deal ? 'You have already decided to let her have it.' : ''; }
+  letGo() { if (this.whyNotLetGo()) return false; for (const id of [...this.s.flag.boats]) this._offGuard(this.boat(id)); this.s.flag.let = true; this.s.flag.deal = false; return this._done(); }
+  // The third answer: the place stays yours without guards and she keeps away for some days, but she gets much stronger. Until noon you can still change your mind.
+  whyNotDeal() { const f = this.s.flag; return !f ? 'Vivian has not named a place.' : f.deal ? 'You have already made a deal.' : this.rivalLevel() === 'strong' ? 'She is too strong to need a deal. Turn her back first.' : ''; }
+  deal() { if (this.whyNotDeal()) return false; for (const id of [...this.s.flag.boats]) this._offGuard(this.boat(id)); this.s.flag.let = this.s.flag.deal = true; return this._done(); }
+  _guardDuty(now) {
+    const f = this.s.flag;
+    for (const b of this.s.boats) {
+      if (!this._guards(b) || !this._idle(b) || now < this._guardStart(b)) continue;
+      if (b.fuel < this._guardFuel(b) && !this.whyNotRefuel(b.id)) { this._startFuel(b); continue; }
+      b.trip = { ...this._trip(f.route), guard: true }; b.since = now - 2 * HOUR; this.version++;        // guards go first
+    }
+  }
+  _noon(now) {
+    const s = this.s, f = s.flag, R = s.rival, F = this.flag(), there = s.boats.filter(b => b.trip?.guard && b.nav.st === 'work'); for (const b of there) b.trip.workEnd = now;
+    s.flag = null;
+    if (f.deal) {
+      s.stats.deals++; R.strength = clamp(R.strength + D.RIVAL.deal.strength, 0, 100); R.next = Math.floor(now / DAY) * DAY + 6 * HOUR + D.RIVAL.deal.days * DAY; this._mark(F.worth, `Your deal with Vivian kept ${F.place}.`);
+      this._log(`Vivian keeps the deal. ${F.place} stays yours, and she keeps away for ${D.RIVAL.deal.days} days. She is stronger now.`, 'good'); this.emit('rival', { kind: 'deal', text: s.log[0].text }); return;
+    }
+    if (this._guardOf(there) >= f.n) {
+      s.stats.turned++; R.strength = clamp(R.strength - D.RIVAL.turned, 0, 100); this.addRep(1); this._mark(F.worth, `Vivian turned back at ${F.place}.`);
+      const P = s.mods.find(m => m.key === 'perk' && m.route === f.route); if (P) P.value *= 1 + D.RIVAL.proud; else this.addMod('perk', f.route, 1 + D.RIVAL.proud);
+      this._log(`Vivian saw your boats at ${F.place} and turned back. She is weaker now. ${F.lasting}.`, 'good'); this.emit('rival', { kind: 'won', text: s.log[0].text }); this._taunt('won'); return;
+    }
+    s.black[f.route] = Math.floor(now / DAY) * DAY + D.RIVAL.days * DAY + 6 * HOUR; s.sea[f.route] = 0; s.door = f.door; R.strength = clamp(R.strength + D.RIVAL.stayed, 0, 100); this._mark(-F.worth, `Vivian took ${F.place}.`);
+    this.say(`Vivian sits at ${F.place} for ${D.RIVAL.days} days.${there.length ? ' Your guard was too small.' : ''} One of her guests comes to you tomorrow.`, 'bad'); this.emit('rival', { kind: 'stays', text: s.log[0].text }); this._taunt('took');
+  }
+
+  /* ---------- tiers, guide, safety net ---------- */
+  goal() {
+    const s = this.s, item = (key, label, have, need) => ({ key, label, have: Math.floor(have), need, done: have >= need });
+    if (s.tier < 5) {
+      const T = D.TIERS[s.tier + 1], have = { earned: s.earned, boats: s.boats.length, jobs: s.contracts.done, lots: s.stats.lots, happy: s.stats.happy, big: s.stats.big, turned: s.stats.turned + s.stats.deals };
+      return { tier: s.tier + 1, name: T.name, need: Math.min(D.DIFFICULTY[s.difficulty].goals, Object.keys(T.goals).length - 1), items: Object.keys(T.goals).map(k => item(k, C.GOALS[k][0], have[k], T.goals[k])) };
+    }
+    if (s.finale.stage >= D.FINALE.stages) return null;
+    const items = [item('stages', 'Stages finished', s.finale.stage, D.FINALE.stages)];
+    if (!s.finale.left) items.push(item('money', 'Money for the next stage', Math.max(0, s.money), D.FINALE.stage));
+    items.push(item('jobs', `Contracts as a ${D.TIERS[5].name}`, s.finale.contracts, D.FINALE.contracts)); return { tier: 6, name: D.FINALE.label, need: items.length, items };
+  }
+  _checkTier() {
+    const s = this.s; if (s.tier >= 5) return; const g = this.goal(); if (g.items.filter(i => i.done).length < g.need) return;
+    s.tier++; const T = D.TIERS[s.tier]; this.earn('other', T.grant, 'Grant', {}, false); this._log(`You now run a ${T.name}.`, 'good');
+    this.emit('tier', { tier: s.tier, name: T.name, grant: T.grant }); this.showTonight(); this._taunt('tier');
+    if (s.tier === 2 && !s.rival) s.rival = { strength: D.RIVAL.strength, next: (Math.floor(s.now / DAY) + D.RIVAL.first) * DAY + 6 * HOUR, gone: false };
+    if (s.tier === 3) this._tip('investments'); if (s.tier === 4) this._tip('verran'); if (s.tier === 5) { this._tip('finale'); this._tip('buyout'); }
+  }
+  guideStepDone(id) {
+    const G = this.s.guide; if (G.off || G.step >= 8 || C.GUIDE[G.step].id !== id) return;
+    this.emit('guide', { step: G.step, id, done: true }); G.step++;
+    if (id === 'contract') { this.earn('other', C.GUIDE_BONUS, 'Harbor authority bonus', {}, false); this._log(`The harbor authority welcomes you with ${usd(C.GUIDE_BONUS)}.`, 'good'); }
+    if (G.step >= 8) { this._log(C.GUIDE_DONE, 'good'); this.emit('guide', { step: 8, id: 'done', done: true }); return; }
+    if (C.GUIDE[G.step].id === 'guest') this._deal('guest');
+    if (C.GUIDE[G.step].id === 'contract') this._easyOffers();
+    this.emit('guide', { step: G.step, id: C.GUIDE[G.step].id, done: false });
+  }
+  _guide() {
+    const s = this.s; if (s.hands) return;
+    for (let i = 0; i < 8 && !s.guide.off && s.guide.step < 7; i++) {
+      const id = C.GUIDE[s.guide.step].id;
+      const done = id === 'send' ? s.stats.trips > 0 || s.boats.some(b => b.trip) : id === 'fuel' ? !!this.building('fuel') : id === 'income' ? s.stats.trips > 0 : id === 'guest' ? !s.cards.some(c => c.key === 'guest')
+        : id === 'contract' ? s.contracts.active.some(c => this._outOn(c).length || s.boats.some(b => this._works(c, b))) || s.contracts.done > 0 : id === 'second' ? s.boats.length >= 2 : s.boats.some(b => b.order.repeat);
+      if (!done) { if (id === 'contract' && !s.contracts.offers.length && !s.contracts.active.length) this._easyOffers(); return; }
+      this.guideStepDone(id);
+    }
+  }
+  _authority(now) {
+    const s = this.s, price = this.price('boat', 'motorboat');
+    for (const b of [...s.boats]) {
+      if (b.lentUntil === null || now < b.lentUntil || !this._idle(b)) continue;
+      if (s.boats.length < 2 && s.money < price) { b.lentUntil = now + 2 * DAY; this.say(`The harbor authority lets you keep ${b.name} for two more days.`, 'info', { boat: b.id }); continue; }
+      this._offGuard(b); s.boats.splice(s.boats.indexOf(b), 1); this._dropCards(b.id); this.say(`${b.name} has gone back to the harbor authority.`, 'info');
+    }
+    if (s.boats.length || s.money >= price) return;
+    if (s.lentAt !== null && now - s.lentAt < 15 * DAY && s.money + (this.whyNotLoan() ? 0 : this.loanOffer().get) >= price) return;   // the bank can still help
+    let berth = this.freeBerth('S'); if (!berth) { const b = BERTHS.find(x => x.size === 'S' && this._berthOpen(x.id) && !this._visitorAt(x.id)); if (!b) return; berth = b.id; }
+    const b = this._makeBoat('motorboat', berth); b.condition = 75; b.lentUntil = now + 5 * DAY; b.nav = { st: 'berth' }; s.boats.push(b); s.lentAt = now; this.addRep(-5);
+    this.say(`The harbor authority lends you ${b.name} for five days.`, 'info', { boat: b.id });
+  }
+  _dropCards(boatId) { for (const c of [...this.s.cards]) if (c.ctx.boat === boatId) this._close(c, c.fallback, true); }
+  _makeBoat(type, berth) {
+    const s = this.s, names = D.NAMES[type], used = new Set(s.boats.map(b => b.name)); let name = names.find(n => !used.has(n)), i = 2;
+    while (!name) { name = names.map(n => `${n} ${i}`).find(n => !used.has(n)); i++; }
+    const slot = N.freeSlot('edge', this.movers());
+    return { id: this._id('b'), type, name, livery: this._int(0, 5), berth, nav: { st: 'work', dest: 'edge', slot, t0: s.now, pace: 1 }, condition: 100, fuel: D.BOATS[type].tank, refit: null, skipper: this.newSkipper(1, false),
+      trip: null, busy: null, order: { route: null, repeat: false, repairAt: 60 }, since: null, earned: 0, spent: 0, trips: 0, boughtAt: s.now, lentUntil: null, mine: false };
+  }
+  hint() {
+    const s = this.s, urgent = s.cards.find(c => c.kind === 'urgent'); if (urgent) return `${urgent.title}. Decide what happens next.`;
+    if (s.hands) return B0.STEPS[s.hands.step].goal;
+    if (!s.guide.off && s.guide.step < 8) return this.guideText();
+    if (!s.boats.length) return 'Buy a boat to start earning.';
+    const job = s.contracts.active.find(c => this.contractIdle(c)); if (job) return `Nobody works on your contract: ${job.title}.`;
+    const idle = s.boats.filter(b => this.status(b.id).key === 'idle'); if (idle.length === 1) return `${idle[0].name} is waiting for orders.`; if (idle.length) return `${idle.length} boats are waiting for orders.`;
+    if (s.cards.length) return `${s.cards[0].title}: give your answer.`;
+    const flag = this.flag(); if (flag && !flag.let && flag.have < flag.n && (s.boats.length > flag.have)) return `Vivian comes to ${flag.place} at noon ${flag.at - s.now > 12 * HOUR ? 'tomorrow' : 'today'}. Give your answer.`;
+    if (s.asks.length && !s.tomas && s.asks.some(a => (a.door || s.picks > 0) && this.freeBerth(a.size))) return 'Somebody asks for a berth. Choose your guest for today.';
+    const wait = this.allHeld(); if (wait) return { storm: `Your boats wait for the storm to pass, until ${this.at((this.forecast().find(w => w.state === 'storm') || this.wx()).to)}.`, night: 'Passengers sleep now. Your boats leave at 06:00.' }[wait] || 'Your boats leave the last good trips alone. New ones come at 06:00.';
+    if (s.contracts.active.length < this.contractSlots() && s.contracts.offers.length) return s.contracts.offers[0].aim ? `Choose a contract. ${plural(s.contracts.offers.length, 'client')} ${s.contracts.offers.length > 1 ? 'ask' : 'asks'} today.` : `Take a contract. ${plural(s.contracts.offers.length, 'offer')} open.`;
+    const g = this.goal(); if (!g) return 'The Grand Harbor is finished. Sail on.';
+    if (g.tier === 6) return s.finale.left ? `Stage ${s.finale.stage + 1} of ${D.FINALE.label} is being built.` : s.finale.stage === D.FINALE.stages - 1 && s.finale.contracts < D.FINALE.contracts ? `${D.FINALE.label}: ${plural(D.FINALE.contracts - s.finale.contracts, 'more contract')} needed.` : this.whyNotBuildFinale() ? `${D.FINALE.label}: save ${usd(D.FINALE.stage)} for the next stage.` : `Build the next stage of ${D.FINALE.label}.`;
+    const done = g.items.filter(x => x.done).length; return done >= g.need ? `${g.name} is within reach.` : `Next: ${g.name}. ${done} of ${g.need} goals reached, and you choose which.`;
+  }
+
+  /* ---------- the page of the morning ---------- */
+  // Everything there is to know at 06:00. weather covers 48 hours; state is null where nobody can tell yet.
+  today() {
+    const s = this.s, L = s.ledger.days[0], M = s.marks[1], end = s.now + 48 * HOUR, seen = this.forecast(), weather = seen.map(w => ({ from: Math.max(w.from, s.now), to: Math.min(w.to, end), state: w.state, look: w.look, sure: w.sure })).filter(w => w.from < w.to);
+    const last = weather[weather.length - 1]; if (last.to < end) weather.push({ from: last.to, to: end, state: null, look: null, sure: false });
+    return {
+      day: this.day(), yesterday: L ? { day: L.day, net: Math.round(this._result(L)), invested: L.out.purchases, best: M.best?.text || '', worst: M.worst?.text || '' } : null, weather,
+      sea: Object.keys(D.ROUTES).filter(r => D.ROUTES[r].tier <= s.tier && s.boats.some(b => D.BOATS[b.type].routes.includes(r))).map(r => this.sea(r)),
+      asks: s.asks.map(a => ({ ...a, wishText: a.wish ? C.WISHES[a.wish] : '', giftText: C.giftText(a.gift), happyFee: a.door ? a.fee : round10(a.fee * D.GUESTS.happy), berths: this.freeBerths(a.size).map(b => ({ id: b, dock: BERTH[b].dock, likes: this.likes(a, b) })) })),
+      picks: s.picks, tomas: s.tomas, flag: this.flag(), words: this.words,
+      jobs: s.contracts.active.filter(c => c.due - s.now < 36 * HOUR).map(c => ({ id: c.id, title: c.title, have: c.have, need: c.need, due: c.due, reward: c.reward })),
+    };
+  }
+
+  /* ================= actions ================= */
+  _needMoney(cost) { const m = Math.floor(this.s.money); return m >= cost ? '' : `You need ${usd(cost - m)} more.`; }
+  _needTier(tier) { return this.s.tier >= tier ? '' : `You need to be a ${D.TIERS[tier].name} first.`; }
+
+  /* ---------- boats ---------- */
+  whyNotSend(boatId, routeId) {
+    const b = this.boat(boatId), r = has(D.ROUTES, routeId) ? D.ROUTES[routeId] : null; if (!b) return this._whyBusy(null);
+    if (!r || !D.BOATS[b.type].routes.includes(routeId)) return 'This boat cannot sail that route.';
+    const tier = this._needTier(r.tier); if (tier) return tier;
+    if (D.BOATS[b.type].needs && !this.level(D.BOATS[b.type].needs)) return 'Build a passenger terminal first.';
+    const busy = this._whyBusy(b); if (busy) return busy;
+    if (b.condition < 15) return 'She is too worn to sail. Repair her first.';
+    if (b.fuel < this._fuelUse(b, routeId)) return 'Not enough fuel. Refuel her first.';
+    if (r.pax && this.wx().state === 'storm') return 'No passengers in a storm. Wait until it has passed.';
+    return '';
+  }
+  send(boatId, routeId) { if (this.whyNotSend(boatId, routeId)) return false; this.startTrip(this.boat(boatId), routeId); return this._done(); }
+  whyNotRecall(boatId) {
+    const b = this.boat(boatId); if (!b) return this._whyBusy(null); const t = b.trip;
+    if (!t) return 'She is not on a trip.'; if (t.helps) return 'She is helping another boat.'; if (t.guard) return t.workEnd !== null && t.workEnd <= this.s.now ? 'She is already coming home.' : ''; if (t.trouble) return 'She is in trouble and cannot turn home.';
+    if (t.recalled || b.nav.st === 'back' || (b.nav.st === 'work' && t.workEnd !== null && t.workEnd <= this.s.now)) return 'She is already coming home.';
+    return '';
+  }
+  _recall(b) {
+    const t = b.trip; if (t.guard) return this._offGuard(b); if (b.nav.st === 'berth') { b.trip = null; b.since = null; if (b.order.repeat) b.order.repeat = false; return; }
+    t.recalled = true; if (b.nav.st === 'work') { t.workEnd = this.s.now; if (t.pay !== null) t.pay *= 0.3; if (t.lots !== null) t.lots *= 0.3; }
+  }
+  recall(boatId) { if (this.whyNotRecall(boatId)) return false; this._recall(this.boat(boatId)); return this._done(); }
+  _canRecall() { return this.s.boats.filter(b => b.nav.st !== 'berth' && !this.whyNotRecall(b.id)); }
+  whyNotRecallAll() { return this._canRecall().length ? '' : 'No boat is out that could turn home.'; }
+  recallAll() { if (this.whyNotRecallAll()) return false; for (const b of this._canRecall()) this._recall(b); return this._done(); }
+  whyNotSetOrder(boatId, order) {
+    const b = this.boat(boatId); if (!b) return this._whyBusy(null); if (!order || typeof order !== 'object') return 'Choose an order first.';
+    if (order.route !== undefined && order.route !== null && order.route !== 'either') { if (!D.BOATS[b.type].routes.includes(order.route)) return 'This boat cannot sail that route.'; const t = this._needTier(D.ROUTES[order.route].tier); if (t) return t; }
+    if (order.repairAt !== undefined && !(num(order.repairAt) && order.repairAt >= 15 && order.repairAt <= 95)) return 'Choose a repair limit between 15% and 95%.';
+    return '';
+  }
+  setOrder(boatId, order) {
+    if (this.whyNotSetOrder(boatId, order)) return false; const b = this.boat(boatId), o = b.order;
+    if (order.route !== undefined) o.route = order.route; if (order.repairAt !== undefined) o.repairAt = order.repairAt; if (order.repeat !== undefined) o.repeat = !!order.repeat;
+    if (o.repeat && !o.route) o.route = b.trip && !b.trip.helps && !b.trip.guard ? b.trip.route : this._able(b).length > 1 ? 'either' : this._able(b)[0];
+    return this._done();
+  }
+  whyNotSetStrip(route, on = true) { if (!has(D.ROUTES, route)) return 'There is no such place.'; return this._needTier(D.ROUTES[route].tier) || (on && this.s.black[route] ? 'Vivian is there.' : ''); }
+  // Until tomorrow morning Repeat takes the last good trip there too.
+  setStrip(route, on = true) { if (this.whyNotSetStrip(route, on)) return false; if (on) this.s.strip[route] = true; else delete this.s.strip[route]; return this._done(); }
+  whyNotSetRescue(mode) { return RESCUE.includes(mode) ? '' : 'Choose ask, tow or limp.'; }
+  setRescue(mode) { if (this.whyNotSetRescue(mode)) return false; this.s.rescue = mode; return this._done(); }
+  whyNotRefuel(boatId) { const b = this.boat(boatId), busy = this._whyBusy(b); if (busy) return busy; if (b.fuel >= D.BOATS[b.type].tank - 0.5) return 'Her tank is full.'; return this._whyNoCredit(this.refuelCost(boatId)); }
+  refuel(boatId) { if (this.whyNotRefuel(boatId)) return false; this._startFuel(this.boat(boatId)); return this._done(); }
+  whyNotRepair(boatId) { const b = this.boat(boatId), busy = this._whyBusy(b); if (busy) return busy; if (b.condition >= 99.5) return 'She is in perfect condition.'; return this._whyNoCredit(this.repairCost(boatId)); }
+  repair(boatId) { if (this.whyNotRepair(boatId)) return false; this._startRepair(this.boat(boatId)); return this._done(); }
+  _needService(kind, below) { return this.s.boats.filter(b => this._idle(b) && (kind === 'fuel' ? b.fuel < D.BOATS[b.type].tank * below / 100 - 0.5 : b.condition < Math.min(below, 99.5))); }
+  whyNotServiceAll(kind, below = 100) {
+    if (kind !== 'fuel' && kind !== 'repair') return 'Choose fuel or repair.'; const list = this._needService(kind, num(below) ? below : 100);
+    if (!list.length) return kind === 'fuel' ? 'No boat in port needs fuel.' : 'No boat in port needs a repair.';
+    const why = list.map(b => kind === 'fuel' ? this.whyNotRefuel(b.id) : this.whyNotRepair(b.id)); return why.every(Boolean) ? why[0] : '';
+  }
+  serviceAll(kind, below = 100) {
+    if (this.whyNotServiceAll(kind, below)) return false;
+    for (const b of this._needService(kind, num(below) ? below : 100)) if (kind === 'fuel') { if (!this.whyNotRefuel(b.id)) this._startFuel(b); } else if (!this.whyNotRepair(b.id)) this._startRepair(b);
+    return this._done();
+  }
+  whyNotRefit(boatId, kind) {
+    const b = this.boat(boatId), busy = this._whyBusy(b); if (busy) return busy; if (!has(C.REFITS, kind)) return 'Choose a refit.';
+    if (b.refit === kind) return 'She already has this refit.'; if (b.lentUntil !== null) return 'She belongs to the harbor authority.'; if (this._guards(b) && this.s.now + 360 > this._guardStart(b)) return 'She stands guard first.'; return this._needMoney(this._refitCost(b));
+  }
+  refit(boatId, kind) {
+    if (this.whyNotRefit(boatId, kind)) return false; const b = this.boat(boatId), cost = this._refitCost(b);
+    this.spend('purchases', cost, `${C.REFITS[kind].label} refit`, { boat: b.id }); b.spent += cost; b.busy = { kind: 'refit', left: 360, total: 360, waiting: false, refit: kind };
+    this.emit('service', { id: b.id, kind: 'refit', done: false }); return this._done();
+  }
+  whyNotBuyBoat(type, berthId = null) {
+    if (this.s.hands) return 'You cannot sail two boats. Hire a skipper first.';
+    if (!has(D.BOATS, type)) return 'There is no such boat.'; const T = D.BOATS[type], tier = this._needTier(T.tier); if (tier) return tier;
+    if (T.needs && !this.level(T.needs)) return 'Build a passenger terminal first.';
+    if (berthId !== null) {
+      const b = has(BERTH, berthId) ? BERTH[berthId] : null; if (!b || !this._berthOpen(berthId)) return 'This berth is not open.';
+      if (b.size !== T.size) return `This boat needs a ${SIZE_NAME[T.size]} berth.`; if (!this._free(b)) return 'This berth is taken.';
+    } else if (!this.freeBerth(T.size)) return `No free ${SIZE_NAME[T.size]} berth. Build a dock, or wait until a guest leaves.`;
+    return this._needMoney(this.price('boat', type));
+  }
+  buyBoat(type, berthId = null) {
+    if (this.whyNotBuyBoat(type, berthId)) return null; const cost = this.price('boat', type), b = this._makeBoat(type, berthId || this.freeBerth(D.BOATS[type].size));
+    this.s.boats.push(b); this.spend('purchases', cost, D.BOATS[type].label, { boat: b.id }); this._log(`You bought ${b.name}, a ${lower(D.BOATS[type].label)}.`, 'good');
+    this.emit('bought', { id: b.id, type }); this._done(); return b;
+  }
+  whyNotSellBoat(boatId) {
+    const b = this.boat(boatId), busy = this._whyBusy(b); if (busy) return busy; if (b.lentUntil !== null) return 'She belongs to the harbor authority.';
+    if (this.s.boats.filter(x => x.lentUntil === null).length === 1 && this.s.money + this.resale(boatId) < this.price('boat', 'motorboat')) return 'She is your last boat, and you could not afford another.';
+    return '';
+  }
+  sellBoat(boatId) {
+    if (this.whyNotSellBoat(boatId)) return false; const b = this.boat(boatId), cash = this.resale(boatId); this._offGuard(b); this.s.boats.splice(this.s.boats.indexOf(b), 1); this._dropCards(b.id);
+    this.earn('other', cash, `${b.name} sold`, {}, false); this._log(`You sold ${b.name} for ${usd(cash)}.`); this.emit('sold', { id: b.id, type: b.type }); return this._done();
+  }
+  whyNotMoveBoat(boatId, berthId) {
+    const b = this.boat(boatId), busy = this._whyBusy(b); if (busy) return busy; const t = has(BERTH, berthId) ? BERTH[berthId] : null;
+    if (!t || !this._berthOpen(berthId)) return 'This berth is not open.'; if (berthId === b.berth) return 'She is already there.'; if (t.size !== D.BOATS[b.type].size) return `She needs a ${SIZE_NAME[D.BOATS[b.type].size]} berth.`;
+    return this._free(t) ? '' : 'This berth is taken.';
+  }
+  moveBoat(boatId, berthId) { if (this.whyNotMoveBoat(boatId, berthId)) return false; this.boat(boatId).berth = berthId; return this._done(); }
+  whyNotRename(boatId, name) { if (!this.boat(boatId)) return this._whyBusy(null); const n = typeof name === 'string' ? name.trim() : ''; return !n ? 'A boat needs a name.' : n.length > 20 ? 'Use at most 20 characters.' : ''; }
+  rename(boatId, name) { if (this.whyNotRename(boatId, name)) return false; this.boat(boatId).name = name.trim(); return this._done(); }
+  hireCost(boatId, skipperId) { const b = this.boat(boatId), k = this.s.crew.find(x => x.id === skipperId); return b && k ? 5 * this._wageOf(b.type, k) : 0; }
+  whyNotHire(boatId, skipperId) {
+    const b = this.boat(boatId); if (!b) return this._whyBusy(null); if (!this.s.crew.some(k => k.id === skipperId)) return 'This skipper is no longer looking for work.';
+    if (b.mine) return 'You sail her yourself.'; if (b.nav.st !== 'berth') return 'Wait until the boat is in port.'; return this._needMoney(this.hireCost(boatId, skipperId));
+  }
+  hire(boatId, skipperId) {
+    if (this.whyNotHire(boatId, skipperId)) return false; const s = this.s, b = this.boat(boatId), i = s.crew.findIndex(k => k.id === skipperId), cost = this.hireCost(boatId, skipperId);
+    const old = b.skipper; b.skipper = s.crew[i]; s.crew[i] = old; b.spent += cost;      // the old skipper looks for work until tomorrow
+    this.spend('wages', cost, `Hired ${b.skipper.name}`, { boat: b.id }); return this._done();
+  }
+
+  /* ---------- docks, buildings, berths ---------- */
+  whyNotBuildDock(dockId) {
+    if (this.s.hands) return 'First the dock you have.';
+    if (!has(D.DOCKS, dockId)) return 'There is no such dock.'; if (this.s.docks.includes(dockId)) return 'This dock is already open.'; if (this.s.dockWork[dockId]) return 'This dock is being built.';
+    return this._needTier(D.DOCKS[dockId].tier) || this._needMoney(D.DOCKS[dockId].cost);
+  }
+  buildDock(dockId) {
+    if (this.whyNotBuildDock(dockId)) return false; this.spend('purchases', D.DOCKS[dockId].cost, D.DOCKS[dockId].label); this.s.dockWork[dockId] = { left: 60, total: 60 };
+    this.emit('started', { kind: 'dock', id: dockId, plot: null, level: 1 }); return this._done();
+  }
+  whyNotMothball(dockId, closed) {
+    const s = this.s; if (!has(D.DOCKS, dockId) || !s.docks.includes(dockId)) return 'This dock is not built yet.'; if (s.closed.includes(dockId) === !!closed) return closed ? 'This dock is already closed.' : 'This dock is already open.';
+    if (!closed) return ''; if (this.movers().some(m => BERTH[m.berth].dock === dockId)) return 'Boats or guests still use this dock.';
+    return s.docks.length - s.closed.length <= 1 ? 'Your last open dock has to stay open.' : '';
+  }
+  mothball(dockId, closed) {
+    if (this.whyNotMothball(dockId, closed)) return false; const s = this.s;
+    if (closed) s.closed.push(dockId); else s.closed.splice(s.closed.indexOf(dockId), 1);
+    return this._done();
+  }
+  whyNotBuild(type, plot) {
+    if (this.s.hands) return 'First the dock. The rest comes later.';
+    if (!has(D.BUILDINGS, type)) return 'There is no such building.'; const B = D.BUILDINGS[type], P = this.s.plots; if (!Number.isInteger(plot) || plot < 0 || plot >= P.length) return 'Choose a plot.';
+    if (this.building(type)) return 'You already have one.'; if (B.special) { const o = P.find(p => p && D.BUILDINGS[p.type].special); if (o) return `Only one special building fits. Demolish the ${lower(D.BUILDINGS[o.type].label)} first.`; }
+    return (P[plot] ? 'This plot is taken.' : '') || this._needTier(B.tier) || this._needMoney(B.cost[0]);
+  }
+  build(type, plot) {
+    if (this.whyNotBuild(type, plot)) return false; const cost = D.BUILDINGS[type].cost[0], t = D.BUILD_MINUTES[0]; this.s.plots[plot] = { type, level: 0, spent: cost, work: { to: 1, left: t, total: t, cost } };
+    this.spend('purchases', cost, D.BUILDINGS[type].label, { plot }); this.emit('started', { kind: 'building', id: type, plot, level: 1 }); return this._done();
+  }
+  _plot(plot) { return Number.isInteger(plot) ? this.s.plots[plot] || null : null; }
+  whyNotUpgrade(plot) {
+    const p = this._plot(plot); if (!p) return 'There is no building here.'; if (p.work) return 'Work is still going on here.'; const cost = D.BUILDINGS[p.type].cost[p.level];
+    if (cost === undefined) return 'This is the highest level.'; return this._needTier(D.LEVEL_TIER[p.level]) || this._needMoney(cost);
+  }
+  upgrade(plot) {
+    if (this.whyNotUpgrade(plot)) return false; const p = this.s.plots[plot], cost = D.BUILDINGS[p.type].cost[p.level], t = D.BUILD_MINUTES[p.level]; p.spent += cost; p.work = { to: p.level + 1, left: t, total: t, cost };
+    this.spend('purchases', cost, `${D.BUILDINGS[p.type].label}, level ${p.level + 1}`, { plot }); this.emit('started', { kind: 'building', id: p.type, plot, level: p.level + 1 }); return this._done();
+  }
+  whyNotMoveBuilding(plot, toPlot) {
+    const p = this._plot(plot); if (!p) return 'There is no building here.'; if (p.work) return 'Work is still going on here.'; if (!Number.isInteger(toPlot) || toPlot < 0 || toPlot >= this.s.plots.length) return 'Choose a plot.';
+    return this.s.plots[toPlot] ? 'This plot is taken.' : this._needMoney(Math.round(p.spent * D.MOVE_COST));
+  }
+  moveBuilding(plot, toPlot) {
+    if (this.whyNotMoveBuilding(plot, toPlot)) return false; const P = this.s.plots, p = P[plot], cost = Math.round(p.spent * D.MOVE_COST), t = D.BUILD_MINUTES[0]; P[toPlot] = p; P[plot] = null; p.work = { to: p.level, left: t, total: t, cost, move: true };
+    this.spend('purchases', cost, `${D.BUILDINGS[p.type].label} moved`, { plot: toPlot }); this.emit('started', { kind: 'building', id: p.type, plot: toPlot, level: p.level }); return this._done();
+  }
+  // What demolishing gives back: everything in the first 30 minutes of a first build, later half of all levels.
+  refund(plot) { const p = this._plot(plot); if (!p) return 0; return p.level === 0 && p.work && p.work.total - p.work.left <= 30 ? p.spent : Math.round(p.spent * 0.5); }
+  whyNotDemolish(plot) { const p = this._plot(plot); if (!p) return 'There is no building here.'; return p.type === 'terminal' && this.s.boats.some(b => b.type === 'ferry') ? 'Your ferries need the terminal. Sell them first.' : ''; }
+  demolish(plot) {
+    if (this.whyNotDemolish(plot)) return false; const s = this.s, p = s.plots[plot], cash = this.refund(plot); if (p.type === 'warehouse' && s.fish.stock > 0) this.sellStock(1); s.plots[plot] = null; this._fc = null;
+    this.earn('other', cash, `${D.BUILDINGS[p.type].label} demolished`, { plot }, false); return this._done();
+  }
+  whyNotWelcome(askId, berthId) {
+    const s = this.s, a = s.asks.find(x => x.id === askId); if (!a) return 'She has sailed on.'; if (!a.door && s.picks < 1) return 'You have welcomed enough guests for today.';
+    const b = has(BERTH, berthId) ? BERTH[berthId] : null; if (!b || !this._berthOpen(berthId)) return 'This berth is not open.'; if (b.size !== a.size) return `She needs a ${SIZE_NAME[a.size]} berth.`; return this._free(b) ? '' : 'This berth is taken.';
+  }
+  welcome(askId, berthId) { if (this.whyNotWelcome(askId, berthId)) return false; this._welcome(this.s.asks.find(a => a.id === askId), berthId); return this._done(); }
+  whyNotSetTomas() { return this._needTier(2); }
+  // Tomas takes the first boats on the list and gives them the first free berths.
+  setTomas(on = true) { if (this.whyNotSetTomas()) return false; this.s.tomas = !!on; if (on) this._tomasPicks(); return this._done(); }
+  whyNotSetSellAbove(price) { const lo = Math.round(D.FISH.base * D.FISH.min), hi = Math.round(D.FISH.base * D.FISH.max); return num(price) && price >= lo && price <= hi ? '' : `Choose a price between ${usd(lo)} and ${usd(hi)}.`; }
+  setSellAbove(price) { if (this.whyNotSetSellAbove(price)) return false; const F = this.s.fish; F.sellAbove = price; if (F.stock > 0 && this.fishPrice() >= price) this.sellStock(1); return this._done(); }
+  whyNotSellFish() { return this.s.fish.stock > 0 ? '' : 'There is no fish in stock.'; }
+  sellFish() { if (this.whyNotSellFish()) return false; this.sellStock(1); return this._done(); }
+
+  /* ---------- contracts, cards, big projects, money ---------- */
+  whyNotAcceptContract(id) {
+    if (this.s.hands) return 'First the dock. The rest comes later.';
+    const K = this.s.contracts; if (!K.offers.some(c => c.id === id)) return 'This offer is no longer open.';
+    return K.active.length >= this.contractSlots() ? `You can run ${plural(D.JOBS.slots, 'contract')} at once. Finish one first.` : '';
+  }
+  acceptContract(id) {
+    if (this.whyNotAcceptContract(id)) return false; const K = this.s.contracts, i = K.offers.findIndex(c => c.id === id), all = [...K.offers], c = K.offers.splice(i, 1)[0]; if (c.aim) { K.offers.length = 0; this._undo = { job: c, offers: all, expires: c.expires }; } c.due = this.s.now + c.days * DAY; K.active.push(c);
+    this.emit('contract', { id, state: 'accepted', reward: c.reward, title: c.title }); return this._done();
+  }
+  // A wrong click can be taken back: the job goes, and the other clients of the morning are there again. Only before anything came of it.
+  whyNotUndoContract(id) {
+    const U = this._undo, c = this.s.contracts.active.find(x => x.id === id);
+    return U && c && U.job === c && c.have === 0 && this.s.now < U.expires && !this.s.contracts.offers.length ? '' : 'It is too late to take this back.';
+  }
+  undoContract(id) {
+    if (this.whyNotUndoContract(id)) return false; const K = this.s.contracts, U = this._undo; K.active.splice(K.active.indexOf(U.job), 1); U.job.due = null; K.offers.push(...U.offers); this._undo = null; return this._done();
+  }
+  // Puts the right boats on the job: they repeat its trip, refuel and repair by themselves.
+  whyNotWorkContract(id) {
+    const c = this.s.contracts.active.find(x => x.id === id); if (!c) return 'This contract is not active.';
+    if (!this.s.boats.some(b => this._sailsFor(c, b))) return `You need a ${this._boatFor(c)} for this.`;
+    return this._workers(c).length ? '' : 'Your boats are already working on this. They leave by themselves.';
+  }
+  workContract(id) {
+    if (this.whyNotWorkContract(id)) return false; const c = this.s.contracts.active.find(x => x.id === id);
+    for (const b of this._workers(c)) { b.order.route = c.route || b.order.route || 'either'; b.order.repeat = true; } return this._done();
+  }
+  whyNotDropContract(id) { return this.s.contracts.active.some(c => c.id === id) ? '' : 'This contract is not active.'; }
+  dropContract(id) { if (this.whyNotDropContract(id)) return false; const c = this.s.contracts.active.find(x => x.id === id); this._failContract(c, `You dropped "${c.title}".`); return this._done(); }
+  whyNotAnswer(cardId, option) {
+    const c = this.s.cards.find(x => x.id === cardId); if (!c) return 'This has already been decided.'; if (!Number.isInteger(option) || !c.options[option] || !this.cardOptions(c)[option]) return 'Choose one of the answers.';
+    const rule = C.CARDS[c.key], why = rule.why ? rule.why(this, c, option) : '', cost = this.cardOptions(c)[option].cost; return why || (cost > 0 ? this._needMoney(cost) : '');
+  }
+  answer(cardId, option) { if (this.whyNotAnswer(cardId, option)) return false; this._close(this.s.cards.find(c => c.id === cardId), option, false); return this._done(); }
+  whyNotInvest(place, choice) {
+    const V = has(C.INVEST, place) ? C.INVEST[place] : null; if (!V || !has(V.choices, choice)) return 'There is no such investment.'; if (this.s.invest[place]) return 'You have already invested here.';
+    return this._needTier(V.tier) || this._needMoney(V.cost);
+  }
+  invest(place, choice) { if (this.whyNotInvest(place, choice)) return false; this.spend('purchases', C.INVEST[place].cost, C.INVEST[place].label); this.s.invest[place] = choice; this._log(`You invested in ${C.INVEST[place].label}.`, 'good'); return this._done(); }
+  whyNotBuyRival() { const R = this.s.rival; if (!R) return 'There is no rival yet.'; if (R.gone) return `${C.RIVAL_NAME} is already yours.`; return this._needTier(5) || (R.strength > 20 ? 'Weaken her to a strength of 20 first.' : '') || this._needMoney(C.BUYOUT); }
+  buyRival() {
+    if (this.whyNotBuyRival()) return false; const s = this.s, R = s.rival; this.spend('purchases', C.BUYOUT, C.RIVAL_NAME); R.gone = true; for (const id of [...(s.flag?.boats || [])]) this._offGuard(this.boat(id)); s.flag = null;
+    this._log(`${C.RIVAL_NAME} now belongs to you.`, 'good'); this.emit('rival', { kind: 'gone', text: `${C.RIVAL_NAME} now belongs to you.` }); return this._done();
+  }
+  whyNotBuildFinale() {
+    const f = this.s.finale, F = D.FINALE; if (f.stage >= F.stages) return `${F.label} is finished.`; const tier = this._needTier(5); if (tier) return tier; if (f.left > 0) return 'A stage is being built.';
+    if (f.stage === F.stages - 1 && f.contracts < F.contracts) return `Finish ${plural(F.contracts - f.contracts, 'more contract')} first.`; return this._needMoney(F.stage);
+  }
+  buildFinale() { if (this.whyNotBuildFinale()) return false; const f = this.s.finale; this.spend('purchases', D.FINALE.stage, D.FINALE.label); f.left = D.FINALE.minutes; this.emit('started', { kind: 'finale', id: 'finale', plot: null, level: f.stage + 1 }); return this._done(); }
+  whyNotLoan() { return this.s.hands ? 'The bank wants its money first.' : this.s.loan > 0 ? `You still owe the bank ${usd(this.s.loan)}. One loan at a time.` : ''; }
+  // One loan at a time: get the money now, pay it back in equal parts, one every morning.
+  takeLoan() { if (this.whyNotLoan()) return false; const o = this.loanOffer(), s = this.s; s.money += o.get; s.loan = o.back; s.due = o.part; this._log(`The bank lent you ${usd(o.get)}. You pay back ${usd(o.part)} every morning, ${o.parts} times.`); this.emit('money', { amount: o.get, reason: 'Loan' }); return this._done(); }
+
+  /* ---------- from nothing ---------- */
+  sceneLine() { return B0.sceneLine(this); }
+  whyNotNext(option = 0) { const L = B0.sceneLine(this); return !L ? 'Nobody is talking.' : L.options && !(Number.isInteger(option) && L.options[option]) ? 'Choose one of the answers.' : ''; }
+  // Returns the reply to an answer, '' for the next line, or false.
+  next(option = 0) { if (this.whyNotNext(option)) return false; const r = B0.next(this, option); this._done(); return r; }
+  whyNotWork() { return B0.whyNotStep(this); }
+  work() { if (this.whyNotWork()) return false; B0.doStep(this); return this._done(); }
+  whyNotSail(job) { return B0.whyNotSail(this, job); }
+  sail(job) { if (this.whyNotSail(job)) return false; this.helm = { job, boat: this.s.boats[0].id }; this.emit('sail', { job }); return this._done(); }
+  whyNotLand() { return this.helm && this.s.hands ? '' : 'You are not at sea.'; }
+  land(result) { if (this.whyNotLand()) return false; B0.land(this, result || {}); return this._done(); }
+  whyNotSleep() { return !this.s.hands ? 'The harbor never sleeps now.' : this.s.hands.scene ? 'Listen first.' : this.helm ? 'Not at the wheel.' : B0.night(this) ? '' : 'It is still day.'; }
+  sleep() {
+    if (this.whyNotSleep()) return false; const s = this.s, day = Math.floor(s.now / DAY) * DAY, to = s.now % DAY < 6 * HOUR ? day + 390 : day + DAY + 390;
+    while (s.now < to && !s.hands.scene) this.advance(Math.min(30, to - s.now)); return this._done();
+  }
+  whyNotSkipHands() { return this.s.hands ? '' : 'The beginning is already over.'; }
+  skipHands() { if (this.whyNotSkipHands()) return false; B0.skip(this, D.START.money); return this._done(); }
+  // What is missing for the cheapest boat, 0 when there is enough.
+  guideShort() { return Math.max(0, Math.min(...Object.keys(D.BOATS).filter(t => D.BOATS[t].tier <= this.s.tier).map(t => this.price('boat', t))) - this.s.money); }
+  // The present step of the guide in words, as things stand now.
+  guideText() {
+    const s = this.s, G = C.GUIDE[s.guide.step], name = s.boats[0]?.name || 'your boat'; if (!G) return '';
+    if (G.id === 'contract' && s.contracts.active.length) return `Now press "Send boats on this job" under Contracts. ${name} then repeats the trip by herself. That is called Repeat, and you can switch it off on her panel.`;
+    if (G.id === 'second' && this.guideShort() > 0) return `Buy a second boat. You need ${usd(Math.ceil(this.guideShort()))} more for the cheapest one. Keep ${name} sailing until then.`;
+    return G.text;
+  }
+  whyNotSkipGuide() { return this.s.guide.off || this.s.guide.step >= 8 ? 'The guide is already finished.' : ''; }
+  skipGuide() {
+    if (this.whyNotSkipGuide()) return false; const s = this.s; s.guide.off = true; const c = s.cards.find(x => x.key === 'guest'); if (c) this._close(c, c.fallback, true);
+    this.emit('guide', { step: s.guide.step, id: 'skipped', done: true }); return this._done();
+  }
+}
+
+/* ================= reading a save =================
+   Returns the state, or null when anything in it is missing, of the wrong type, out of range or unknown. */
+const int = v => num(v) && Number.isInteger(v), str = (max = 80) => v => typeof v === 'string' && v.length <= max, bool = v => typeof v === 'boolean';
+const range = (a, b) => v => num(v) && v >= a && v <= b, irange = (a, b) => v => int(v) && v >= a && v <= b, nul = f => v => v === null || f(v), key = o => v => typeof v === 'string' && has(o, v), one = (...l) => v => l.includes(v);
+const arr = (f, max, min = 0) => v => Array.isArray(v) && v.length <= max && v.length >= min && v.every(x => f(x));
+const map = (k, f) => v => !!v && typeof v === 'object' && !Array.isArray(v) && Object.keys(v).every(x => k(x) && f(v[x]));
+const obj = shape => v => !!v && typeof v === 'object' && !Array.isArray(v) && Object.keys(shape).every(k => has(v, k) && shape[k](v[k]));
+const id = p => v => typeof v === 'string' && v.length < 20 && v[0] === p && /^\d+$/.test(v.slice(1));
+const NAV = v => !!v && typeof v === 'object' && (v.st === 'berth' || (one('out', 'work', 'back')(v.st) && key(DESTS)(v.dest) && int(v.slot) && v.slot < DESTS[v.dest].slots.length && v.slot >= -DESTS[v.dest].slots.length && num(v.t0) && range(0.2, 5)(v.pace) && (v.st !== 'back' || num(v.w0))));
+const SKIPPER = obj({ id: id('k'), name: str(), level: irange(1, 5), xp: range(0, 1e9), trait: nul(key(C.TRAITS)) });
+const TROUBLE = obj({ state: one('waiting', 'hired', 'tug', 'limping'), until: nul(num), tug: nul(id('b')) });
+const TRIP = obj({ route: key(D.ROUTES), demand: range(0, 1), wx: nul(key(C.WEATHER)), pay: nul(num), lots: nul(num), workEnd: nul(num), recalled: bool, trouble: nul(TROUBLE), bonus: range(0, 100), helps: nul(id('b')), guard: bool, caught: bool });
+const BUSY = v => obj({ kind: one('turn', 'fuel', 'repair', 'refit'), left: range(-1, 1e5), total: range(0, 1e5), waiting: bool })(v) && (v.kind !== 'refit' || key(C.REFITS)(v.refit));
+const BOAT = obj({ id: id('b'), type: key(D.BOATS), name: str(40), livery: irange(0, 5), berth: key(BERTH), nav: NAV, condition: range(5, 100), fuel: range(0, 1e5), refit: nul(key(C.REFITS)), skipper: SKIPPER, trip: nul(TRIP), busy: nul(BUSY),
+  order: obj({ route: nul(v => v === 'either' || key(D.ROUTES)(v)), repeat: bool, repairAt: range(0, 100) }), since: nul(num), earned: num, spent: num, trips: irange(0, 1e9), boughtAt: num, lentUntil: nul(num), mine: bool });
+const GIFT = v => has(C.GIFTS, v) || has(D.ROUTES, v);
+const VISITOR = obj({ id: id('v'), type: key(HULLS), name: str(40), livery: irange(0, 5), berth: key(BERTH), nav: NAV, since: nul(num), stay: range(1, 1e5), leaveAt: nul(num), fee: num, spent: num, gift: nul(GIFT), happy: bool, wish: nul(key(C.WISHES)) });
+const ASK = obj({ id: id('a'), type: key(HULLS), name: str(40), livery: irange(0, 5), size: one('S', 'M', 'L'), nights: irange(1, 30), fee: range(0, 1e9), wish: nul(key(C.WISHES)), gift: GIFT, door: bool, left: irange(1, 9) });
+const FLAG = obj({ route: one(...FLAGGED), n: irange(1, 5), boats: arr(id('b'), 5), at: num, let: bool, deal: bool, door: ASK });
+const noWeek = () => ({ fish: 0, tours: 0, salvage: 0, happy: 0 });
+const MARK = nul(obj({ v: num, text: str(300) })), MARKS = obj({ best: MARK, worst: MARK }), byRoute = f => map(key(D.ROUTES), f);
+const PLOT = obj({ type: key(D.BUILDINGS), level: irange(0, 3), spent: range(0, 1e9), work: nul(obj({ to: irange(1, 3), left: range(-1, 1e5), total: range(1, 1e5), cost: num })) });
+const BLOCK = obj({ from: int, to: int, state: key(C.WEATHER), guess: key(C.WEATHER), look: one('clear', 'cloudy', 'rain', 'storm', 'fog') });
+const CONTRACT = obj({ id: id('c'), kind: one('trips', 'catch'), client: str(), title: str(120), route: nul(key(D.ROUTES)), need: range(1, 1e6), have: range(0, 1e6), reward: range(0, 1e9), rep: range(0, 20), days: range(0, 100), expires: num, due: nul(num), aim: nul(one('money', 'guest')) });
+const CTX = { shoal: ['boat'], rescue: ['boat'], wreck: ['boat'], breakdown: ['boat'], mechanic: ['boats'], tale: ['who'], moment: ['boat', 'skipper', 'what'], rare: ['what'] };
+const CARD = v => obj({ id: id('q'), key: key(C.CARDS), kind: one('urgent', 'decision'), title: str(), text: str(300), options: arr(obj({ label: str(), note: str(200), cost: range(0, 1e9) }), 3, 2), fallback: irange(0, 2), from: num, until: num, ctx: map(str(), () => true) })(v)
+  && (v.at === null || map(str(), () => true)(v.at)) && v.fallback < v.options.length && (CTX[v.key] || []).every(k => k === 'boats' ? arr(str(20), 40)(v.ctx[k]) : str(20)(v.ctx[k]))
+  && (v.key !== 'tale' || (has(C.CAST, v.ctx.who) && irange(0, 3)(v.ctx.step))) && (v.key !== 'moment' || has(C.MOMENTS, v.ctx.what)) && (v.key !== 'rare' || has(C.RARE, v.ctx.what));
+const LEDGER = obj({ day: irange(1, 1e6), in: obj({ trips: num, fish: num, visitors: num, contracts: num, other: num }), out: obj({ fuel: num, repair: num, wages: num, upkeep: num, purchases: num, interest: num, other: num }) });
+const STATE = obj({
+  v: one(2), seed: int, rng: int, difficulty: key(D.DIFFICULTY), now: range(0, 1e9), money: num, loan: range(0, 1e12), due: range(0, 1e12), earned: num, rep: range(0, 100), tier: irange(1, 5), nextId: irange(1, 1e9),
+  boats: arr(BOAT, 26), visitors: arr(VISITOR, 26), docks: arr(key(D.DOCKS), 8, 1), dockWork: map(key(D.DOCKS), obj({ left: range(-1, 1e4), total: range(1, 1e4) })), closed: arr(key(D.DOCKS), 7),
+  sea: v => byRoute(irange(0, 1e4))(v) && Object.keys(D.ROUTES).every(r => has(v, r)), strip: byRoute(one(true)), black: byRoute(num), asks: arr(ASK, 12), picks: irange(0, 12), tomas: bool, door: nul(ASK), flag: nul(FLAG), marks: arr(MARKS, 2, 2),
+  plots: arr(nul(PLOT), PLOTS.length, PLOTS.length), weather: arr(BLOCK, 60, 1), fish: obj({ price: range(1, 1000), stock: range(0, 1e6), sellAbove: range(0, 1000) }),
+  contracts: obj({ offers: arr(CONTRACT, 12), active: arr(CONTRACT, 12), done: irange(0, 1e9), failed: irange(0, 1e9) }), cards: arr(CARD, 60), rescue: one(...RESCUE), crew: arr(SKIPPER, 3),
+  busy: nul(obj({ route: key(D.ROUTES), from: num, to: num })), wish: nul(obj({ list: arr(obj({ kind: key(C.TOWN), need: irange(1, 1e6), last: nul(irange(0, 1e6)) }), 3), pick: nul(key(C.TOWN)), have: range(0, 1e6), until: num, done: bool, place: nul(key(D.ROUTES)), cash: num, broke: bool })), week: arr(obj({ fish: range(0, 1e6), tours: irange(0, 1e6), salvage: irange(0, 1e6), happy: irange(0, 1e6) }), 8, 1), rival: nul(obj({ strength: range(0, 100), next: num, gone: bool })), invest: obj({ gull: nul(one('resort', 'fishery')), verran: nul(one('freight', 'cruise')) }), finale: obj({ stage: irange(0, 4), left: range(0, 1e4), contracts: irange(0, 1e9) }),
+  mods: arr(obj({ key: one('fuelprice', 'pay', 'guest', 'perk', 'thanks', 'sea'), route: nul(key(D.ROUTES)), value: range(0, 100), until: nul(num), uses: nul(irange(0, 1000)) }), 60), tally: byRoute(arr(num, 5, 1)),
+  ledger: obj({ today: LEDGER, days: arr(LEDGER, 7) }), stats: obj({ trips: irange(0, 1e9), lots: range(0, 1e12), visitors: irange(0, 1e9), happy: irange(0, 1e9), big: irange(0, 1e9), turned: irange(0, 1e9), deals: irange(0, 1e9), incidents: irange(0, 1e9), contracts: irange(0, 1e9) }), guide: obj({ step: irange(0, 8), off: bool }),
+  tips: arr(str(20), 40), lentAt: nul(num), lastEvent: num, ended: bool, log: arr(obj({ t: num, text: str(300), kind: one('info', 'good', 'bad') }), 40),
+  people: map(key(C.CAST), obj({ picks: arr(irange(0, 2), 4), next: num })), album: map(key(C.FINDS), num), sets: arr(key(C.SETS), 3), told: map(k => k === 'net' || has(C.RARE, k) || has(C.MOMENTS, k), num),
+  sight: nul(obj({ kind: key(C.SIGHTS), from: num, until: num, seen: bool })), show: nul(num), lastTale: num, lastSight: num, lastRare: num,
+  hands: nul(obj({ step: irange(0, 7), scene: nul(key(B0.SCENES)), line: irange(0, 9), picks: map(k => ['vivian', 'mia', 'nell'].includes(k), irange(0, 1)), trips: irange(0, 1e6), earned: num, due: num, late: bool })), past: nul(obj({ vivian: irange(0, 1), mia: irange(0, 1), nell: irange(0, 1) })),
+});
+// Things that are each fine but do not fit together.
+function fits(s) {
+  const uniq = l => new Set(l).size === l.length, ids = new Set(s.boats.map(b => b.id)), all = [...s.boats, ...s.visitors], open = d => s.docks.includes(d) && !s.closed.includes(d);
+  if (!uniq(all.map(m => m.id)) || !uniq(all.map(m => m.berth)) || !uniq(s.docks) || !uniq(s.closed) || !uniq(s.plots.filter(Boolean).map(p => p.type)) || !uniq(s.cards.map(c => c.id))) return false;
+  if ([...all, ...s.cards, ...s.crew, ...s.boats.map(b => b.skipper), ...s.contracts.offers, ...s.contracts.active, ...s.asks, ...(s.door ? [s.door] : [])].some(x => +x.id.slice(1) >= s.nextId)) return false;
+  if (!uniq(s.asks.map(a => a.id)) || (s.flag && (!uniq(s.flag.boats) || s.flag.boats.length > s.flag.n || s.flag.boats.some(b => !ids.has(b)) || !s.rival))) return false;
+  for (const b of s.boats) {
+    const T = D.BOATS[b.type], t = b.trip, dest = t && !t.helps ? D.ROUTES[t.route].dest : null;
+    if (!open(BERTH[b.berth].dock) || BERTH[b.berth].size !== T.size || b.fuel > T.tank || (b.order.route && b.order.route !== 'either' && !T.routes.includes(b.order.route)) || (b.busy && (b.nav.st !== 'berth' || t))) return false;
+    if (t && ((!t.guard && !T.routes.includes(t.route)) || (t.helps && !ids.has(t.helps)) || (b.nav.st !== 'berth' && dest && b.nav.dest !== dest) || (b.nav.st === 'work' && t.workEnd === null && !(t.trouble && t.trouble.state !== 'limping')))) return false;
+    if (t && b.nav.st === 'berth' && t.trouble) return false;
+    if (!t && b.nav.st !== 'berth' && (b.nav.dest !== 'edge' || b.nav.st === 'out')) return false;
+    if (t && !t.helps && b.nav.st !== 'berth' && b.nav.slot < 0) return false;
+  }
+  for (const v of s.visitors) {
+    const size = BERTH[v.berth].size; if (!open(BERTH[v.berth].dock) || (size === 'S' && HULLS[v.type].size !== 'S') || (size === 'M' && HULLS[v.type].size === 'L') || (size === 'L') !== (v.type === 'liner')) return false;
+    if ((v.nav.st !== 'berth' && v.nav.dest !== 'edge') || (v.nav.st === 'berth' && v.leaveAt === null)) return false;
+  }
+  if (s.contracts.active.some(c => c.due === null) || [...s.contracts.active, ...s.contracts.offers].some(c => (c.kind === 'trips') !== (c.route !== null))) return false;
+  if (s.hands ? s.boats.length !== 1 || !s.boats[0].mine || s.boats[0].trip || s.boats[0].nav.st !== 'berth' || s.boats[0].berth !== 's1.0' || (s.hands.scene && !B0.SCENES[s.hands.scene][s.hands.line]) : s.boats.some(b => b.mine)) return false;
+  if (s.cards.some(c => c.key === 'tale' && s.people[c.ctx.who]?.picks.length !== c.ctx.step) || (s.people.vivian && !s.rival)) return false;
+  if (s.wish && ((s.wish.pick && !s.wish.list.some(o => o.kind === s.wish.pick)) || (s.wish.done && !s.wish.pick) || (!s.wish.place && s.wish.list.some(o => o.kind === 'rest')) || !uniq(s.wish.list.map(o => o.kind)))) return false;
+  const W = s.weather; if (W[0].from > s.now || W[W.length - 1].to <= s.now) return false;
+  for (let i = 0; i < W.length; i++) if (W[i].to <= W[i].from || (i && W[i].from !== W[i - 1].to)) return false;
+  return s.plots.every(p => !p || (p.level <= D.BUILDINGS[p.type].cost.length && (p.level > 0 || p.work) && (!p.work || p.work.to <= D.BUILDINGS[p.type].cost.length))) && s.ledger.today.day === Math.floor(s.now / DAY) + 1;
+}
+// Fields that saves from before they existed do not have.
+function older(s) {
+  s.rescue ??= 'ask'; if (!s.people) for (const m of s.mods) if (m.key === 'pay') m.until ??= s.now + 2 * DAY;
+  s.people ??= {}; s.album ??= {}; s.sets ??= []; s.told ??= {}; s.sight ??= null; s.show ??= null; s.lastTale ??= 0; s.lastSight ??= 0; s.lastRare ??= 0;
+  for (const b of s.boats) { if (b.trip) b.trip.bonus ??= 1; b.mine ??= false; } s.hands ??= null; s.past ??= null;
+  if (!s.sea) toGoodTrips(s); for (const v of s.visitors) v.wish ??= null; for (const a of [...s.asks, s.door, s.flag?.door]) if (a) a.left ??= 1;
+  for (const c of [...s.contracts.active, ...s.contracts.offers]) c.aim ??= null; s.busy ??= null; s.wish ??= null; s.week ??= [noWeek()]; s.stats.deals ??= 0; if (s.flag) s.flag.deal ??= false;
+  return s;
+}
+// A save from the rules with full-price quotas, rented berths and Blackwater's price wars.
+function toGoodTrips(s) {
+  s.sea = {}; for (const r of Object.keys(D.ROUTES)) s.sea[r] = D.ROUTES[r].grow; s.strip = {}; s.black = {}; s.asks = []; s.picks = 0; s.tomas = false; s.door = s.flag = null; s.marks = [noMarks(), noMarks()];
+  s.due = Math.ceil(s.loan / D.LOAN.parts); s.stats.happy = s.stats.big = s.stats.turned = 0; delete s.tally.visitors;
+  for (const b of s.boats) { if (b.trip) b.trip.guard = b.trip.caught = false; if (b.order.route === 'best') b.order.route = 'either'; }
+  for (const v of s.visitors) { v.gift = null; v.happy = false; v.fee ||= 0; }
+  if (s.rival) s.rival = { strength: s.rival.strength, next: s.now + D.RIVAL.first * DAY, gone: s.rival.gone };
+  s.mods = s.mods.filter(m => m.key !== 'quota' && m.key !== 'visits'); s.cards = s.cards.filter(c => ['guest', 'breakdown', 'tale', 'moment', 'rare'].includes(c.key));
+  const K = s.contracts, old = K.active.filter(c => c.kind === 'guests' || c.kind === 'hard'), kept = l => l.filter(c => c.kind === 'trips' || c.kind === 'catch'); K.active = kept(K.active); K.offers = kept(K.offers);
+  if (old.length) { K.done += old.length; s.stats.contracts += old.length; if (s.tier > 4) s.finale.contracts += old.length; s.log.unshift({ t: s.now, text: `Closed as done, without reward: ${old.map(c => c.title).join(', ')}.`.slice(0, 300), kind: 'info' }); s.log.length = Math.min(s.log.length, 40); }
+}
+export function readSave(text) {
+  try { const s = older(JSON.parse(text)); return STATE(s) && fits(s) ? s : null; } catch { return null; }
+}

@@ -1,0 +1,151 @@
+# Harbor: how it works
+
+A 3D harbor game for the browser. You start with a debt, a broken dock and one bad boat, and work up to the Grand Harbor. Every morning brings a handful of choices, and each of them shows what it brings and what it costs.
+
+This page says what the rules are and why. The numbers are in `js/data.js`, the words and event prices in `js/content.js`. When this page and the code disagree, the code is right.
+
+## The morning page
+
+At 06:00 the clock stops and the page "Today" opens. It can also be opened at any time with Y or the button Today. Settings can make it wait until asked.
+
+| Part | What it says | What you decide |
+|---|---|---|
+| Yesterday | What you earned, and what your choices of the day before led to: Vivian turned back or stayed, a guest got her wish, a place was emptied, a storm caught a boat | Nothing. It is there to learn from |
+| Weather | The next 48 hours, and what they mean for your own trips | Which boats go out, and how far |
+| At sea | One dot for every trip at full pay, and how many come back tomorrow | Where to "Take all today" |
+| Guests | The boats that ask for a berth, their pay, wish and present | Whom to welcome, and at which dock |
+| Vivian | The place she wants, on the days she comes | Stand guard with ticked boats, or let her have it |
+| Foot | What is still open: guests, Vivian, boats without orders, contracts on offer | Links lead there. "Start the day" always starts the clock |
+
+Escape closes an open guest card first, then the page. A harbor saved just after 06:00 opens with this page again.
+
+## Good trips
+
+- Every place has a number of good trips. Each trip uses one. A few come back every morning, up to a limit (`ROUTES.grow`, `SEA`).
+- When none is left, a trip pays half.
+- A boat on Repeat leaves the last good trip, so that more come back in the morning. An emptied place brings back only one.
+- "Take all today" lets the boats take the last one too. More money today, less tomorrow: good before a deadline, a storm or Vivian.
+- Trips under a contract always pay in full.
+- Yellow buoys at sea show the same number. A black one with a flag shows where Vivian is or will be.
+- **Busy place** (`BUSY`, from stage 2): every trip that leaves there pays 50% more for two days. Tomas names it at 06:00 the day before, and the place carries a yellow label on the Today page and the map. Then comes a quiet day, and the next one is named the morning after. It is a place one of your boats can sail to, never the same twice in a row, and never where Vivian is or will be. Repeat does not react to it: sparing trips the day before and moving boats there is the player's choice.
+- **Wishes of the town** (`TOWN`, from stage 3): each week three people ask, one is chosen, and the thanks helps for a week. The size is the player's own last 7 days plus a tenth, so it fits every harbor and an ordinary week falls just short. The purpose is a plan for the week: which thanks do I want, and what do I give up for it. Which thanks is worth most changes with the stage. No penalty, because it should tempt and not press.
+- "Either trip" lets a boat with two trips take the first while there is a good one to spare, otherwise the second.
+
+## Weather
+
+- Four kinds: calm, rough, storm, fog. "Maybe" means the forecast can be wrong. How far it reaches depends on the management office.
+- Rough sea changes the pay on far trips: passengers and freight pay less, deep-sea fishing pays more (`ROUGH`).
+- A storm keeps passenger boats in port and catches every boat at sea: she brings home a part of her pay and is badly worn (`STORM`). Boats on Repeat do not leave when a sure storm would catch them. A boat out at sea can be recalled.
+- A hull refit, a skipper with a storm hand or the harbor light protect a boat from storms. With the light, rough sea also costs passenger trips and freight only half as much.
+- Fog makes every trip longer.
+
+## Boats and skippers
+
+- Six kinds. Small ones need a small berth, tugs and yachts a large one, ferries and cargo ships a deep one.
+- A boat is sent once, or set on Repeat: then she sails, refuels and repairs by herself.
+- Passengers sail by day only. Fishing and freight go on at night.
+- Trips use fuel and wear the boat. A worn boat breaks down more often. A breakdown stops the clock and asks: your own tug, a hired tug, or limp home. Fleet has a standing answer.
+- Skippers learn with every trip: a little more pay, faster, fewer breakdowns. Each has one trait. Every boat can have one refit.
+
+## In front of what
+
+Docks lie in front of plots (`FRONT`). A building helps the whole harbor a little and the docks right in front of it a lot (`HELP`, by level).
+
+| Building | For the whole harbor | For the dock in front |
+|---|---|---|
+| Fuel station | Cheaper fuel, guests buy there | No fuel costs |
+| Repair workshop | Cheaper and faster repairs | Condition every morning |
+| Management office | More clients to choose from, a longer forecast | More pay for trips a contract asks for |
+| Restaurant | More charters, guests spend | More pay for day trips and charters |
+| Warehouse | Keeps fish for a good price, more freight | More pay for fish and freight |
+| Passenger terminal | Ferries may sail, cruise ships ask for a berth | More pay for island crossings |
+
+Harbor light, boatyard and beach club are special: you can have one of them, and they help the whole harbor. Moving a boat is free, moving a building costs a part of its price. The shop says in one line why your harbor would want a building now, and on which plot it helps most.
+
+## Guests
+
+- From tier 2 on, boats ask for a berth every morning. A better reputation brings more of them. You may welcome one a day, later two (`GUESTS`).
+- A guest pays once for all nights and keeps the berth that long, so it is not free for a boat of yours.
+- A wish is a dock in front of a certain building, or a dock without other guests. A guest who gets it pays more and counts as a happy guest.
+- Every guest brings something: more good trips at one place, better pay for one kind of trip, a mechanic, lessons for your skippers, or a good word.
+- "Let Tomas choose" is the light way: he takes the first on the list, into the first free berth.
+
+## Choosing on screen
+
+- Today: Vivian's three answers stand side by side above the sea and the guests, so that all of them are visible on a laptop. The next stage and its nearest goals are in the head of the page.
+- A click on a plot only chooses it. The button below builds, and one plot is marked "Best now".
+- A contract shows its pay and its button first. A new job is marked and scrolled to.
+- The guide says how much money is missing, ends the contract step when a boat works on the job, and asks before it is skipped.
+
+## Vivian's flag
+
+Vivian Black of Blackwater Marine wants your good trips. Every few days she names a place in the morning and comes there at noon the next day (`RIVAL`).
+
+- Stand guard: tick as many boats as she brings. A tug counts for more. They sail there and come home by themselves, and earn nothing that morning. Vivian turns back, gets weaker, it counts as a goal, and trips to that place pay a little more for good.
+- Let her have it: no good trips at that place for some days, trips there pay half. The day after she comes, one of her own guests asks you for a berth, on three mornings. The guest pays clearly less or clearly more than guarding would bring, so read both sides before you answer. A guest with a lot of money comes in a large boat, so you may have to make room first.
+- Make a deal: the place stays yours without guards, she keeps away for some days and it counts for the same goal. But she gets much stronger. A strong Vivian makes no deal (`RIVAL.deal`).
+- With too few boats she stays, and the guards come home with nothing.
+- Nothing chosen is the same as letting her have it.
+- Her strength is weak, normal or strong, and her page says which. A weak Vivian comes later and with one boat less. A strong one comes sooner, with one boat more, and takes one of your guests every morning. She grows a little every day, faster on Hard. When she is weak enough and you are a Maritime Empire, you can buy her company.
+
+## Contracts
+
+From stage 2 clients ask every morning (`PAIR`): two, more with an office. You take one and the others are gone. The bigger job pays more; the smaller one brings one more guest the next morning, which is only worth something with a free berth. So the choice depends on your berths, your boats and the numbers of the day. The choice stands first under Contracts while it is open. In stage 1 the offers are simple and both can be taken.
+
+A contract asks for a number of trips or lots of fish by a time. It pays on top of the trips, and brings reputation. "Send boats on this job" sends the boats that can do it and sets them on Repeat. After the first few jobs, dropping or missing one costs some money and reputation.
+
+## Goals
+
+There are five tiers. To reach the next one you need any three of the goals on the list, on Hard any four from the third stage on (`TIERS`, `DIFFICULTY.goals`): money earned, fish, contracts, happy guests, big trips, Vivian turned back. So you choose your own way up. Guests and Vivian together are the fastest way. Leaving one of them out costs about 10 to 20% more time. Every tier pays a grant and opens new docks, buildings, boats and trips. After tier 5 the Grand Harbor is built in stages, and it ends the story. Play goes on.
+
+## Money
+
+- Wages, upkeep and the staff of the buildings are paid at 06:00.
+- Loan: one at a time. You get the offer of your tier and pay back a fifth more, in equal parts, one every morning (`LOAN`).
+- Nobody can get stuck: there is an overdraft, and the harbor authority lends a boat when you have none that can work.
+
+## From nothing: the beginning
+
+A new harbor starts with the first days, before anybody works for you (`js/begin.js`). Aunt Marta has left you a harbor and a debt. You pump out the boat, nail down a plank, and take Mia to the lighthouse yourself. This is the only part where you steer. The steps are: pump, plank, Mia, earn, lamp, dock, bank, hire. When Nell is hired, she sails for you, and the harbor game begins with eight guided steps. The beginning can be skipped: then you start with a small harbor and no debt.
+
+## People, sights and finds
+
+Tomas, Mia, Vivian and the others have stories told in cards. A finished story makes a friend who helps the harbor for good. Rare events and sights turn up on their own days. Fishing nets and sights fill a collection. All of it is in `js/people.js`, and Locals shows it.
+
+A card with a red edge stops the clock until it is answered. All others can wait: without an answer the harmless last option is taken, or they come back another day.
+
+## Screen
+
+- Top: money, stars, day and clock, weather, speed. Left: cards and messages. Right: what you have selected. Bottom: Today, Build, Fleet, Contracts, Map, Money, Locals.
+- One dialog at a time. Another waits underneath and is shown when the first is closed. The clock stands still while a dialog is open and goes on when it is closed.
+- Everything works with mouse, touch and keyboard, from 844 x 390 up.
+
+### Words
+
+- Plain short English that somebody new understands at once. Sentence case, no idioms, no exclamation marks except in speech.
+- Ships are "she". People whose pronoun is not given are "they".
+- A choice shows what it brings and what it costs, with at most about four numbers.
+- A button that cannot be used says why.
+- No number is written into the screen by hand. It is read from the rules.
+
+## Code
+
+`sim.js` holds the rules and the save and knows nothing of the page. The interface asks it (`whyNot...` returns a reason or an empty text) and tells it (`send`, `setOrder`, `welcome`, `guard`, `letGo`, `setStrip` and so on). Changes come back as events through `sim.on`.
+
+- The page of the morning is drawn from `sim.today()`: `yesterday`, `weather`, `sea`, `asks`, `picks`, `tomas`, `flag`, `words`, `jobs`. What is open on it lives in `ui.todayState`.
+- Panels are small trees made with `h()` and patched into the page (`dom.js`). A button is `ui.btn(label, what it does, { why, key, cls, pressed })`.
+- The state is `sim.s`, plain JSON, saved under `harbor-save-v2`. Every field is checked when a save is loaded, and older saves are brought up to date.
+- `nav.js` works out where every ship is as a pure function of time, so a save needs no positions.
+- `window.harbor` holds `sim`, `world`, `fleet`, `cam` and `app` for the browser console.
+
+## Checks
+
+| Command | What it shows |
+|---|---|
+| `node tools/bots.mjs` | Test players in several styles, and the day each tier is reached |
+| `node tools/bots.mjs check` | Same seed gives the same game, saves, refused actions, damaged saves, traffic |
+| `node tools/pairs.mjs` | What one building, boat or choice is worth: the same harbor with and without it |
+| `node tools/contracts.mjs` | How many contracts a beginner finishes |
+| `node tools/begin.mjs` | The whole beginning with every answer |
+| `node tools/stories.mjs` | Every story, moment and rare event with every answer |
+| `node tools/traffic.mjs` | No hulls overlap. Needed after a change to `layout.js` or `nav.js` |

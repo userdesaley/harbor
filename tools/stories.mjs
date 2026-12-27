@@ -1,0 +1,38 @@
+// Plays every chapter, moment and rare event with every answer, checks texts and saving, then counts how often they come in a normal game.
+//   node tools/stories.mjs [seeds=4] [days=40]
+import { Sim, readSave } from '../js/sim.js';
+import * as C from '../js/content.js';
+const bad = [], note = m => { if (!bad.includes(m)) bad.push(m); }, words = [];
+const fresh = (seed, tier = 5) => {
+  const sim = new Sim({ seed }); sim.newGame('standard', seed); const s = sim.s; sim.skipGuide(); Object.assign(s, { tier, money: 1e6, rep: 50, cards: [] }); sim.buildDock('s2'); sim.advance(80); sim.buyBoat('fishing'); sim.advance(500);
+  s.cards.length = 0; s.rival ??= { strength: 50, next: s.now + 1e5, gone: false, move: null }; sim.on('word', w => words.push(w)); return sim;
+};
+const text = (t, max, where) => { if (typeof t !== 'string' || !t || t.length > max || /undefined|NaN|null|\[object/.test(t)) note(`${where}: ${t} (${t?.length})`); };
+const round = (sim, where) => { const t = sim.exportText(), e = new Sim({ seed: 1 }).importText(t); if (e) note(`${where}: save refused, ${e}`); };
+const play = (key, ctx, where, setup) => {
+  for (let o = 0; o < 3; o++) for (const tier of [2, 5]) {
+    const sim = fresh(o + 1, tier); if (ctx.boat) { const b = sim.s.boats[0]; Object.assign(ctx, { boat: b.id, skipper: b.skipper.id }); } setup?.(sim);
+    const card = sim._deal(key, { ...ctx }); text(card.title, 80, where); text(card.text, 300, where); if (card.text.split(' ').length > 45) note(`${where}: long text, ${card.text.split(' ').length} words`);
+    for (const q of card.options) { text(q.label, 60, where); text(q.note, 100, where); }
+    round(sim, where); if (o >= card.options.length) continue; const n = words.length, why = sim.whyNotAnswer(card.id, o); if (why) { note(`${where} answer ${o}: ${why}`); continue; }
+    if (!sim.answer(card.id, o)) note(`${where} answer ${o} refused`); if (words.length !== n + 1) note(`${where} answer ${o}: no reply`); else text(words.at(-1).text, 300, `${where} reply`); round(sim, where + ' after');
+  }
+};
+for (const who in C.CAST) C.CAST[who].tale.forEach((_, step) => { for (const f of [0, 1]) play('tale', { who, step }, `${who} ${step + 1}`, sim => { sim.s.people[who] = { picks: Array(step).fill(f), next: 0 }; }); });
+{ const g = fresh(3); g.s.rival.gone = true; g.s.people.vivian = { picks: [0, 0, 0], next: 0 }; const c = g._deal('tale', { who: 'vivian', step: 3 }); text(c.text, 300, 'vivian after the buyout'); if (!g.answer(c.id, 0)) note('vivian after the buyout'); }
+for (const what in C.MOMENTS) play('moment', { what, boat: 'b', skipper: 'k' }, `moment ${what}`);
+for (const what in C.RARE) play('rare', { what }, `rare ${what}`);
+// Ignored cards come back or go away without harm.
+{ const g = fresh(5); g.s.people.mia = { picks: [], next: 0 }; g._deal('tale', { who: 'mia', step: 0 }); g._dropCards('x'); g._close(g.s.cards[0], 1, true); if (g.s.people.mia.picks.length || g.s.people.mia.next <= g.s.now) note('an ignored chapter must come back later'); }
+// Sights and the collection.
+{ const g = fresh(6), s = g.s; for (const k in C.SIGHTS) { s.sight = null; g.show(k); round(g, 'sight ' + k); if (!g.look()) note('look ' + k); } if (g.look() !== true || s.sets[0] !== 'sight') note('the sights must fill their set'); for (const k in C.FINDS) g.find(k); if (s.sets.length !== 3) note('all sets'); round(g, 'album'); s.sight = null; if (g.look()) note('look at nothing'); }
+// Saves from before the stories.
+{ const g = JSON.parse(fresh(7).exportText()); for (const k of ['people', 'album', 'sets', 'told', 'sight', 'show', 'lastTale', 'lastSight', 'lastRare']) delete g[k]; const q = readSave(JSON.stringify(g)); if (!q || !q.people) note('an old save must load'); }
+console.log(`${words.length} answers played. ${bad.length ? 'PROBLEMS\n' + bad.join('\n') : 'All texts, answers and saves are fine.'}`); if (bad.length) process.exitCode = 1;
+
+// Pacing with the ordinary bot.
+const { Bot } = await import('./bots.mjs'), seeds = +process.argv[2] || 4, days = +process.argv[3] || 40;
+for (let seed = 1; seed <= seeds; seed++) {
+  const b = new Bot('plan', seed, 'standard'), n = {}, first = {}; for (const [e, f] of [['card', x => x.card.key], ['sight', x => 'sight'], ['found', x => 'found'], ['word', () => 'word']]) b.sim.on(e, x => { const k = f(x); n[k] = (n[k] || 0) + 1; first[k] ??= b.sim.day(); if (e === 'sight') b.sim.look(); });
+  b.play(days); const s = b.sim.s; console.log(`seed ${seed}, ${days} days, tier ${s.tier}: chapters ${n.tale || 0} (from day ${first.tale}), moments ${n.moment || 0}, rare ${n.rare || 0}, sights ${n.sight || 0} (from day ${first.sight}), other events ${Object.keys(n).filter(k => C.EVENTS[k]).reduce((a, k) => a + n[k], 0)}, collection ${Object.keys(s.album).length} of ${Object.keys(C.FINDS).length}, finished ${Object.keys(s.people).filter(k => s.people[k].picks.length === 4).join(' ')}`);
+}

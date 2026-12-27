@@ -1,0 +1,315 @@
+# Harbor: complete rules, for review
+
+Harbor is a 3D harbor management game that runs in the browser (Three.js). It is for one player and in English. This document describes the version of 27 December 2026. The numbers are taken from the game's code and are for the Standard difficulty unless stated otherwise.
+
+## 1. The idea
+
+You inherit a broken harbor, one bad boat and a debt. You sail the first trips yourself, hire a skipper, and then manage: you send boats, build, welcome guests, take contracts and deal with a rival. There are five stages, then a final project called the Grand Harbor.
+
+**Design goals**
+- A strategy game that makes you think, but stays light and fun.
+- Every feature must have a clear purpose.
+- Starting from nothing and growing is the emotional core.
+- Characters, stories and surprises matter.
+- You steer a boat only in the beginning.
+
+**The basic loop**
+1. At 06:00 the clock stops and the "Today" page shows the weather, trips, guests and Vivian's plans.
+2. You make a few choices and start the day.
+3. Boats sail, earn money, use fuel and wear out.
+4. You spend the money on boats, docks and buildings.
+5. You reach any 3 goals (4 on Hard) and move up a stage.
+
+## 2. Time
+
+- At 1x speed, one real second is 3 game minutes, so a day takes 8 real minutes. Speeds: pause, 1x, 2x, 4x. Nights can be set to pass faster.
+- The clock stops while a dialog is open or an urgent card waits for an answer.
+- Passenger trips may leave only from 06:00 to 20:00. Fishing, freight and salvage also go at night.
+
+## 3. The beginning, "From nothing"
+
+You start with $60, an $8,000 debt, reputation 10 and the boat Sandpiper at 35% condition. You steer her yourself.
+
+| Step | Cost |
+|---|---|
+| Pump out the water | free |
+| Repair the first plank | $40 |
+| Take the girl Mia to see the lighthouse | you steer |
+| Earn $300 with your own trips | you steer |
+| Repair the lamp | $150 |
+| Finish the dock | $350 |
+| Pay the bank | $1,000 |
+| Hire Nell as skipper | $300 |
+
+- Trips are a bay tour, fishing (stop in a ring until the net is full) and, later, a longer lighthouse trip. Sailing well earns up to 3 hearts, which bring tips and reputation. Being towed home halves the pay.
+- If you miss the bank's date, you get three more days.
+- After Nell is hired, the town gives you $2,500, the remaining $7,000 of debt becomes a loan, and steering ends for good.
+- The beginning can be skipped. You then start with $6,000, reputation 20 and no debt.
+- Eight short guided steps then teach the management game. They pay a $1,500 bonus on the way.
+
+## 4. Stages and goals
+
+You need **any 3** goals from the list to reach a stage. On Hard you need **any 4** from stage 3 on. Totals count from the start of the game.
+
+| Stage | Earned | Other goals | Grant |
+|---|---|---|---|
+| 1 Small Dock | start | | |
+| 2 Maritime Business | $25,000 | 3 boats, 3 contracts, 120 lots of fish | $2,500 |
+| 3 Marina | $150,000 | 850 lots, 2 happy guests, 12 contracts, Vivian kept away once | $15,000 |
+| 4 Commercial Port | $650,000 | 2,300 lots, 7 happy guests, 23 contracts, 30 big trips, Vivian kept away twice | $60,000 |
+| 5 Maritime Empire | $2,700,000 | 4,800 lots, 16 happy guests, 38 contracts, 140 big trips, Vivian kept away 4 times | $200,000 |
+
+Big trips are private charters, island crossings and freight runs.
+
+**The end:** at stage 5 you build the Grand Harbor in 4 parts. Each costs $300,000 and takes 6 hours. The last part also needs 5 contracts finished during stage 5. The story then ends, but you can play on.
+
+## 5. Boats
+
+| Boat | Berth | Stage | Price | Upkeep a day | Repair per 1% | Trips |
+|---|---|---|---|---|---|---|
+| Motorboat | small | 1 | $4,500 | $40 | $12 | bay tour, lighthouse |
+| Fishing boat | small | 1 | $8,000 | $60 | $16 | inshore, deep-sea |
+| Service tug | large | 3 | $26,000 | $180 | $30 | salvage |
+| Yacht | large | 3 | $42,000 | $240 | $45 | private charter |
+| Ferry | deep | 3 | $75,000 | $800 | $90 | island crossing (needs a terminal) |
+| Cargo ship | deep | 4 | $115,000 | $1,200 | $150 | coastal, ocean |
+
+- A boat is sent once, or set on **Repeat**. On Repeat she sails, refuels and repairs by herself. She is repaired when below 60% condition, and you can change that limit.
+- Busy place, from stage 2: one place pays 50% more for two days, for every trip that leaves there. You are told the morning before. A place still holds only its limited number of good trips, so the page says how many are worth leaving for the next day. After a busy place come two mornings without extra pay; the next place is named on the second. Never the same place twice in a row, never where Vivian is or will be.
+- "Either trip" lets a boat with two trips take the first while there are good trips to spare, otherwise the second.
+- A tug also rescues your broken-down boats for free and counts as two boats when guarding.
+- Selling a boat brings at most 60% of her price, less if she is worn.
+- One improvement per boat, at 25% of her price: **engine** (trips 15% shorter), **hull** (40% less wear and fewer breakdowns, safe from storms) or **comfort** (20% more pay).
+
+## 6. Trips
+
+"Time" is a typical round trip in calm weather with a level 1 skipper. It changes with the berth.
+
+| Trip | Stage | Pay | Fuel | Wear | New good trips a day | Time | Far out |
+|---|---|---|---|---|---|---|---|
+| Bay tour | 1 | $700 | $45 | 4% | 3 | 4 h | no |
+| Lighthouse sights | 1 | $1,000 | $80 | 7% | 3 | 5.5 h | yes |
+| Inshore fishing | 1 | 6 to 12 lots | $70 | 5% | 3 | 6.5 h | no |
+| Deep-sea fishing | 1 | 10 to 20 lots | $150 | 12% | 3 | 12 h | yes |
+| Private charter | 3 | $3,800 | $220 | 6% | 2 | 10 h | yes |
+| Island crossing | 3 | $7,500 | $650 | 6% | 2 | 10.5 h | yes |
+| Salvage patrol | 3 | $3,800 | $160 | 6% | 2 | 11 h | yes |
+| Coastal freight | 4 | $17,500 | $1,900 | 8% | 2 | 21 h | no |
+| Ocean freight | 4 | $39,000 | $2,900 | 16% | 1 | 39 h | yes |
+
+**Good trips (the central resource)**
+- Each place holds a number of good trips, shown as yellow dots and as yellow buoys at sea. Each trip uses one.
+- When none is left, a trip pays **half**.
+- Every morning the daily number comes back, up to twice that number. If the place was emptied, only **1** comes back.
+- Boats on Repeat therefore leave the last good trip. "Take all today" lets them take it as well: more money today, less tomorrow.
+- Trips that a contract asks for always pay in full.
+
+**Fish:** a lot sells for about $90. The price moves daily between $63 and $117. Without a warehouse, fish is sold at once.
+
+## 7. Weather
+
+| Weather | Share of periods | Effect |
+|---|---|---|
+| Calm | 47% | none |
+| Rough | 32% | double wear, more breakdowns, and different pay far out |
+| Storm | 15% | triple wear, passenger boats stay in port, boats at sea are caught |
+| Fog | 6% | trips take about 30% longer, more breakdowns |
+
+- **Rough sea, far trips only:** passenger trips pay 30%, salvage and ocean freight 60%, deep-sea fishing **260%**.
+- **Storm:** a boat caught at sea keeps 25% of her pay and loses 40% condition.
+- Boats on Repeat stay in port if a certain storm would catch them. Boats at sea can be recalled.
+- The forecast is certain until the next 06:00, or for 12 hours if that is longer. Beyond that a management office shows forecasts marked "maybe", which are right about 80% of the time.
+- There is no storm in the first two days.
+
+## 8. Condition, breakdowns and skippers
+
+- Breakdown risk per trip is 1% in calm weather, 5% in fog and 8% in rough sea or storm. Each point of condition below 60% adds 1 percentage point. There are none in the first two days.
+- After a breakdown you choose: your own tug (free, full pay), a hired tug (4% of the boat's price, at least $250, full pay) or limping home (half pay, reputation -2). You can set a standing answer.
+- Skippers have levels 1 to 5 and learn by sailing. Each level above the first gives 3% more pay, 2% less time and 10% fewer breakdowns.
+- Wages are $100 a day at level 1 and $260 at level 5. They are doubled for tugs and yachts and tripled for ferries and cargo ships.
+- Some skippers have a trait: half the breakdowns, 20% less fuel, 12% more from passengers, 18% more fish, 25% less wear, or safe from storms.
+- Three new skippers look for work every morning. Hiring one costs five days of their wages.
+
+## 9. Docks
+
+| Dock | Berths | Stage | Price | Upkeep a day | Building plots in front |
+|---|---|---|---|---|---|
+| Small dock 1 | 4 small | 1 | owned | $60 | plot 5 |
+| Small dock 2 | 4 small | 2 | $8,000 | $60 | plot 6 |
+| Small dock 3 | 4 small | 2 | $16,000 | $60 | plot 4 |
+| Large dock 1 | 4 large | 3 | $36,000 | $250 | plots 2 and 3 |
+| Large dock 2 | 4 large | 3 | $70,000 | $250 | plot 1 |
+| Deep quay 1 | 2 deep | 3 | $60,000 | $800 | plot 7 |
+| Deep quay 2 | 2 deep | 4 | $140,000 | $800 | plot 8 |
+| Deep quay 3 | 2 deep | 5 | $280,000 | $800 | plot 8 |
+
+Your boats and your guests share the same 26 berths. Moving a boat to another berth is free.
+
+## 10. Buildings
+
+There are 8 plots and one of each building. A building helps the whole harbor a little and **the dock in front of it** a lot. Level 2 needs stage 3 and level 3 needs stage 4.
+
+| Building | Stage | Price, levels 1 / 2 / 3 | Whole harbor | Dock in front |
+|---|---|---|---|---|
+| Fuel station | 1 | $2,500 / 3,000 / 12,000 | fuel 15 / 35 / 50% cheaper, guests spend $40 / 70 / 110 a day | free fuel |
+| Repair workshop | 1 | $5,000 / 5,000 / 12,000 | repairs 15 / 50 / 75% cheaper and twice as fast, 1 / 2 / 3 at once | +40 / 60 / 80% condition every morning |
+| Management office | 2 | $14,000 / 22,000 / 38,000 | 3 / 3 / 4 clients to choose from every morning (2 without), forecast 24 / 36 / 48 h | contract trips pay +50 / 75 / 100% |
+| Restaurant | 2 | $14,000 / 20,000 / 50,000 | guests spend $80 / 140 / 200 a day, 1 / 1 / 2 more charters a day | day trips and charters +50 / 75 / 100% |
+| Warehouse | 3 | $28,000 / 25,000 / 55,000 | stores 80 / 200 / 400 lots, 1 / 1 / 2 more coastal runs, 1 more ocean run at level 3 | fish and freight +50 / 75 / 100% |
+| Passenger terminal | 3 | $35,000 / 90,000 / 100,000 | allows ferries and cruise ships, 0 / 1 / 2 more crossings | island crossings +100 / 130 / 160% |
+
+**Special buildings:** from stage 3, only one of these at a time. They work on any plot.
+
+| Special building | Price | Effect |
+|---|---|---|
+| Harbor light | $80,000 | no storm catches your boats, 20% fewer breakdowns, passenger trips and freight lose only half as much in rough sea |
+| Boatyard | $45,000 | new boats 40% cheaper, improvements 60% cheaper |
+| Beach club | $75,000 | guests pay and spend 90% more |
+
+- Every building costs staff money each day, and more at higher levels.
+- Moving a building costs 10% of what you spent on it. Demolishing returns half.
+
+**Investments:**
+- Gull Island (stage 3, $20,000): 1 more charter a day **or** 2 more deep-sea trips a day.
+- Port Verran (stage 4, $180,000): 1 more coastal run a day **or** cruise ships pay 40% more and 1 more crossing a day.
+
+## 11. Guests
+
+- From stage 2, boats ask for a berth each morning: one, plus one for every 25 reputation. You may welcome 1 a day, and 2 from stage 4.
+- They stay 2 to 4 nights and pay everything on arrival. Per night this is about $800 (small), $2,300 (large) or $6,500 (cruise ship). It varies by 25% and rises with reputation.
+- While a guest stays, your own boats cannot use that berth.
+- Most guests have a wish: a dock in front of a certain building, or a dock without other guests. A guest who gets the wish pays **50% more** and counts as a happy guest.
+- Each guest brings a present. Most last while the guest stays: 2 more good trips a day at one place, 30% more for fish, charters or passenger trips, 30% condition a day for your worst boat, or lessons for skippers. Another present is 2 reputation, once.
+- "Let Tomas choose" does it automatically, but ignores wishes.
+
+## 12. Vivian Black, the rival
+
+She appears at stage 2. About every 4 days she names a place in the morning and arrives there at **noon the next day**.
+
+**Stand guard** with 2 boats at stage 2, 3 at stage 3 and 4 at stages 4 and 5 (a tug counts for 2):
+- The guards earn nothing that morning.
+- If there are enough of them, she turns back. Trips there pay 3% more for good, you gain 1 reputation, it counts as a goal, and she loses 10 strength.
+- If there are too few, she stays anyway.
+
+**Let her have it** (also what happens if you do nothing):
+- The place has no good trips for 3 days, so trips there pay half. She gains 5 strength.
+- The next day one of her guests asks you for a berth, on 3 mornings. The guest does not use up your daily choice and brings 2 reputation.
+- The fee is set to be either clearly lower (35 to 65%) or clearly higher (150 to 210%) than the net gain from guarding. The page shows both sides in dollars.
+
+**Make a deal:**
+- The place stays yours without guards, she keeps away for 8 days, and it counts for the "Vivian kept away" goal.
+- She gains 10 strength, and keeps growing while she is away.
+- When she is strong, she makes no deal. You have to turn her back first.
+- You can change your answer until she arrives.
+
+**Strength** starts at 50 and grows by 1.5 a day on Standard. What it does:
+
+| Strength | What changes |
+|---|---|
+| Below 35, weak | She comes a day later, with one boat less |
+| 35 to 65, normal | Nothing |
+| Above 65, strong | She comes a day sooner, usually with one boat more, and one guest less asks you for a berth every morning |
+
+At stage 5, when her strength is 20 or less, you can buy her company for $400,000. She is then gone, and every place gets 1 more good trip a day.
+
+## 13. Contracts
+
+- A contract asks for a number of certain trips, or lots of fish, within 2 to 5 days. The reward is paid **on top of** the trips. You can run 3 contracts at once.
+- Stage 1: up to 2 offers are open. The reward is 45% of what the trips normally earn, and 2 to 4 reputation. You may take both.
+- From stage 2: two clients ask every morning, and you can take **only one**. The other goes to another harbor. All offers end the next morning.
+  - "Pays more": the bigger job. The reward is 65% of what its trips normally earn.
+  - "Brings a guest": the smaller job. The reward is 30%, and on the morning after you finish, one more boat asks for a berth and you may welcome one more guest. That is worth nothing without a free berth.
+  - Both bring 3 reputation. With an office 3 clients ask (4 at level 3), and you still take one.
+- Being late or dropping one costs 15% of the reward and 4 reputation. This is free until you have finished 3 contracts.
+- For 10 seconds after taking a job, "Undo" gives it back for free, and all clients of the morning are there again.
+- "Send boats on this job" sets suitable boats on Repeat for it.
+
+### The wishes of the town (from stage 3)
+
+Every 7 days, at 06:00, three people of the town have a wish. You choose one under Locals and have the rest of that week to do it. You cannot change it. There is no penalty if you do not manage it. The thanks comes as soon as it is done. A person you chose does not come again the week after.
+
+| Who | Wish | Thanks |
+|---|---|---|
+| Bruno | 10% more fish than in your last 7 days | For a week: one more guest asks every morning, and you may welcome one more |
+| Mia | 10% more passenger trips than in your last 7 days | For a week: fishing boats catch 30% more |
+| Henry and Odette Vale | One more happy guest than in your last 7 days | For a week: passenger trips pay 15% more |
+| Tomas | Do not sail one named kind of trip for 5 days | For a week: one more good trip every morning at every place, except for freight and salvage |
+| Rosa | 10% more salvage patrols than in your last 7 days | About half a day's income at once |
+
+- Only wishes your boats can do are offered. Your number of the last week stands beside the wish. The smallest wishes are 60 lots, 6 passenger trips, 3 patrols and 2 guests.
+- Boats on Repeat do not sail the trip that Tomas named, and no new client asks for it. If you send a boat on it yourself, that day does not count.
+- In an older save the wishes start after the game has counted 4 days.
+
+## 14. Money and reputation
+
+- Wages, upkeep and staff are paid at 06:00.
+- **Loan:** one at a time. $5,000 / 15,000 / 60,000 / 200,000 / 400,000 by stage. You pay back 120% in 10 daily parts.
+- **You cannot lose.** There is an overdraft of one day's costs plus $500, and costs beyond it become debt. If you have no boat and cannot afford one, the harbor authority lends you a motorboat for 5 days, at a cost of 5 reputation.
+- **Reputation** runs from 5 to 100. It rises through trips, contracts, guests and stories. Above 50 it grows more slowly and fades by 5% of the excess each day.
+
+## 15. People and surprises
+
+- Seven people have stories told in cards with choices. A finished story helps for good:
+
+| Person | Lasting help |
+|---|---|
+| Tomas | 1 more inshore trip a day |
+| Mia | boats in port gain 5% condition every morning |
+| Ingrid | lighthouse trips pay 8% more |
+| The Vales | one more guest asks each morning |
+| Bruno | guests spend 25% more |
+| Vivian | she brings one boat less |
+| Rosa | deep-sea fishing brings 8% more |
+
+- Everyday events offer a choice, at most about one a day. Examples: a big shoal, a festival, a school trip, a rescue, cheap fuel, a journalist.
+- Rare events are for fun: a stowaway cat, a seal on the pier, a ring in a fish, a film crew.
+- Fishing finds, rare sights and gifts from friends fill a collection of 23 items. Each complete set pays a prize.
+- Cards without an urgent mark can be ignored safely.
+
+## 16. Difficulty
+
+| | Pay from trips | Vivian's daily strength gain | Goals needed from stage 3 on |
+|---|---|---|---|
+| Relaxed | +15% | 1 | 3 |
+| Standard | normal | 1.5 | 3 |
+| Hard | -10% | 2 | 4 |
+
+## 17. What the tests show
+
+Automatic test players, average day the last stage was reached, after Vivian was changed:
+
+| Player | Day | Harbors |
+|---|---|---|
+| Ordinary, Standard | 34.9 | 8 |
+| Always stands guard | 34.1 | 8 |
+| Makes a deal whenever possible | 35.0 | 4 |
+| Always lets Vivian have the place | 38.6 | 8 |
+| Never thinks (Repeat once, no guard, Tomas chooses the guests) | 40.9 | 4 |
+| Ordinary, Hard | 39.9 | 4 |
+| Ordinary, Relaxed | 30.4 | 4 |
+
+In a separate builder's test, well-placed buildings paid for themselves in about 4 to 12 days. These players are programs, not people.
+
+**Known weak points**
+- Choosing the trips every morning, heeding the weather and leaving the last good trip each gain almost nothing over setting Repeat once.
+- Always standing guard against Vivian is still as fast as judging each visit, because the cheapest boats can do it. Most of her weight comes from the goal.
+- Nearly every contract offer can be taken, and few fail, so there is nothing to choose.
+- Sending boats by hand all day is about 16% faster than planning once each morning.
+- Stage 4 is the longest stage and brings little that is new.
+- A second tug never pays for itself.
+- The Grand Harbor has not been balance-tested.
+- Speed on a real graphics card, sound and touch control have not been tested by a person.
+
+## 18. Questions for the reviewer
+
+1. Which rules are hard to understand for a new player, and how could they be simpler?
+2. Which decisions are not real decisions, because one answer is nearly always best?
+3. Is there too much for a light game? What would you remove or combine first?
+4. Is the "good trips" system interesting for 30 or more game days, or does it become routine?
+5. Is Vivian a satisfying rival? What would make judging each visit matter more?
+6. Does the step from steering in the beginning to managing afterwards work?
+7. Since you cannot lose, is there enough tension?
+8. What would make a player come back the next day?
+9. What are the three most valuable changes, in order? Please give concrete rules and numbers.
+
+Please name the section you are commenting on, and separate problems in the rules from matters of taste.

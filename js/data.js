@@ -1,0 +1,115 @@
+// All balance numbers. Money in dollars, time in game minutes unless a name says otherwise.
+export const START = { money: 6000, minute: 7 * 60 + 30, rep: 20 };
+export const MIN_PER_DAY = 1440;
+export const SPEEDS = [0, 1, 2, 4];
+// goals = how many goals of the list a stage needs. One of the list can always be left out, so the first stage asks for 3 on Hard too.
+export const DIFFICULTY = {
+  relaxed:  { label: 'Relaxed',  pay: 1.15, rival: 1,   goals: 3 },
+  standard: { label: 'Standard', pay: 1,    rival: 1.5, goals: 3 },
+  hard:     { label: 'Hard',     pay: 0.9,  rival: 2,   goals: 4 },
+};
+
+// repair = $ per condition point, wage = factor on skipper wages, turn = minutes alongside between trips, eq = size in small-boat units.
+export const BOATS = {
+  motorboat: { label: 'Motorboat',    size: 'S', tier: 1, price: 4500,   upkeep: 40,   repair: 12,  tank: 100, wage: 1, turn: 30, routes: ['bay', 'isle'],
+               blurb: 'Cheap and quick. Takes visitors around the bay.' },
+  fishing:   { label: 'Fishing boat', size: 'S', tier: 1, price: 8000,   upkeep: 60,   repair: 16,  tank: 160, wage: 1, turn: 30, routes: ['shoal', 'deep'],
+               blurb: 'Works day and night. The catch varies with luck and price.' },
+  tug:       { label: 'Service tug',  size: 'M', tier: 3, price: 26000,  upkeep: 180,  repair: 30,  tank: 300, wage: 2, turn: 30, routes: ['salvage'],
+               blurb: 'Salvage, free help for your boats, and she counts for two when you stand guard.' },
+  yacht:     { label: 'Yacht',        size: 'M', tier: 3, price: 42000,  upkeep: 240,  repair: 45,  tank: 400, wage: 2, turn: 60, routes: ['cove'],
+               blurb: 'Private charters for guests who pay well.' },
+  ferry:     { label: 'Ferry',        size: 'L', tier: 3, price: 75000,  upkeep: 800,  repair: 90,  tank: 900, wage: 3, turn: 90, routes: ['gull'], needs: 'terminal',
+               blurb: 'Carries passengers to Gull Island. Needs a passenger terminal.' },
+  cargo:     { label: 'Cargo ship',   size: 'L', tier: 4, price: 115000, upkeep: 1200, repair: 150, tank: 3000, wage: 3, turn: 90, routes: ['coast', 'ocean'],
+               blurb: 'Slow, expensive and very profitable freight.' },
+};
+export const NAMES = {
+  motorboat: ['Skipjack', 'Dragonfly', 'Tern', 'Minnow', 'Swift', 'Kittiwake', 'Zephyr', 'Plover', 'Dabchick', 'Sprat', 'Whimbrel', 'Dunlin'],
+  fishing: ['Marigold', 'Old Bess', 'Petrel', 'Northern Star', 'Halcyon', 'Pilchard', 'Grey Gull', 'Constance', 'Two Brothers', 'Morning Tide', 'Provider', 'Harvest Home'],
+  tug: ['Bulldog', 'Samson', 'Steadfast', 'Anvil'], yacht: ['Aurelia', 'Blue Hour', 'Serenade', 'Calypso', 'Meridian', 'Windward', 'Isolde', 'Lady Ash'],
+  ferry: ['Gull Island Queen', 'Channel Rose', 'Saint Brandan', 'Lady of the Bay', 'Sea Bridge', 'Island Belle'],
+  cargo: ['Ironwood', 'Cape Verran', 'Baltic Trader', 'Kestrel Bay', 'Port Amity', 'Long Reach'],
+};
+
+// work = minutes at the destination. pay is per trip; lots = catch, sold at the market price. fuel in litres.
+// grow = good trips that come back every morning. far = open water, where rough sea changes what a trip brings.
+export const FUEL_PRICE = 1;       // $ per litre
+export const ROUTES = {
+  bay:   { label: 'Bay tour',         dest: 'bay',   tier: 1, work: 30,   pay: 700,   fuel: 45,   wear: 4,  grow: 3, pax: true },
+  isle:  { label: 'Lighthouse sights', dest: 'isle', tier: 1, work: 40,   pay: 1000,  fuel: 80,   wear: 7,  grow: 3, pax: true, far: true },
+  shoal: { label: 'Inshore fishing',  dest: 'shoal', tier: 1, work: 90,   lots: [6, 12],  fuel: 70,   wear: 5,  grow: 3 },
+  deep:  { label: 'Deep-sea fishing', dest: 'deep',  tier: 1, work: 240,  lots: [10, 20], fuel: 150,  wear: 12, grow: 3, far: true },
+  cove:  { label: 'Private charter',  dest: 'cove',  tier: 3, work: 180,  pay: 3800,  fuel: 220,  wear: 6,  grow: 2, pax: true, far: true, big: true },
+  gull:  { label: 'Island crossing',  dest: 'gull',  tier: 3, work: 70,   pay: 7500,  fuel: 650,  wear: 6,  grow: 2, pax: true, far: true, big: true },
+  coast: { label: 'Coastal freight',  dest: 'coast', tier: 4, work: 480,  pay: 17500, fuel: 1900, wear: 8,  grow: 2, big: true },
+  salvage: { label: 'Salvage patrol', dest: 'deep',  tier: 3, work: 120,  pay: 3800,  fuel: 160,  wear: 6,  grow: 2, far: true },
+  ocean: { label: 'Ocean freight',    dest: 'ocean', tier: 4, work: 1560, pay: 39000, fuel: 2900, wear: 16, grow: 1, far: true, big: true },
+};
+export const PAX_HOURS = [6, 20];                       // passenger trips may leave between these hours
+export const SEA = { max: 2, thin: 0.5, empty: 1, gift: 2, use: 0.85 };   // a place holds at most max x grow; pay when no good trip is left; what comes back to an empty place; what one guest adds; share of the good trips a harbor really uses
+export const BUSY = { pay: 1.5, days: 2, rest: 2, tier: 2 };           // a busy place: pay of every trip there, how many days it lasts, the days of rest after it, from which stage on. It is named the morning before
+export const ROUGH = { pax: 0.3, fish: 2.6, freight: 0.6 };            // pay on far routes in rough sea
+export const STORM = { pay: 0.25, wear: 40 };            // a boat caught at sea by a storm
+export const FISH = { base: 90, min: 0.7, max: 1.3, drift: 0.12 };
+
+export const DOCKS = {                                  // ids match layout.js
+  s1: { label: 'Small dock 1',  tier: 1, cost: 0,      upkeep: 60 },  s2: { label: 'Small dock 2', tier: 2, cost: 8000,   upkeep: 60 },
+  s3: { label: 'Small dock 3',  tier: 2, cost: 16000,  upkeep: 60 },  m1: { label: 'Large dock 1', tier: 3, cost: 36000,  upkeep: 250 },
+  m2: { label: 'Large dock 2',  tier: 3, cost: 70000,  upkeep: 250 }, q1: { label: 'Deep quay 1',  tier: 3, cost: 60000,  upkeep: 800 },
+  q2: { label: 'Deep quay 2',   tier: 4, cost: 140000, upkeep: 800 }, q3: { label: 'Deep quay 3',  tier: 5, cost: 280000, upkeep: 800 },
+};
+
+export const BUILDINGS = {
+  fuel:       { label: 'Fuel station',       tier: 1, cost: [2500, 3000, 12000],     staff: 40,  discount: [0.15, 0.35, 0.5], sales: [40, 70, 110] },
+  workshop:   { label: 'Repair workshop',    tier: 1, cost: [5000, 5000, 12000],     staff: 70,  discount: [0.15, 0.5, 0.75],  bays: [1, 2, 3] },
+  office:     { label: 'Management office',  tier: 2, cost: [14000, 22000, 38000],   staff: 80,  clients: [3, 3, 4], forecast: [24, 36, 48] },
+  restaurant: { label: 'Restaurant',         tier: 2, cost: [14000, 20000, 50000],   staff: 100, spend: [80, 140, 200], coveQ: [1, 1, 2] },
+  warehouse:  { label: 'Warehouse',          tier: 3, cost: [28000, 25000, 55000],   staff: 120, lots: [80, 200, 400], coastQ: [1, 1, 2], oceanQ: [0, 0, 1] },
+  terminal:   { label: 'Passenger terminal', tier: 3, cost: [35000, 90000, 100000],    staff: 200, gullQ: [0, 1, 2] },
+  lighttower: { label: 'Harbor light',       tier: 3, cost: [80000], staff: 100, special: true, incidents: 0.8, rough: 0.5 },       // storms catch nobody, and rough sea takes only this share of what it takes elsewhere
+  boatyard:   { label: 'Boatyard',           tier: 3, cost: [45000], staff: 200, special: true, buy: 0.6, resale: 0.6, refit: 0.4 },
+  beachclub:  { label: 'Beach club',         tier: 3, cost: [75000], staff: 150, special: true, guests: 1.9 },
+};
+// Which plots lie right in front of a dock, and what a building there does for its berths.
+export const FRONT = { m2: [0], m1: [1, 2], s3: [3], s1: [4], s2: [5], q1: [6], q2: [7], q3: [7] };
+// By level: what trips from the docks in front pay (restaurant: day trips and charters, terminal: crossings, warehouse: fish and freight, office: any trip a contract asks for), and the condition boats gain there every morning.
+export const HELP = { restaurant: [1.5, 1.75, 2], terminal: [2, 2.3, 2.6], warehouse: [1.5, 1.75, 2], office: [1.5, 1.75, 2], workshop: [40, 60, 80] };
+export const LEVEL_TIER = [0, 3, 4];                    // extra tier needed for level 1, 2, 3
+export const BUILD_MINUTES = [45, 90, 150];             // construction time by level
+export const MOVE_COST = 0.1;
+
+// Guests who ask for a berth in the morning. fee = $ a night, give or take `vary`, eq = size in small-boat units for what they spend on shore.
+export const GUESTS = {
+  fee: { S: 800, M: 2300, L: 6500 }, eq: { S: 1, M: 2.5, L: 8 }, vary: 0.25, happy: 1.5, nights: [2, 4], share: { S: 3, M: 2, L: 1 },
+  asks: 1, fame: 25, picks: [0, 0, 1, 1, 2, 2],           // boats that ask every morning, and one more for every `fame` points of reputation; boats you may welcome, by tier
+  wishes: ['restaurant', 'office', 'fuel', 'workshop', 'alone', null], known: 3,   // a wish the harbor can fulfil comes this much more often than another
+  gifts: { S: ['bay', 'isle', 'shoal', 'price', 'mend', 'rep'], M: ['cove', 'charter', 'deep', 'price', 'learn', 'rep'], L: ['gull', 'pax', 'learn', 'rep'] },
+  pay: 0.3, mend: 30, learn: 0.5, rep: 2,                // what one present is worth: extra pay, condition, experience, reputation
+  name: [0.75, 0.005],                                   // guests pay more in a harbor with a good name: this, plus this for every point of reputation
+};
+export const JOBS = { offers: 2, slots: 3, pay: 0.45, late: 0.15, rep: 4 };   // contracts on offer in the morning, contracts at once, reward as a share of what the trips bring anyway, what being late costs: a share of the reward, and reputation
+// From stage 2 clients ask every morning (two, more with an office) and only one can be chosen: the bigger jobs pay more, the smaller ones bring one more guest.
+// pay: reward as a share of what the trips bring; share: how much of the good trips she asks for; far: the jobs of one morning differ at most this much in size, if possible
+export const PAIR = { tier: 2, clients: 2, far: 3, money: { pay: 0.65, share: [0.45, 0.6], rep: 3 }, guest: { pay: 0.3, share: [0.3, 0.42], rep: 3 } };
+// From stage 3 three people of the town have a wish each week, and one can be chosen. Done in time, their thanks helps for a week; there is no penalty.
+// more: how much more than in your last 7 days they ask for (happy: guests more); least: the smallest wish; rest: days without a trip to one place; known: days that must be counted first. The thanks: extra pay, extra good trips, part of a day's income in cash, extra guests.
+export const TOWN = { tier: 3, days: 7, list: 3, known: 4, more: { fish: 1.1, tours: 1.1, salvage: 1.1, happy: 1 }, least: { fish: 60, tours: 6, salvage: 3, happy: 2 }, rest: 5, thanks: { mia: 1.3, vales: 1.15, tomas: 1, rosa: 0.5, bruno: 1 } };
+export const REP = { easy: 50, fade: 0.05 };             // above `easy` gains shrink towards 0 at 100, and this share of the excess is lost every day
+// What a friend does for the harbor once their story is told: condition every morning for boats in port, and what guests spend on shore.
+export const FRIENDS = { mia: 5, bruno: 1.25 };
+// boats = how many she brings, by tier. every = days between flags, first = days after tier 2, days = how long she stays, matters and odds = half the time she wants a place worth at least 0.4 of your best one and her own guest pays 0.35 to 0.65 of what guarding would leave you, half the time a smaller place (down to 0.08 of the best one) and her guest pays 1.5 to 2.1 times as much, waits = mornings her guest asks for a berth, proud = what trips there pay more for good after she turned back, morning = share of a day's income a guard misses, turned and stayed = change of her strength,
+// weak = below this she brings a boat less and comes a day later, strong = above this a day earlier, rich = with more than this many nights' fee her guest comes in a larger boat, fuel and wear = what a guard uses, as a share of the tank and in condition, tug = boats a tug counts for on guard.
+export const RIVAL = { boats: [0, 0, 2, 3, 4, 4], every: 4, first: 2, days: 3, matters: [0.4, 0.08], odds: [[0.35, 0.65], [1.5, 2.1]], proud: 0.03, rich: 12, waits: 3, morning: 0.4, turned: 10, stayed: 5, strength: 50, weak: 35, strong: 65, fuel: 0.15, wear: 2, tug: 2, more: 1, draws: 1, deal: { days: 8, strength: 10 } };   // more = extra boats of a strong Vivian, draws = guests she takes from you every morning
+
+// To reach a tier you need some of its goals, see DIFFICULTY. With guests and Vivian you are fastest. Without one of them the others take a little longer, so that fishing, freight and contracts are a way up too. big = charters, crossings and freight runs, turned = Vivian turned back.
+export const TIERS = [null,
+  { name: 'Small Dock' },
+  { name: 'Maritime Business', grant: 2500,   goals: { earned: 25000, boats: 3, jobs: 3, lots: 120 } },
+  { name: 'Marina',            grant: 15000,  goals: { earned: 150000, lots: 850, happy: 2, jobs: 12, turned: 1 } },
+  { name: 'Commercial Port',   grant: 60000,  goals: { earned: 650000, lots: 2300, happy: 7, jobs: 23, big: 30, turned: 2 } },
+  { name: 'Maritime Empire',   grant: 200000, goals: { earned: 2700000, lots: 4800, happy: 16, jobs: 38, big: 140, turned: 4 } },
+];
+export const LOAN = { offer: [0, 5000, 15000, 60000, 200000, 400000], cost: 1.2, parts: 10 };   // one at a time: get the offer, pay it back x cost in equal parts, one every morning
+export const SKILL = { pay: 0.03, pace: 0.02, risk: 0.9 };                 // what every skipper level above the first adds to the pay of a trip and to her speed, and the breakdowns that are left
+export const FINALE = { label: 'The Grand Harbor', stage: 300000, stages: 4, contracts: 5, minutes: 360 };
