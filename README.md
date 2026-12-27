@@ -1,62 +1,111 @@
+<div align="center">
+
+<a href="https://userdesaley.github.io/harbor/"><img src="media/cover.jpg" alt="Harbor: build a harbor, meet its people, beat Vivian" width="100%"></a>
+
 # Harbor
 
-**[Play now](https://userdesaley.github.io/harbor/)** in your browser. Nothing to install.
+**A broken dock, one old boat and a debt. Turn them into the Grand Harbor.**
 
-A harbor management game for the browser. You start with a debt, a broken dock and one bad boat, and work up to the Grand Harbor. Every morning brings a page with the choices of the day: which trips to take, whom to welcome, and what to do when Vivian comes for your best trips. Three.js, plain ES modules, no build step, no internet needed. In English and Hebrew: switch on the title screen or in Settings, page Play.
+### [▶ Play now](https://userdesaley.github.io/harbor/) &nbsp;·&nbsp; [🎬 Watch the video](https://userdesaley.github.io/harbor/media/harbor.mp4) &nbsp;·&nbsp; [הסבר בעברית](#hebrew)
 
-## Start
+Free, in your browser. Nothing to install. In English and Hebrew.
 
-Serve the folder with any web server and open it, for example `python -m http.server 8000`, then http://localhost:8000/. In Apache under `htdocs/AIgames`: http://localhost/AIgames/harbor/
+</div>
 
-Opening `index.html` from the disk does not work, because browsers do not load modules from `file://`. You need WebGL and a window of at least 844 x 390. The game saves itself in the browser every 15 seconds. Settings, page Save, can save a copy as a file and load it again.
+## See it
+
+[![A short look at the game. Click for the whole video with sound](media/preview.webp)](https://userdesaley.github.io/harbor/media/harbor.mp4)
+
+<div align="center"><sub>Click the picture to watch the whole video, one minute, with sound.</sub></div>
+
+## The game
+
+Your aunt left you her harbor, and also her debt. At first you pump out the boat, repair the dock and steer the first trips yourself. Then you hire skippers, and the harbor starts to grow.
+
+- 🌅 **Every morning, a few real choices.** Which trips do your boats take? Which guests get a berth?
+- ⛵ **A living harbor.** Motorboats, fishing boats, yachts, tugs, ferries and cargo ships, each with her own work.
+- 🏗️ **Build with a plan.** A building helps the dock it stands in front of, so the place matters.
+- 🖤 **Vivian Black wants your best places.** Stand guard, let her have one, or make a deal.
+- ⛈️ **Weather that matters.** A storm costs money when it catches a boat at sea.
+- 👋 **People with stories.** Tomas, Mia, Rosa and others. Finish a story, and a friend helps your harbor for good.
+
+| | |
+|---|---|
+| ![The broken dock at the start](media/dock.jpg) | ![Vivian Black makes an offer](media/vivian.jpg) |
+| ![The page of the morning](media/today.jpg) | ![The map with the good trips](media/map.jpg) |
+| ![A storm over the harbor](media/storm.jpg) | ![The harbor in the evening](media/evening.jpg) |
 
 ## Controls
 
 | Input | Does |
 |---|---|
 | Left-drag, right-drag, wheel | Turn, move, zoom |
-| Double-click | Look at a place |
-| Right-click a destination | Send the selected boat there |
-| W A S D or arrows, Q E, R T, + - | Move, turn, tilt, zoom |
-| H, V, P | Home view, follow the boat, photo mode |
+| Click, double-click | Choose a boat or a place, look at it |
+| Right-click a destination | Send the chosen boat there |
+| W A S D or arrows | Move the view; steer the boat in the beginning |
 | Space, 1 2 3 | Pause, speed 1x 2x 4x |
 | Y | Today, the page of the morning |
 | B F C G M N L | Build, Fleet, Contracts, Goals, Map, Money, Locals |
-| Tab, Esc, F3 | Next alert, close, frame rate |
-| W A S D or arrows, or the buttons on the screen | Steer the boat, only in the beginning |
+| H, V, P | Home view, follow the boat, photo mode |
 
-When every boat has to wait for the morning or the end of a storm, "Skip ahead" at the top passes the time.
+Harbor is made for a computer with a mouse and keyboard. It saves by itself in your browser. To take your harbor to another computer, use **Settings > Save**. You can change the language on the title screen or in **Settings > Play**.
 
-## Files
+<a id="hebrew"></a>
 
-| File | Content |
+<div dir="rtl">
+
+## הסבר בעברית
+
+**Harbor** הוא משחק ניהול נמל בתלת-ממד, שרץ ישר בדפדפן. לא צריך להתקין כלום, והוא חינם.
+
+### [◀ לשחק עכשיו](https://userdesaley.github.io/harbor/)
+
+כדי לעבור לעברית, לחצו על **עברית** במסך הפתיחה, או בהגדרות, בלשונית ״משחק״.
+
+[![המשחק בעברית](media/hebrew.jpg)](https://userdesaley.github.io/harbor/)
+
+### הסיפור
+
+הדודה שלכם השאירה לכם נמל, וגם חוב. יש לכם רציף שבור וסירה אחת ישנה. בהתחלה אתם שואבים את המים מהסירה, מתקנים את הרציף ומשיטים את הסירה בעצמכם. אחר כך אתם שוכרים סקיפרים, והנמל מתחיל לגדול.
+
+### איך משחקים
+
+1. **כל בוקר** נפתח מסך ״היום״: מזג האוויר, ההפלגות הטובות, האורחים שמבקשים מקום, והתוכניות של ויויאן.
+2. **שולחים את הסירות** להפלגות: סיורים, דיג, הפלגות פרטיות, מטענים וחילוץ. ב״הפלגה חוזרת״ הסירה ממשיכה לעבוד לבד.
+3. **קונים ובונים** עם הכסף שהרווחתם: סירות, רציפים ובניינים. בניין עוזר לרציף שהוא עומד מולו, ולכן חשוב איפה בונים.
+4. **משיגים יעדים** ועולים שלב, מרציף קטן ועד לנמל הגדול.
+
+### על מה צריך לחשוב
+
+- **לא לקחת הכול.** אם משאירים הפלגה טובה אחת במקום, מחר יחזרו שם יותר הפלגות.
+- **ויויאן בלאק** רוצה את המקומות הכי טובים שלכם. אפשר לעמוד על המשמר, לוותר לה או לעשות איתה עסקה.
+- **סערה** שתופסת סירה בים עולה ביוקר. כדאי להסתכל על התחזית.
+- **אורחים** שמקבלים את המקום שהם רוצים משלמים יותר.
+- **לאנשים יש סיפורים.** כשמסיימים סיפור, החבר החדש עוזר לנמל לתמיד.
+
+### מקשים חשובים
+
+| מקש | מה הוא עושה |
 |---|---|
-| `js/data.js` | All prices, pay, limits and tier goals |
-| `js/content.js` | Events, contracts, guide, texts, weather and traits |
-| `js/begin.js`, `js/wheel.js` | "From nothing": the first days, and you at the wheel |
-| `js/people.js` | The locals and their stories, rare events, sights, the collection |
-| `js/faces.js`, `js/sights.js` | Portraits and pictures; whale, balloon, fireworks and other sights in 3D |
-| `js/sim.js` | The rules and the save. Runs without a browser |
-| `js/layout.js`, `js/nav.js` | Where everything is, boat paths and harbor control |
-| `js/world.js` with `sky`, `water`, `terrain`, `country`, `plants`, `buildings`, `buoys`, `life`, `folk` | The world |
-| `js/fleet.js` with `ships`, `effects` | Vessels, wakes and smoke |
-| `js/today.js`, `today.css` | The page of the morning |
-| `js/main.js`, `ui.js`, `dom.js`, `camera.js`, `input.js`, `audio.js` | Frame loop, panels, drawing of panels, camera, input, sound |
-| `js/lang.js`, `js/he.js` | The language switch and the Hebrew texts. Every new English text needs a line in `he.js` |
-| `js/gfx.js`, `js/waves.js` | Shared drawing helpers and the shape of the waves |
-| `docs/DESIGN.md` | How the game works, and why |
+| רווח | עצירה והמשך |
+| 1 2 3 | מהירות המשחק |
+| Y | מסך ״היום״ |
+| B F C | בנייה, צי, חוזים |
+| G M N L | יעדים, מפה, כסף, תושבים |
+| עכבר | גרירה מסובבת, הגלגלת מקרבת, לחיצה בוחרת |
 
-`window.harbor` holds `sim`, `world`, `fleet`, `cam` and `app` for the browser console.
+המשחק מתאים למחשב עם עכבר ומקלדת, והוא נשמר לבד בדפדפן.
 
-## Tuning
+</div>
 
-Change numbers in `js/data.js`, never the keys. The screen reads them from there. Change how many good trips come back (`grow`) before the pay of a trip. Event prices and the weather table are in `js/content.js`. Then run, from this folder:
+## Run it on your own computer
+
+Download the files, open a terminal in the folder and start any web server, for example:
 
 ```sh
-node tools/bots.mjs check          # rules, saves, refused actions, traffic
-node tools/bots.mjs 60 1,2,3 all   # days, seeds, styles: the day each tier is reached
-node tools/pairs.mjs               # what one building, boat or choice is worth
-node tools/stories.mjs             # every story with every answer
-node tools/begin.mjs               # the whole beginning with every answer
-node tools/traffic.mjs             # no hulls may overlap; needed after changes to layout.js or nav.js
+python -m http.server 8000
 ```
+
+Then open http://localhost:8000/. Opening `index.html` directly does not work, because browsers load game modules only from a web server.
+
+Made with [Three.js](https://threejs.org/), without a build step. For the code see [Working on Harbor](docs/DEVELOPING.md), for all rules and numbers see [the rules](docs/RULES.md).

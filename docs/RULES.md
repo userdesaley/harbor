@@ -1,6 +1,6 @@
 # Harbor: complete rules, for review
 
-Harbor is a 3D harbor management game that runs in the browser (Three.js). It is for one player and in English. This document describes the version of 27 December 2026. The numbers are taken from the game's code and are for the Standard difficulty unless stated otherwise.
+Harbor is a 3D harbor management game that runs in the browser (Three.js). It is for one player, in English and Hebrew. This document describes the version of 27 December 2026. The numbers are taken from the game's code and are for the Standard difficulty unless stated otherwise.
 
 ## 1. The idea
 
