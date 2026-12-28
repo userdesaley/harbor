@@ -114,7 +114,10 @@ export const TIERS = [null,
   { name: 'Maritime Empire',   grant: 200000, goals: { earned: 2700000, lots: 4800, happy: 16, jobs: 38, big: 140, turned: 4 } },
 ];
 // What boats hit out there: the chance for every trip by the level of the skipper, more on far trips and in bad weather; how much of the catch or the pay is lost, the wear, and the reputation it costs with passengers on board.
-export const HIT = { chance: [0, 0.12, 0.08, 0.05, 0.03, 0.01], far: 1.25, rough: 1.5, loss: [0.15, 0.35], wear: 6, rep: 0.3 };
+export const HIT = { chance: [0, 0.12, 0.08, 0.05, 0.03, 0.01], far: 1.25, rough: 1.5, loss: [0.15, 0.35], wear: 6, rep: 0.3,
+  leak: [0.1, 0.2], hull: 14, slow: 0.65, net: 1.5, wheel: { leak: 0.12, slow: 0.8 } };
+// What gets hurt depends on what she hits. rock: the tank (a share of a full one leaks out) or the hull (so much more wear). log: the propeller (home at this pace) or a fishing net (work takes so much longer). crate: the load or the fares.
+// A full tank is always enough, even after a leak. wheel: the same for a boat you steer, for every hit.
 // Boats you steer yourself: what the hearts that are left (0 to 3) do to the pay, and what a storm leaves of it.
 export const HELM = { hearts: [-0.3, -0.2, -0.1, 0.1], storm: 0.5 };
 // Towing: a share of the price of the boat, at least so much, and how much dearer it is with an empty tank.

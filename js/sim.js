@@ -334,6 +334,8 @@ export class Sim {
     const t = b.trip; if (t && !t.helps && !t.guard && b.nav.st !== 'berth') return b.fuel < this._fuelUse(b, t.route) * (b.nav.st === 'out' ? t.recalled ? 0.9 : 1 : b.nav.st === 'work' ? 0.5 : 0.05) - 0.01 || !!t.trouble?.dry;
     const able = this._able(b); return b.order.repeat && b.order.route && this.mayRepeat() ? this._orderRoutes(b).some(r => this.short(b, r)) : able.length ? able.every(r => this.short(b, r)) : b.fuel < D.tankOf(b) * 0.25;
   }
+  // Enough for the trip, but not if a rock tears the tank.
+  tight(b, routeId) { return !this.clean() && !this.short(b, routeId) && b.fuel < this._fuelUse(b, routeId) + D.tankOf(b) * D.HIT.leak[1]; }
   short(b, routeId) { return b.fuel < this._fuelUse(b, routeId) - 0.01; }
   towCost(b, dry = false) { return round10(Math.max(D.TOW.least, D.TOW.share * D.BOATS[b.type].price) * (dry ? D.TOW.dry : 1)); }
   // How likely she hits something out there. Good skippers see it in time.
@@ -423,6 +425,7 @@ export class Sim {
     if (t && t.trouble) return n.st === 'back' ? { ...this._legStatus(b, R), text: 'Limping home' } : R('waitback', 'Limping home');
     if (t && t.tow) return n.st === 'back' ? { ...this._legStatus(b, R), text: 'Towed home' } : R('waitback', 'Towed home');
     if (t && t.helps && this.boat(t.helps)?.trip?.tow === b.id) return R('back', 'Towing a boat home');
+    if (t && t.slow && n.st === 'back') return { ...this._legStatus(b, R), text: 'Coming home slowly' };
     if (n.st !== 'work') return this._legStatus(b, R);
     if (!t) return R('back', 'Coming home'); if (t.guard && t.workEnd > now) return R('work', 'Standing guard', t.workEnd - now, 1 - (t.workEnd - now) / (t.workEnd - n.t0 || 1));
     if (t.workEnd !== null && t.workEnd <= now) return R('waitback', 'Coming home');
@@ -563,7 +566,7 @@ export class Sim {
     const dry = n.st === 'out' && !t.guard && fuel < use * (t.recalled ? 0.9 : 1) - 0.01; return { fuel: Math.max(0, dry ? fuel * (1 - p / 0.45) : fuel - use * p), condition: clamp(condition - wear * p, 5, 100) };
   }
   _arriveWork(b, end) {
-    const s = this.s, t = b.trip, r = t ? D.ROUTES[t.route] : null, dry = !!t && !t.helps && !t.guard && b.fuel < this._fuelUse(b, t.route) * (t.recalled ? 0.9 : 1) - 0.01; b.nav = { st: 'work', dest: b.nav.dest, slot: b.nav.slot, t0: end, pace: b.nav.pace, still: !!t?.guard }; b.since = null;
+    const s = this.s, t = b.trip, r = t ? D.ROUTES[t.route] : null; let dry = !!t && !t.helps && !t.guard && b.fuel < this._fuelUse(b, t.route) * (t.recalled ? 0.9 : 1) - 0.01; b.nav = { st: 'work', dest: b.nav.dest, slot: b.nav.slot, t0: end, pace: b.nav.pace, still: !!t?.guard }; b.since = null;
     if (!t) return;
     t.wx = this.wx().state;
     if (t.helps) {
@@ -574,23 +577,31 @@ export class Sim {
     if (t.guard) { t.workEnd = s.flag ? Math.max(end, s.flag.at) : end; this._use(b, 0.45); this.emit('work', { id: b.id, dest: b.nav.dest }); return; }
     const f = this._payFactor(b, t.route, t.wx) * t.demand * t.bonus * (t.caught ? D.STORM.pay : 1) * (0.95 + this.rand() * 0.1) * (t.recalled ? 0.3 : 1);
     if (r.lots) { t.lots = (r.lots[0] + this.rand() * (r.lots[1] - r.lots[0])) * f; t.pay = null; } else { t.pay = r.pay * f; t.lots = null; }
-    this._use(b, 0.45); if (!t.recalled) this._hit(b);
+    this._use(b, 0.45); if (!t.recalled) this._hit(b); if (t.leak && b.fuel < this._fuelUse(b, t.route) * 0.55 - 0.01) dry = true;
     if (t.recalled) t.workEnd = end;
     else {
-      t.workEnd = end + r.work / b.nav.pace;
+      t.workEnd = end + r.work / b.nav.pace * (t.net ? D.HIT.net : 1);
       const scripted = s.guide.step === 7 && !s.guide.off;
       if (!dry && (scripted || this.rand() < this._risk(b, t.wx))) this._breakdown(b, scripted);
     }
     if (dry) this._dry(b);
     this.emit('work', { id: b.id, dest: b.nav.dest });
   }
-  // A rock, a log or a lost crate: part of the catch or the freight goes overboard, or the passengers want some of their money back.
+  // A rock, a log or a lost crate. What gets hurt: her tank, her hull, the propeller, the net, or the load and the mood of the passengers. See HIT in data.js.
   _hit(b) {
     const s = this.s, t = b.trip, r = D.ROUTES[t.route]; if (s.now < 2 * DAY || this.rand() >= this.hitChance(b, t.route, t.wx)) return;
-    const loss = D.HIT.loss[0] + this.rand() * (D.HIT.loss[1] - D.HIT.loss[0]), what = this.pickOne(['a rock', 'a floating log', 'a lost crate']), pct = `${Math.round(loss * 100)}%`, worth = (t.lots !== null ? t.lots * this.fishPrice() : t.pay) * loss;
-    if (t.lots !== null) t.lots *= 1 - loss; else t.pay *= 1 - loss; this.wearBoat(b, D.HIT.wear); if (r.pax) this.addRep(-D.HIT.rep); s.stats.hits = (s.stats.hits || 0) + 1;
-    this._mark(-worth, `${b.name} hit ${what} and lost ${usd(worth)}.`); this.emit('hit', { id: b.id });
-    this.say(`${b.name} hit ${what}. ${r.pax ? `The passengers are not happy and pay ${pct} less. Reputation -${D.HIT.rep}.` : `${pct} of the ${r.lots ? 'catch' : 'freight'} went overboard.`}`, 'bad', { boat: b.id });
+    const what = this.pickOne(['a rock', 'a floating log', 'a lost crate']), part = ([a, b]) => a + this.rand() * (b - a), coin = this.rand(), rep = r.pax ? ` Reputation -${D.HIT.rep}.` : ''; let text;
+    this.wearBoat(b, D.HIT.wear); if (r.pax) this.addRep(-D.HIT.rep); s.stats.hits = (s.stats.hits || 0) + 1;
+    if (what === 'a rock' && coin < 0.6) {
+      const lost = Math.min(b.fuel, part(D.HIT.leak) * D.tankOf(b)); b.fuel -= lost; t.leak = true; text = `Her tank has a leak, and ${Math.round(lost)} L of fuel are gone.${b.fuel < this._fuelUse(b, t.route) * 0.55 - 0.01 ? ' The rest is not enough for the way home.' : ''}${rep}`;
+    } else if (what === 'a rock') { this.wearBoat(b, D.HIT.hull); text = `Her hull is damaged: condition -${D.HIT.wear + D.HIT.hull}%.${rep}`; }
+    else if (what === 'a floating log' && r.lots && coin < 0.5) { t.net = true; text = 'The net is torn, so fishing takes half as long again.'; }
+    else if (what === 'a floating log') { t.slow = true; text = `The propeller is bent, so she comes home slowly.${rep}`; }
+    else {
+      const loss = part(D.HIT.loss), pct = `${Math.round(loss * 100)}%`, worth = (t.lots !== null ? t.lots * this.fishPrice() : t.pay) * loss; if (t.lots !== null) t.lots *= 1 - loss; else t.pay *= 1 - loss; this._mark(-worth, `${b.name} hit ${what} and lost ${usd(worth)}.`);
+      text = r.pax ? `The passengers are not happy and pay ${pct} less.${rep}` : `${pct} of the ${r.lots ? 'catch' : 'freight'} went overboard.`;
+    }
+    this.emit('hit', { id: b.id }); this.say(`${b.name} hit ${what}. ${text}`, 'bad', { boat: b.id });
   }
   // The tank is empty: she lies where she is until a tug comes.
   _dry(b) {
@@ -678,7 +689,7 @@ export class Sim {
   }
   // The way home at today's pace. The circle already sailed keeps its phase, so the boat does not jump.
   _homeward(b, now) {
-    const n = b.nav, pace = b.trip ? this._pace(b) * (b.trip.trouble ? 0.6 : b.trip.tow ? 0.65 : 1) : 1;
+    const n = b.nav, pace = b.trip ? this._pace(b) * (b.trip.trouble ? 0.6 : b.trip.tow ? 0.65 : b.trip.slow ? D.HIT.slow : 1) : 1;
     return N.backNav({ type: b.type, berth: b.berth, nav: { ...n, pace, t0: now - (now - n.t0) * n.pace / pace } }, now);
   }
   _cleared(m, nav, now) {

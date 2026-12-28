@@ -473,7 +473,7 @@ export class UI {
     const hour = sim.s.now / 60 % 24, night = R.pax && (hour < D.PAX_HOURS[0] || hour >= D.PAX_HOURS[1]);
     return h('div', { class: `route${no && !away ? ' off' : ''}${now ? ' now' : ''}`, key: q.route, onpointerenter: () => app.showPath(id, q.route), onfocusin: () => app.showPath(id, q.route) },
       h('div', { class: 'r-top' }, h('b', null, q.label), h('b', { class: !now && q.net[1] < 0 ? 'neg' : '' }, now ? 'Under way' : out && q.storm?.sure ? '' : range(q.net))),
-      h('div', { class: 'r-line' }, this.dots(S), h('span', null, away ? `About ${hm(q.minutes)}` : night ? 'Leaves at 06:00' : `Home at ${sim.at(q.home)}`), !away && h('span', { class: `r-fuel${q.short ? ' neg' : ''}` }, `Fuel ${Math.round(sim._fuelUse(b, q.route))} L${q.short ? ' (low)' : ''}`)),
+      h('div', { class: 'r-line' }, this.dots(S), h('span', null, away ? `About ${hm(q.minutes)}` : night ? 'Leaves at 06:00' : `Home at ${sim.at(q.home)}`), !away && h('span', { class: `r-fuel${q.short ? ' neg' : ''}` }, `Fuel ${Math.round(sim._fuelUse(b, q.route))} L${q.short ? ' (low)' : sim.tight(b, q.route) ? ' (no reserve)' : ''}`)),
       !now && h('ul', { class: 'notes' }, [...bad, ...rest].slice(0, 3).map(t => h('li', { key: t, class: BAD.test(t) ? 'bad' : GOOD.test(t) ? 'good' : '' }, t))),
       h('div', { class: 'row' }, !away && this.btn(own ? 'Take the wheel' : 'Send', () => own ? app.wheel?.take(id, q.route) : this.send(id, q.route), { key: 'send', why: no, cls: own ? 'main' : '', ...(!own && { label: C.SEND_LABEL[q.route] }) }), !b.mine && this.repeatBtn(b, q.route, on)), !away && !(b.mine && !own) && !dry && b.condition >= 15 && this.why(no));
   }

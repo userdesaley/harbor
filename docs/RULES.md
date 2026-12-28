@@ -140,7 +140,11 @@ Big trips are private charters, island crossings and freight runs.
 - **Bigger tank**: a refit for 10% of the price of the boat (cheaper with a boatyard). It takes 6 hours, holds 50% more fuel for good, and does not take the place of the engine, hull or comfort refit.
 - The gauges of a boat move all the time: fuel and condition fall on the way out, at work and on the way home, and rise while she refuels or is in repair.
 - **Low fuel**: a boat may leave without enough for the whole trip; the fuel is only marked as low. Then she runs dry out there, says that she is out of fuel, and only a tug can bring her home, for 1.5 times the usual price. Without money it goes on the loan. Boats on Repeat never leave like that.
-- **Rocks, floating logs and lost crates** lie out at sea, new ones every day. You can steer around them. A skipper hits something on 12% of the trips at level 1, and 8, 5, 3 and 1% at the levels above; more on far trips and in rough weather. It costs 15 to 35% of the catch, the freight or the fares, and with passengers a little reputation.
+- **Rocks, floating logs and lost crates** lie out at sea, new ones every day. You can steer around them. A skipper hits something on 12% of the trips at level 1, and 8, 5, 3 and 1% at the levels above; more on far trips and in rough weather. Every hit costs 6% condition and, with passengers, a little reputation. What else is hurt depends on the obstacle:
+  - Rock: a leak (10 to 20% of a full tank is gone) or a damaged hull (14% more condition). If the rest of the fuel is too little for the way home, she runs dry and needs a tug. A full tank is always enough. A trip with less than that reserve is marked "no reserve".
+  - Log: a bent propeller (she comes home at 65% speed) or, on a fishing boat, a torn net (fishing takes half as long again).
+  - Crate: 15 to 35% of the catch, the freight or the fares.
+  - At the wheel: a rock costs 12% of a full tank, a log 20% of your top speed until you are home, and every hit a heart.
 - Three new skippers look for work every morning. Hiring one costs five days of their wages.
 
 ## 9. Docks

@@ -286,7 +286,7 @@ export const CARDS = {
     // ctx: { boat, scripted, dry }. dry: the tank is empty, so she cannot limp home and only a tug helps.
     make(sim, { boat: id, scripted, dry }) {
       const b = sim.boat(id), cost = scripted ? 100 : sim.towCost(b, dry);
-      if (dry) return { kind: 'urgent', title: `${b.name} is out of fuel`, text: `Her tank is empty ${sim.placeName(b)}. Only a tug can bring her home. Without money it goes on your loan.`, at: { boat: id }, ctx: { boat: id, scripted: false, dry: true }, options: [opt('Send your tug', 'Free, full pay'), opt('Hire a tug', 'She leaves in an hour, full pay', cost)] };
+      if (dry) return { kind: 'urgent', title: `${b.name} is out of fuel`, text: `${b.trip?.leak ? 'A rock has torn her tank, and it' : 'Her tank'} is empty ${sim.placeName(b)}. Only a tug can bring her home. Without money it goes on your loan.`, at: { boat: id }, ctx: { boat: id, scripted: false, dry: true }, options: [opt('Send your tug', 'Free, full pay'), opt('Hire a tug', 'She leaves in an hour, full pay', cost)] };
       return { kind: 'urgent', title: `${b.name} has broken down`, text: `Her engine has stopped ${sim.placeName(b)}. What should she do?`, at: { boat: id }, ctx: { boat: id, scripted: !!scripted },
         options: [opt('Send your tug', 'Free, full pay'), opt('Hire a tug', 'She leaves in an hour, full pay', cost), opt('Limp home', scripted ? 'Slow, half pay' : 'Slow, half pay, reputation -2')] };
     },
