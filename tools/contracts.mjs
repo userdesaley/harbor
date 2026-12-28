@@ -4,7 +4,7 @@ import { Sim } from '../js/sim.js';
 const T = {}, seeds = +(process.argv[2] || 40), problems = [], last = {};
 for (let seed = 1; seed <= seeds; seed++) {
   const sim = new Sim({ seed }), s = sim.s; sim.skipGuide(); s.money = 60000; s.tier = seed % 2 ? 1 : 2; if (s.tier === 2) sim.buildDock('s2');
-  sim.buyBoat('fishing'); if (seed % 3 === 0) sim.buyBoat('motorboat'); sim.advance(400);
+  sim.buyBoat('fishing'); if (seed % 3 === 0) sim.buyBoat('motorboat'); for (const b of sim.s.boats) if (b.mine) sim.hire(b.id, sim.s.crew[0].id); sim.advance(400);
   for (let k = 0; k < 8000 && sim.day() < 28; k++) {
     for (const c of [...s.cards]) sim.answer?.(c.id, 0);
     for (const b of s.boats) { if (!sim.whyNotRepair(b.id) && b.condition < 60) sim.repair(b.id); else if (b.fuel < 160 * 0.95 && !sim.whyNotRefuel(b.id)) sim.refuel(b.id); }       // without contracts the player looks after the boats

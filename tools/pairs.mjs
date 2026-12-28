@@ -38,7 +38,7 @@ export const kit = sim => {
     fleet(want) {
       for (const [type, n] of Object.entries(want)) {
         const mine = s.boats.filter(b => b.type === type); for (const b of mine.slice(n)) s.boats.splice(s.boats.indexOf(b), 1);
-        for (let i = mine.length; i < n; i++) { let at = sim.freeBerth(D.BOATS[type].size); if (!at) { const v = s.visitors.find(v => BERTH[v.berth].size === D.BOATS[type].size); if (!v) break; s.visitors.splice(s.visitors.indexOf(v), 1); at = v.berth; } const b = sim._makeBoat(type, at); b.nav = { st: 'berth' }; b.skipper.level = 2; b.skipper.xp = 6; s.boats.push(b); }
+        for (let i = mine.length; i < n; i++) { let at = sim.freeBerth(D.BOATS[type].size); if (!at) { const v = s.visitors.find(v => BERTH[v.berth].size === D.BOATS[type].size); if (!v) break; s.visitors.splice(s.visitors.indexOf(v), 1); at = v.berth; } const b = sim._makeBoat(type, at, true); b.nav = { st: 'berth' }; b.skipper.level = 2; b.skipper.xp = 6; s.boats.push(b); }
       } return K;
     },
     // Every boat where she earns most.

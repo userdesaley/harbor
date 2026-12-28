@@ -32,10 +32,10 @@ export const FLAWS = {
   careless:  { label: 'Careless',    text: '40% more breakdowns.' },
   dear:      { label: 'Expensive',   text: 'Wants 20% more pay.' },
 };
-export const CLASH = { steady: 'careless', thrifty: 'thirsty', charming: 'gruff', fishnose: 'impatient', mechanic: 'roughhand' };   // nobody is good and bad at the same thing
+export const CLASH = { steady: ['careless', 'roughhand'], thrifty: ['thirsty'], charming: ['gruff'], fishnose: ['impatient'], mechanic: ['roughhand', 'careless'], stormhand: ['careless'] };   // nobody is good and bad at the same thing
 export const SERVICES = {
-  fuel:   { label: 'Fuel contract',   text: 'Boats on Repeat refuel by themselves. You pay for the fuel as usual.', over: 'Refuel your boats yourself again.' },
-  repair: { label: 'Repair contract', text: 'Boats on Repeat go to repair by themselves. You pay for the repairs as usual.', over: 'Repair your boats yourself again.' },
+  fuel:   { label: 'Fuel contract',   text: 'Boats on Repeat refuel by themselves, in half the time. You pay for the fuel as usual.', over: 'Refuel your boats yourself again.' },
+  repair: { label: 'Repair contract', text: 'Boats on Repeat go to repair by themselves, in half the time. You pay for the repairs as usual.', over: 'Repair your boats yourself again.' },
 };
 export const REFITS = {
   engine:  { label: 'Engine',  text: 'Trips take 15% less time.' },
@@ -280,21 +280,23 @@ export const CARDS = {
     },
   },
   breakdown: {
-    // ctx: { boat, scripted }
-    make(sim, { boat: id, scripted }) {
-      const b = sim.boat(id), cost = scripted ? 100 : Math.max(250, 0.04 * BOATS[b.type].price);
+    // ctx: { boat, scripted, dry }. dry: the tank is empty, so she cannot limp home and only a tug helps.
+    make(sim, { boat: id, scripted, dry }) {
+      const b = sim.boat(id), cost = scripted ? 100 : sim.towCost(b, dry);
+      if (dry) return { kind: 'urgent', title: `${b.name} is out of fuel`, text: `Her tank is empty ${sim.placeName(b)}. Only a tug can bring her home. Without money it goes on your loan.`, at: { boat: id }, ctx: { boat: id, scripted: false, dry: true }, options: [opt('Send your tug', 'Free, full pay'), opt('Hire a tug', 'She leaves in an hour, full pay', cost)] };
       return { kind: 'urgent', title: `${b.name} has broken down`, text: `Her engine has stopped ${sim.placeName(b)}. What should she do?`, at: { boat: id }, ctx: { boat: id, scripted: !!scripted },
         options: [opt('Send your tug', 'Free, full pay'), opt('Hire a tug', 'She leaves in an hour, full pay', cost), opt('Limp home', scripted ? 'Slow, half pay' : 'Slow, half pay, reputation -2')] };
     },
-    tug: sim => own(sim).find(b => b.type === 'tug' && inPort(b) && b.condition >= 15),
+    tug: sim => own(sim).find(b => b.type === 'tug' && !b.mine && b.fuel > 0 && inPort(b) && b.condition >= 15),
     why(sim, c, o) {
       if (o !== 0 || this.tug(sim)) return '';
+      if (c.ctx.dry) return own(sim).some(b => b.type === 'tug') ? 'Your tug is busy. Hire one.' : 'You have no tug yet. Hire one.';
       return own(sim).some(b => b.type === 'tug') ? 'Your tug is busy. Hire one or limp home.' : 'You have no tug yet. Hire one or limp home.';
     },
     apply(sim, c, o) {
       const b = boatOf(sim, c); if (!b || !b.trip || !b.trip.trouble) return;
       if (o === 0) sim.sendRescue(this.tug(sim), b);
-      else if (o === 1) b.trip.trouble = { state: 'hired', until: sim.s.now + 60, tug: null };
+      else if (o === 1 || c.ctx.dry) { b.trip.trouble = { state: 'hired', until: sim.s.now + 60, tug: null }; if (c.ctx.dry) sim._spill(); }
       else {
         b.trip.trouble = { state: 'limping', until: null, tug: null }; b.trip.workEnd = sim.s.now;
         if (b.trip.pay !== null) b.trip.pay *= 0.5; if (b.trip.lots !== null) b.trip.lots *= 0.5;

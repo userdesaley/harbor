@@ -13,7 +13,7 @@ const PI = Math.PI, MAX_LAMPS = 200, GULLS = 36, CRANE = [192, -8.6], ROAD0 = -7
 export class Life {
   constructor(scene, beamAt, water, seats) {
     this.scene = scene; this.o = new THREE.Object3D(); this.c = new THREE.Color(); this.q = 2; this.reduced = false; this.beamAt = beamAt; this.walkKey = ''; this.towerAt = null;
-    this.folk = new Folk(scene, seats); this.gulls(); this.traffic(); this.crane(); this.flagMesh(); this.buoys(); this.carts(); this.lights(water); this.beams();
+    this.folk = new Folk(scene, seats); this.gulls(); this.traffic(); this.crane(); this.flagMesh(); this.buoys(); this.carts(); this.wrecks(); this.lights(water); this.beams();
   }
   inst(geo, mat, n, cast = false) { const m = new THREE.InstancedMesh(geo, mat, n); m.castShadow = cast; m.frustumCulled = false; this.scene.add(m); return m; }
 
@@ -53,6 +53,21 @@ export class Life {
     DESTS.bay.slots.forEach(([x, z], i) => add(x, z, 1.15, i % 2 ? '#c8402e' : '#e07a2c', 'bay', i)); DESTS.shoal.slots.forEach(([x, z], i) => { add(x - 2, z - 1.5, .42, '#e0702c', 'shoal', i); add(x + 2.4, z + .4, .36, '#e8e2d2', 'shoal', i); add(x - .4, z + 3, .38, '#e0702c', 'shoal', i); });
     const d = DESTS.deep.slots, xs = d.map(p => p[0]); add(Math.max(...xs) + 48, d[0][1], 1.5, '#c8402e', '', -1); add(Math.min(...xs) - 48, d[0][1], 1.5, '#c8402e', '', -1);
     this.floats = this.inst(k.bake(), landMaterial({ tint: true }), L.length); L.forEach((b, i) => this.floats.setColorAt(i, this.c.set(b.color)));
+  }
+  // What boats can hit: rocks, drifting logs and lost crates. The rules know where, see hazards.js.
+  wrecks() {
+    const r = new Kit(), R = seeded(9); for (let i = 0; i < 7; i++) { const a = i / 7 * PI * 2, d = i ? 1.5 : 0; r.ball(i ? 1 + R() * .7 : 1.9, i % 2 ? '#6d6f6c' : '#5b5f60', Math.cos(a) * d * .85, -.5 + (i ? R() * .5 : .5), Math.sin(a) * d, { seg: 6, rings: 5, sz: 1.1 }); } for (let i = 0; i < 4; i++) r.ball(.35 + R() * .2, '#e9ece8', Math.cos(i * 1.7) * 1.2, .85, Math.sin(i * 1.7) * 1.1, { seg: 5, rings: 4 });
+    const l = new Kit(); l.cyl(.55, .46, 6.4, '#a97c50', 0, 0, -3.2, { rx: PI / 2, seg: 9 }); l.cyl(.36, .36, .06, '#d0a878', 0, 0, 3.2, { rx: PI / 2, seg: 9 }); l.rod(.12, [0, .2, 1], [.5, 1.1, 1.5], '#8a6240'); l.rod(.1, [0, .2, -1.2], [-.6, .8, -1.5], '#8a6240');
+    const c = new Kit(); c.box(2.4, 1.9, 3.2, '#d0672c', 0, -.9, 0); for (const s of [-1, 1]) for (const z of [-1.2, -.4, .4, 1.2]) c.box(.08, 1.7, .14, '#a94e1e', s * 1.2, -.8, z); c.box(2.46, .12, 3.26, '#f0ead8', 0, .92, 0); c.box(1, .02, 1, '#ffffff', 0, 1.05, 0);
+    this.wreck = { rock: this.inst(r.bake(), landMaterial({}), 12, true), log: this.inst(l.bake(), landMaterial({}), 12, true), crate: this.inst(c.bake(), landMaterial({}), 12, true) };
+  }
+  drift(list, t, env) {
+    const o = this.o, n = { rock: 0, log: 0, crate: 0 }; o.scale.setScalar(1);
+    for (let i = 0; i < list.length; i++) {
+      const w = list[i], still = w.kind === 'rock', y = still ? 0 : waveHeight(w.x, w.z, t, env.amp); if (n[w.kind] > 11) continue;
+      o.position.set(w.x, y + (w.kind === 'crate' ? .1 : 0), w.z); o.rotation.set(still ? 0 : Math.sin(t * .9 + i) * .07, w.h, still ? 0 : Math.sin(t * .7 + i * 2) * .1); o.updateMatrix(); this.wreck[w.kind].setMatrixAt(n[w.kind]++, o.matrix);
+    }
+    for (const k in n) { const m = this.wreck[k]; m.count = n[k]; m.visible = n[k] > 0; if (n[k]) m.instanceMatrix.needsUpdate = true; }
   }
   carts() {
     const k = new Kit(); k.box(1, .16, 1.7, COL.dark, 0, .22, 0); k.cyl(.42, .42, 1.3, COL.red, 0, .16, -.1, { rx: PI / 2, seg: 12, sy: 1 }); k.box(.5, .8, .35, '#ece7da', 0, .36, .75); for (const s of [-1, 1]) for (const z of [-.6, .6]) k.cyl(.17, .17, .1, COL.rubber, s * .5, .12, z, { rz: PI / 2, seg: 8 }); k.rod(.035, [.1, .9, .8], [.9, .5, 1.5], COL.rubber); k.rod(.035, [.9, .5, 1.5], [1.7, .3, 1.3], COL.rubber);
@@ -130,6 +145,7 @@ export class Life {
       o.position.set(b.x, y - b.hide * 5, b.z); o.rotation.set(dz * .5 + Math.sin(t * 1.3 + i) * .06, 0, -dx * .5 + Math.sin(t * 1.1 + i * 2) * .07); o.scale.setScalar(b.s); o.updateMatrix(); this.floats.setMatrixAt(i, o.matrix);
     }
     this.floats.instanceMatrix.needsUpdate = true;
+    this.drift(sim.hazards(), t, env);
     // a fuel cart stands on the pier beside every boat that is taking fuel, a workbench beside every boat in repair
     let c = 0, w = 0; for (let j = 0; j < s.boats.length && c < 10; j++) { const b = s.boats[j], B = b.busy; if (!B || (B.kind !== 'fuel' && B.kind !== 'repair') || B.waiting || b.nav.st !== 'berth') continue; const q = BERTH[b.berth], big = q.size === 'L'; o.position.set(q.x + q.side * (q.w / 2 - (big ? 1.6 : .75)), PIER_Y, big ? 26 : q.z + .2); o.rotation.set(0, q.side > 0 ? 0 : PI, 0); o.scale.setScalar(big ? 1.5 : 1); o.updateMatrix(); if (B.kind === 'fuel') this.cart.setMatrixAt(c++, o.matrix); else if (w < 10) this.bench.setMatrixAt(w++, o.matrix); }
     this.cart.count = c; this.cart.visible = c > 0; if (c) this.cart.instanceMatrix.needsUpdate = true; this.bench.count = w; this.bench.visible = w > 0; if (w) this.bench.instanceMatrix.needsUpdate = true;

@@ -6,7 +6,7 @@ const usd = n => '$' + Math.round(n).toLocaleString('en-US');
 const O = (label, note, say, act = null, cost = 0) => ({ label, note, say, act, cost: Math.round(cost) });
 const own = sim => sim.s.boats;
 const fisher = sim => own(sim).find(b => b.type === 'fishing' && !b.lentUntil);
-const best = sim => own(sim).filter(b => !b.lentUntil).reduce((a, b) => !a || b.skipper.level > a.skipper.level ? b : a, null);
+const best = sim => own(sim).filter(b => !b.lentUntil && !b.mine).reduce((a, b) => !a || b.skipper.level > a.skipper.level ? b : a, null);
 const rep = v => sim => sim.addRep(v);
 const both = (...f) => sim => { for (const g of f) g(sim); };
 const keep = k => sim => sim.find(k);

@@ -77,7 +77,7 @@ Big trips are private charters, island crossings and freight runs.
 | Cargo ship | deep | 4 | $115,000 | $1,200 | $150 | coastal, ocean |
 
 - A boat is sent once by hand. With a **management office** she can also be set on **Repeat**, and then sails by herself. Fuel and repairs stay your job: without fuel, or below 60% condition (you can change that limit), she waits for you. A boat that stands guard still fills up by herself.
-- **Service contracts** (from stage 2, bought under Contracts) do that job for 7 days and then run out: the fuel contract needs a fuel station, the repair contract a workshop. Each costs 3% of the price of your boats, at least $300. Fuel and repairs are paid as usual. You are told a day before the end.
+- **Service contracts** (from stage 2, bought under Contracts) do that job for 7 days and then run out: the fuel contract needs a fuel station, the repair contract a workshop. Each costs 3.5% of what the harbor earns in a week, but at least 8% of the price of your boats and $1,500. Refuelling and repairs then take half the time. Fuel and repairs are paid as usual. You are told a day before the end.
 - Busy place, from stage 2: one place pays 50% more for two days, for every trip that leaves there. You are told the morning before. A place still holds only its limited number of good trips, so the page says how many are worth leaving for the next day. After a busy place come two mornings without extra pay; the next place is named on the second. Never the same place twice in a row, never where Vivian is or will be.
 - "Either trip" lets a boat with two trips take the first while there are good trips to spare, otherwise the second.
 - A tug also rescues your broken-down boats for free and counts as two boats when guarding.
@@ -131,7 +131,10 @@ Big trips are private charters, island crossings and freight runs.
 - Skippers have levels 1 to 5 and learn by sailing. Each level above the first gives 3% more pay, 2% less time and 10% fewer breakdowns.
 - Wages are $100 a day at level 1 and $260 at level 5. They are doubled for tugs and yachts and tripled for ferries and cargo ships.
 - Every skipper has one strong side: half the breakdowns, 20% less fuel, 12% more from passengers, 18% more fish, 25% less wear, or safe from storms.
-- And one weak side: trips 8% longer, 15% more fuel, passengers pay 8% less, 10% less fish, 20% more wear, 40% more breakdowns, or 20% more wages. The two never contradict each other.
+- And one weak side: trips 8% longer, 15% more fuel, passengers pay 8% less, 10% less fish, 20% more wear, 40% more breakdowns, or 20% more wages. The two never contradict each other: a steady or careful skipper is never careless or rough, a thrifty one never wastes fuel.
+- **A boat you buy has no skipper.** You steer a small one yourself (Take the wheel), and every heart you lose costs part of the pay; three hearts bring 10% more. Tugs, yachts, ferries and cargo ships stay in port until you hire somebody. The rest of the harbor goes on while you steer.
+- **Low fuel**: a boat may leave without enough for the whole trip, after a warning. Then she runs dry out there and only a tug can bring her home, for 1.5 times the usual price. Without money it goes on the loan. Boats on Repeat never leave like that.
+- **Rocks, floating logs and lost crates** lie out at sea, new ones every day. You can steer around them. A skipper hits something on 12% of the trips at level 1, and 8, 5, 3 and 1% at the levels above; more on far trips and in rough weather. It costs 15 to 35% of the catch, the freight or the fares, and with passengers a little reputation.
 - Three new skippers look for work every morning. Hiring one costs five days of their wages.
 
 ## 9. Docks

@@ -82,7 +82,10 @@ export const JOBS = {
   tour: { label: 'Bay tour', text: 'A round through the bay', pts: [[40, 205], [-55, 290], [60, 310], [40, 205]], from: 3 },
   fish: { label: 'Fishing', text: 'Stop in the ring until the net is full', pts: [[40, 205], [165, 285, 4], [40, 205]], from: 3 },
   isle: { label: 'Lighthouse trip', text: 'Longer, and it pays more', pts: [[40, 205], [135, 345], [118, 425], [40, 205]], from: 4 },
+  deep: { label: 'Deep-sea fishing', text: 'Far out, but it pays', pts: [[40, 205], [-70, 410], [-150, 495, 6], [40, 205]], from: 99 },
 };
+// Later on you steer the ordinary trips of a small boat that has no skipper.
+export const ROUTE_JOB = { bay: 'tour', isle: 'isle', shoal: 'fish', deep: 'deep' };
 const SEATS = [0, 0, 1, 2, 3, 4, 6, 8];
 export const guests = H => Math.min(8, SEATS[H.step] + (H.picks.mia === 0 && H.step > 2 && H.step < 6 ? 1 : 0));
 export const jobPay = (H, job) => job === 'mia' ? 4 : job === 'fish' ? 75 + 25 * H.step : guests(H) * (job === 'isle' ? 75 : 60);
@@ -90,6 +93,8 @@ export const jobPay = (H, job) => job === 'mia' ? 4 : job === 'fish' ? 75 + 25 *
 export const NOTES = {
   free: 'She is yours. W or the up arrow to go, A and D to turn.',
   bump: ['Tomas: "That was there before you."', 'Tomas: "She has survived worse. Your aunt, for example."', 'Tomas: "Paint is cheap. Go slower."', 'Tomas: "Again? Now it is personal."'],
+  hit: { rock: 'You scraped a rock.', log: 'You hit a floating log.', crate: 'You hit a lost crate.' },
+  dry: 'The tank is empty. Only a tug can bring you home now.', low: 'The fuel is just enough for the way home. Turn back now.',
 };
 
 export function begin(sim) {
@@ -174,26 +179,32 @@ export function skip(sim, money) {
 
 /* ---------- the boat in your hands: plain physics, no drawing ---------- */
 // Everything has its drawn size. The boat is a row of circles along her keel, as wide as her hull, so she touches only what you see her touch.
-const PIER = { x: 2, z: 51 }, FINGER = { x0: -7.5, x1: 7.5, z0: 27.45, z1: 28.55 }, R = 1.4, KEEL = [-2.3, 0, 2.5], SOFT = 1.8, DOCKING = 3.4;
+const SOFT = 1.8, DOCKING = 3.4, PIERS = finger => [{ x: 0, hw: 2, len: 51, finger: finger ? { half: 7.5, z: 28 } : null }];
 const wrap = a => Math.atan2(Math.sin(a), Math.cos(a)), clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 export class Helm {
   // home: { x, z, h } of the berth. ground(x, z): height of the land there. finger: the short piers between the berths are built.
-  constructor(job, berth, home, ground, finger = true) {
-    this.finger = finger;
+  // o: { type, piers: [{ x, hw, len, finger: { half, z } }], fuel, use }: litres in the tank, and what the trip takes. Without `use` she never runs dry.
+  constructor(job, berth, home, ground, finger = true, o = {}) {
+    const H = HULLS[this.type = o.type || 'motorboat'], half = H.len / 2 - (this.R = H.beam / 2 - 0.05); this.hull = H; this.keel = [0.3 - half, 0, half - 0.1]; this.piers = o.piers || PIERS(finger); this.dx = BERTH[berth].x; this.used = 0; this.fuel = o.fuel ?? Infinity;
+    const way = [[home.x, home.z], [BERTH[berth].alley, 60], ...JOBS[job].pts, [BERTH[berth].alley, 60], [home.x, home.z]]; this.way = way.reduce((n, p, i) => i ? n + Math.hypot(p[0] - way[i - 1][0], p[1] - way[i - 1][1]) : 0, 0); this.rate = (o.use || 0) * 0.8 / this.way;
     this.job = job; this.home = home; this.alley = BERTH[berth].alley; this.ground = ground; this.x = home.x; this.z = home.z; this.h = home.h; this.v = 0; this.w = 0; this.t = 0;
     this.phase = 'launch'; this.i = 0; this.hold = 0; this.bumps = 0; this.cool = 0; this.calm = 0; this.pts = JOBS[job].pts;
   }
   get hearts() { return Math.max(0, 3 - this.bumps); }
   get homeward() { return this.i >= this.pts.length; }
+  get reached() { return this.i >= this.pts.length - 1; }                          // only the way home is left
+  get left() { return Math.max(0, this.fuel - this.used); }
+  // Litres for the straight way home from here.
+  get need() { return this.rate * (this.z < 200 ? Math.hypot(this.home.x - this.x, this.home.z - this.z) : Math.hypot(40 - this.x, 200 - this.z) + Math.hypot(this.home.x - 40, this.home.z - 200)); }
   target() { const p = this.pts[this.i]; return p ? { x: p[0], z: p[1], r: 17, hold: p[2] || 0 } : { x: this.home.x, z: this.home.z, r: 7, hold: 0, berth: true }; }
   // Where the arrow points: straight to the target, but through the entrance and around the head of the pier.
   waypoint() {
-    const T = this.target(); if (!T.berth) return this.z < 60 && Math.abs(this.x - T.x) > 25 ? { x: this.x * 0.8, z: 75 } : T;
-    if (this.z > 180) return { x: 40, z: 170 }; if (this.z > 64) return { x: this.alley * 0.8, z: 52 }; if (this.z > 27 || this.x * this.alley < 0) return this.x * this.alley < 0 ? { x: this.x, z: 80 } : { x: this.alley * 0.75, z: 18 }; return T;
+    const T = this.target(); if (!T.berth) return this.z < 60 && Math.abs(this.x - T.x) > 25 ? { x: this.dx + (this.x - this.dx) * 0.8, z: 75 } : T; const X = this.x - this.dx, A = this.alley - this.dx;
+    if (this.z > 180) return { x: 40, z: 170 }; if (this.z > 64) return { x: this.dx + A * 0.8, z: 52 }; if (X * A < 0) return { x: this.x, z: 80 }; return Math.abs(this.z - this.home.z) > 9 ? { x: this.dx + A * 0.75, z: this.home.z } : T;
   }
   // keys: { go: -1..1, turn: -1 (left)..1 (right) }. others: [{ x, z, h, len, beam }]. Returns what happened: 'ring', 'bump', 'full', 'moored', 'done', 'free'.
   step(dt, keys, others = []) {
-    this.t += dt; this.cool -= dt; const H = HULLS.motorboat;
+    this.t += dt; this.cool -= dt; const H = this.hull;
     if (this.phase === 'launch') {                                               // she backs out by herself and turns her bow to the sea
       const k = Math.min(1, this.t / 4.5), e = k * k * (3 - 2 * k), q = clamp((k - 0.45) / 0.55, 0, 1); this.x = this.home.x + (this.alley - this.home.x) * e; this.h = this.home.h + wrap(0 - this.home.h) * q * q * (3 - 2 * q); this.v = -3 * 4 * k * (1 - k);
       if (k < 1) return ''; this.phase = 'sail'; this.v = 0; return 'free';
@@ -202,16 +213,17 @@ export class Helm {
       const k = 1 - Math.exp(-dt * 2.6); this.x += (this.home.x - this.x) * k; this.z += (this.home.z - this.z) * k; this.h += wrap(this.home.h - this.h) * k; this.v *= 1 - k; this.calm += dt;
       if (this.calm < 1.6) return ''; this.x = this.home.x; this.z = this.home.z; this.h = this.home.h; this.v = 0; this.phase = 'done'; return 'done';
     }
-    if (this.phase === 'done') return '';
+    if (this.phase === 'done') return ''; if (this.phase === 'dry') { this.v *= Math.exp(-dt * 0.8); this.x += Math.sin(this.h) * this.v * dt; this.z += Math.cos(this.h) * this.v * dt; this.collide(others); return ''; }
     const T = this.target(), near = Math.hypot(this.home.x - this.x, this.home.z - this.z), dist = Math.hypot(T.x - this.x, T.z - this.z);
     const top = near < 45 ? 5.5 : this.z < 150 ? 11 : 16, go = clamp(keys.go, -1, 1), turn = clamp(keys.turn, -1, 1), want = go > 0 ? top * go : go < 0 ? -4 : 0;
     const a = go === 0 ? (T.hold && dist < T.r ? 9 : 2.6) : this.v * go < 0 ? 9 : this.v > top ? 7 : H.a; this.v += clamp(want - this.v, -a * dt, a * dt);
     const grip = Math.min(1, 0.32 + Math.abs(this.v) / 9), rate = -turn * grip * 1.05 * (this.v < -0.3 ? -1 : 1); this.w += (rate - this.w) * (1 - Math.exp(-dt * 6)); this.h = wrap(this.h + this.w * dt);
     this.x += Math.sin(this.h) * this.v * dt; this.z += Math.cos(this.h) * this.v * dt;
+    this.used += Math.abs(this.v) * dt * this.rate; if (this.used >= this.fuel) { this.phase = 'dry'; return 'dry'; }
     this.x = clamp(this.x, -330, 390); this.z = clamp(this.z, 1.5, 520);
     // Only the speed against the thing counts: sliding along costs no heart, and neither does a gentle touch of the dock at your own berth.
     const vx = Math.sin(this.h) * this.v, vz = Math.cos(this.h) * this.v, hit = this.collide(others); let out = '';
-    if (hit) { const into = -(vx * hit.nx + vz * hit.nz), fast = into > (T.berth && near < 16 ? DOCKING : SOFT); if (into > 0) this.v *= into > SOFT ? -0.25 : 0.6; if (fast && this.cool <= 0) { this.bumps++; this.cool = 1.5; out = 'bump'; } }
+    if (hit) { const into = -(vx * hit.nx + vz * hit.nz), fast = into > (T.berth && near < 16 ? DOCKING : SOFT); if (into > 0) this.v *= into > SOFT ? -0.25 : 0.6; if (fast && this.cool <= 0) { this.bumps++; this.cool = 1.5; this.struck = hit.o?.kind || ''; out = 'bump'; } }
     if (T.berth) {
       if (dist < T.r && Math.abs(this.v) < 3.4) { this.phase = 'moor'; this.calm = 0; return 'moored'; }
     } else if (dist < T.r) {
@@ -222,19 +234,19 @@ export class Helm {
   }
   // Pushes the boat out of whatever it touches. Returns the direction away from it, or null.
   collide(others) {
-    let nx = 0, nz = 0, d = 0; const s = Math.sin(this.h), c = Math.cos(this.h), take = (ex, ez, l, r, fx, fz) => { if (l < r && r - l > d) { d = r - l; nx = l > 0.001 ? ex / l : fx; nz = l > 0.001 ? ez / l : fz; } };
+    const R = this.R, KEEL = this.keel; let nx = 0, nz = 0, d = 0, hit = null; const s = Math.sin(this.h), c = Math.cos(this.h), take = (ex, ez, l, r, fx, fz, o = null) => { if (l < r && r - l > d) { d = r - l; hit = o; nx = l > 0.001 ? ex / l : fx; nz = l > 0.001 ? ez / l : fz; } };
     for (const k of KEEL) {
       const x = this.x + s * k, z = this.z + c * k;
-      const box = (x0, x1, z0, z1) => { const ex = x - clamp(x, x0, x1), ez = z - clamp(z, z0, z1), side = Math.sign(this.x) || 1; if (ex || ez) take(ex, ez, Math.hypot(ex, ez), R, side, 0); else if (R > d) { d = R + (side > 0 ? x1 - x : x - x0); nx = side; nz = 0; } };
-      box(-PIER.x, PIER.x, 0, PIER.z); if (this.finger) box(FINGER.x0, FINGER.x1, FINGER.z0, FINGER.z1);
+      const box = (mid, x0, x1, z0, z1) => { const ex = x - clamp(x, x0, x1), ez = z - clamp(z, z0, z1), side = Math.sign(this.x - mid) || 1; if (ex || ez) take(ex, ez, Math.hypot(ex, ez), R, side, 0); else if (R > d) { d = R + (side > 0 ? x1 - x : x - x0); nx = side; nz = 0; hit = null; } };
+      for (const p of this.piers) { box(p.x, p.x - p.hw, p.x + p.hw, 0, p.len); if (p.finger) box(p.x, p.x - p.finger.half, p.x + p.finger.half, p.finger.z - 0.55, p.finger.z + 0.55); }
       for (const o of others) {                                                     // another hull: the nearest point of her keel
-        const a = Math.sin(o.h || 0), b = Math.cos(o.h || 0), half = Math.max(0, (o.len - o.beam) / 2), t = clamp((x - o.x) * a + (z - o.z) * b, -half, half), ex = x - o.x - a * t, ez = z - o.z - b * t; take(ex, ez, Math.hypot(ex, ez), R + o.beam / 2, 1, 0);
+        const a = Math.sin(o.h || 0), b = Math.cos(o.h || 0), half = Math.max(0, (o.len - o.beam) / 2), t = clamp((x - o.x) * a + (z - o.z) * b, -half, half), ex = x - o.x - a * t, ez = z - o.z - b * t; take(ex, ez, Math.hypot(ex, ez), R + o.beam / 2, 1, 0, o);
       }
     }
     if (!d) {                                                                       // land: feel around bow, middle and stern
       let gx = 0, gz = 0; for (const k of KEEL) for (let i = 0; i < 12; i++) { const a = i * Math.PI / 6, e = Math.sin(a), f = Math.cos(a); if (this.ground(this.x + s * k + e * R, this.z + c * k + f * R) > 0) { gx -= e + s * k * 0.3; gz -= f + c * k * 0.3; } }
       const l = Math.hypot(gx, gz); if (l > 0.01) { d = 0.5; nx = gx / l; nz = gz / l; }
     }
-    if (!d) return null; this.x += nx * d; this.z += nz * d; return { nx, nz };
+    if (!d) return null; this.x += nx * d; this.z += nz * d; return { nx, nz, o: hit };
   }
 }

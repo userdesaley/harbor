@@ -2,24 +2,37 @@
 import { Sim } from '../js/sim.js';
 import * as B from '../js/begin.js';
 import { berthPose } from '../js/nav.js';
-import { ISLANDS, BREAKWATER } from '../js/layout.js';
+import { BERTHS, DOCKS, ISLANDS, BREAKWATER } from '../js/layout.js';
+import { hazards } from '../js/hazards.js';
 const seg = (x, z, a, b) => { const ex = b[0] - a[0], ez = b[1] - a[1], k = Math.max(0, Math.min(1, ((x - a[0]) * ex + (z - a[1]) * ez) / (ex * ex + ez * ez))); return Math.hypot(x - a[0] - ex * k, z - a[1] - ez * k); };
 export const ground = (x, z) => { if (z < 0) return 2; for (const I of ISLANDS) if (Math.hypot(x - I.x, z - I.z) < I.r) return 5; for (const w of BREAKWATER) for (let i = 1; i < w.length; i++) if (seg(x, z, w[i - 1], w[i]) < 7) return 3; return -12; };
 const wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
 export function pilot(H) {                                       // keys for the next moment
-  let T = H.target(); if (T.berth) { if (H.z > 175) T = { x: 40, z: 170 }; else if (H.z > 70) T = { x: H.alley * 0.8, z: 62 }; else if (H.z > 26 || Math.abs(H.x) < 13) T = { x: H.alley * 0.75, z: 18 }; }
+  let T = H.target(); if (T.berth) { const A = H.alley - H.dx; if (H.z > 175) T = { x: 40, z: 170 }; else if (H.z > 70) T = { x: H.dx + A * 0.8, z: 62 }; else if (Math.abs(H.z - H.home.z) > 8) T = { x: H.dx + A * 0.75, z: H.home.z }; }
   else if (H.z < 150) T = { x: 30, z: 160 };
   const d = Math.hypot(T.x - H.x, T.z - H.z), a = wrap(Math.atan2(T.x - H.x, T.z - H.z) - H.h);
   return { turn: Math.max(-1, Math.min(1, -a * 2.5)), go: T.hold && d < T.r * 0.7 ? 0 : Math.abs(a) > 1.2 ? 0.25 : H.homeward && H.z < 70 ? 0.55 : 1 };
 }
-export function drive(job, steer = pilot, limit = 400) {
-  const H = new B.Helm(job, 's1.0', berthPose('s1.0', 'motorboat'), ground); let t = 0;
-  for (; t < limit; t += 1 / 60) if (H.step(1 / 60, H.phase === 'sail' ? steer(H) : { go: 0, turn: 0 }) === 'done') break;
+// The same, but looking ahead: turns away from what lies in front.
+export const careful = list => H => {
+  const k = pilot(H), s = Math.sin(H.h), c = Math.cos(H.h); let near = 42, turn = 0;
+  for (const o of list) { const dx = o.x - H.x, dz = o.z - H.z, ahead = dx * s + dz * c, side = dx * c - dz * s; if (ahead > -2 && ahead < near && Math.abs(side) < 9) { near = ahead; turn = side > 0 ? 1 : -1; } }
+  return turn ? { turn, go: near < 15 ? 0.4 : 0.8 } : k;
+};
+export function drive(job, steer = pilot, limit = 400, berth = 's1.0', o = {}, others = []) {
+  const H = new B.Helm(job, berth, berthPose(berth, o.type || 'motorboat'), ground, true, o); let t = 0;
+  for (; t < limit; t += 1 / 60) if (H.step(1 / 60, H.phase === 'sail' ? steer(H) : { go: 0, turn: 0 }, others) === 'done') break;
   return { secs: t, hearts: H.hearts, ok: H.phase === 'done', H };
 }
 if (process.argv[1]?.endsWith('begin.mjs')) {
   let bad = 0; const fail = t => { bad++; console.log('PROBLEM', t); };
   for (const j in B.JOBS) { const r = drive(j); console.log(j.padEnd(5), r.ok ? `${r.secs.toFixed(0)} s, hearts ${r.hearts}` : `STUCK at ${r.H.x.toFixed()},${r.H.z.toFixed()} point ${r.H.i} ${r.H.phase}`); if (!r.ok) fail(j); }
+  // Later: every small berth, both small boats, all docks built, with the fuel the trip takes.
+  const piers = DOCKS.map(d => ({ x: d.x, hw: d.w / 2, len: d.len, finger: d.size === 'L' ? null : { half: d.w / 2 + (d.size === 'M' ? 8 : 5.5), z: (d.slots[0] + d.slots[1]) / 2 } })), ways = { motorboat: ['tour', 'isle'], fishing: ['fish', 'deep'] }; let most = 0, n = 0;
+  for (const b of BERTHS.filter(b => b.size === 'S')) for (const type in ways) for (const j of ways[type]) { const r = drive(j, pilot, 400, b.id, { type, piers, fuel: 100, use: 100 }); n++; most = Math.max(most, r.H.used); if (!r.ok || !r.H.reached || r.hearts < 2) fail(`${type} from ${b.id}, ${j}: ${r.H.phase} at ${r.H.x.toFixed()},${r.H.z.toFixed()}, hearts ${r.hearts}, fuel ${r.H.used.toFixed()}`); }
+  { const r = drive('tour', pilot, 400, 's1.0', { piers, fuel: 40, use: 100 }); if (r.H.phase !== 'dry' || r.H.left !== 0) fail('a tank for half the way is enough'); }
+  let struck = 0, few = 99, dodged = 0; for (let d = 1; d <= 60; d++) { const L = hazards(d, d); few = Math.min(few, L.length); for (const j of ['tour', 'fish', 'isle', 'deep']) { const r = drive(j, pilot, 400, 's1.0', {}, L); if (3 - r.hearts > 0) struck++; const q = drive(j, careful(L), 400, 's1.0', {}, L); if (q.hearts === 3) dodged++; if (q.H.phase !== 'done') fail(`day ${d}: ${j} is blocked at ${q.H.x.toFixed()},${q.H.z.toFixed()}`); } }
+  console.log(`${n} trips from all berths, at most ${most.toFixed()}% of the fuel; ${few} hazards or more a day, somebody who never looks hits one on ${Math.round(struck / 2.4)}% of the trips, somebody who does on ${Math.round(100 - dodged / 2.4)}%`); if (few < 9) fail('too few hazards');
   // Docking: near the dock without touching it costs nothing, a gentle touch at your own berth neither, a hard hit does.
   const at = (x, z, h, v, finger = false, others = []) => { const H = new B.Helm('tour', 's1.0', berthPose('s1.0', 'motorboat'), ground, finger); H.phase = 'sail'; H.i = 9; H.x = x; H.z = z; H.h = h; H.v = v; for (let i = 0; i < 60; i++) if (H.step(1 / 60, { go: 0, turn: 0 }, others) === 'moored') break; return H.bumps; };
   const S1 = Math.PI, E1 = Math.PI / 2, sail = berthPose('s1.2', 'sailboat'), guest = { ...sail, len: 11, beam: 3.4 };

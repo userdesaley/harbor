@@ -110,8 +110,14 @@ export const TIERS = [null,
   { name: 'Commercial Port',   grant: 60000,  goals: { earned: 650000, lots: 2300, happy: 7, jobs: 23, big: 30, turned: 2 } },
   { name: 'Maritime Empire',   grant: 200000, goals: { earned: 2700000, lots: 4800, happy: 16, jobs: 38, big: 140, turned: 4 } },
 ];
-// Service contracts: the crew refuels or repairs your boats by itself for some days, then the contract runs out. You still pay for fuel and repairs. share = of the price of your boats, needs = the building that does the work.
-export const SERVICE = { tier: 2, days: 7, share: 0.03, least: 300, needs: { fuel: 'fuel', repair: 'workshop' } };
+// What boats hit out there: the chance for every trip by the level of the skipper, more on far trips and in bad weather; how much of the catch or the pay is lost, the wear, and the reputation it costs with passengers on board.
+export const HIT = { chance: [0, 0.12, 0.08, 0.05, 0.03, 0.01], far: 1.25, rough: 1.5, loss: [0.15, 0.35], wear: 6, rep: 0.3 };
+// Boats you steer yourself: what the hearts that are left (0 to 3) do to the pay, and what a storm leaves of it.
+export const HELM = { hearts: [-0.3, -0.2, -0.1, 0.1], storm: 0.5 };
+// Towing: a share of the price of the boat, at least so much, and how much dearer it is with an empty tank.
+export const TOW = { share: 0.04, least: 250, dry: 1.5 };
+// Service contracts: the crew refuels or repairs your boats by itself for some days, then the contract runs out. You still pay for fuel and repairs. share = of what the harbor earns in as many days, fleet = at least so much of the price of your boats, time = how long the work takes compared with doing it yourself, needs = the building that does the work.
+export const SERVICE = { tier: 2, days: 7, share: 0.035, fleet: 0.08, least: 1500, time: 0.5, needs: { fuel: 'fuel', repair: 'workshop' } };
 export const LOAN = { offer: [0, 5000, 15000, 60000, 200000, 400000], cost: 1.2, parts: 10 };   // one at a time: get the offer, pay it back x cost in equal parts, one every morning
 export const SKILL = { pay: 0.03, pace: 0.02, risk: 0.9 };                 // what every skipper level above the first adds to the pay of a trip and to her speed, and the breakdowns that are left
 export const FINALE = { label: 'The Grand Harbor', stage: 300000, stages: 4, contracts: 5, minutes: 360 };
