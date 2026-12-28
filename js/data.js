@@ -35,6 +35,8 @@ export const NAMES = {
 
 // work = minutes at the destination. pay is per trip; lots = catch, sold at the market price. fuel in litres.
 // grow = good trips that come back every morning. far = open water, where rough sea changes what a trip brings.
+export const BIG_TANK = { more: 1.5, price: 0.1 };   // the bigger tank: how much more it holds, and its cost as a share of the price of the boat
+export const tankOf = b => BOATS[b.type].tank * (b.big ? BIG_TANK.more : 1);
 export const FUEL_PRICE = 1;       // $ per litre
 export const ROUTES = {
   bay:   { label: 'Bay tour',         dest: 'bay',   tier: 1, work: 30,   pay: 700,   fuel: 45,   wear: 4,  grow: 3, pax: true },

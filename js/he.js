@@ -2499,4 +2499,7 @@ export const HE = {
   "Limping home after a breakdown: -2": "חזרה לאט אחרי תקלה, בלי גוררת: 2 נקודות פחות",
   "Hitting something with passengers on board: -{}": "פגיעה במפגע עם נוסעים: {} נקודה פחות",
   "Above {} it fades a little every day": "מעל {} הוא יורד מעט בכל יום",
+  "Bigger tank": "מיכל דלק מוגדל",
+  "Holds 50% more fuel, so she refuels less often. It stays when you change the other refit.": "מכיל 50% יותר דלק, ולכן צריך לתדלק פחות. הוא נשאר גם כשמחליפים את השיפור האחר.",
+  "One lasting improvement. A new one replaces the old one. The bigger tank comes on top of it.": "שיפור קבוע אחד. שיפור חדש מחליף את הקודם. המיכל המוגדל מתווסף אליו.",
 };

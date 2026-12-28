@@ -225,8 +225,8 @@ export class Sim {
     if (kind === 'building' && has(D.BUILDINGS, id)) { const b = this.building(id); return D.BUILDINGS[id].cost[b ? Math.max(1, b.level) : 0] ?? 0; }
     return 0;
   }
-  _refitCost(b) { return Math.round(D.BOATS[b.type].price * 0.25 * (this.level('boatyard') ? D.BUILDINGS.boatyard.refit : 1)); }
-  refuelCost(boatId) { const b = this.boat(boatId); if (b && this.s.hands) return this.s.hands.fueled ? Math.max(0, Math.min(Math.floor(this.s.money), Math.round((D.BOATS[b.type].tank - b.fuel) * this._fuelPrice()))) : 0; return b ? Math.round(Math.max(0, D.BOATS[b.type].tank - b.fuel) * this._fuelFor(b.berth)) : 0; }
+  _refitCost(b, kind = '') { return Math.round(D.BOATS[b.type].price * (kind === 'tank' ? D.BIG_TANK.price : 0.25) * (this.level('boatyard') ? D.BUILDINGS.boatyard.refit : 1)); }
+  refuelCost(boatId) { const b = this.boat(boatId); if (b && this.s.hands) return this.s.hands.fueled ? Math.max(0, Math.min(Math.floor(this.s.money), Math.round((D.tankOf(b) - b.fuel) * this._fuelPrice()))) : 0; return b ? Math.round(Math.max(0, D.tankOf(b) - b.fuel) * this._fuelFor(b.berth)) : 0; }
   _fuelFor(berth) { return this.front('fuel', BERTH[berth].dock) ? 0 : this._fuelPrice(); }
   _fuelPrice() { return D.FUEL_PRICE * (1 - this._perk('fuel', 'discount')) * this._factor('fuelprice'); }
   _pointPrice(b) { return D.BOATS[b.type].repair * (1 - this._perk('workshop', 'discount')) * (this.s.hands ? B0.CARE.price : 1); }
@@ -332,7 +332,7 @@ export class Sim {
   // Low means: not enough for what she is doing or does next. At sea that is the rest of this trip; in port the trips she repeats, or else the shortest one she knows.
   fuelLow(b) {
     const t = b.trip; if (t && !t.helps && !t.guard && b.nav.st !== 'berth') return b.fuel < this._fuelUse(b, t.route) * (b.nav.st === 'out' ? t.recalled ? 0.9 : 1 : b.nav.st === 'work' ? 0.5 : 0.05) - 0.01 || !!t.trouble?.dry;
-    const able = this._able(b); return b.order.repeat && b.order.route && this.mayRepeat() ? this._orderRoutes(b).some(r => this.short(b, r)) : able.length ? able.every(r => this.short(b, r)) : b.fuel < D.BOATS[b.type].tank * 0.25;
+    const able = this._able(b); return b.order.repeat && b.order.route && this.mayRepeat() ? this._orderRoutes(b).some(r => this.short(b, r)) : able.length ? able.every(r => this.short(b, r)) : b.fuel < D.tankOf(b) * 0.25;
   }
   short(b, routeId) { return b.fuel < this._fuelUse(b, routeId) - 0.01; }
   towCost(b, dry = false) { return round10(Math.max(D.TOW.least, D.TOW.share * D.BOATS[b.type].price) * (dry ? D.TOW.dry : 1)); }
@@ -554,6 +554,14 @@ export class Sim {
     if (t.guard) { b.fuel = Math.max(0, b.fuel - this._guardFuel(b) * part); return this.wearBoat(b, D.RIVAL.wear * part); }
     b.fuel = Math.max(0, b.fuel - this._fuelUse(b, t.route) * part); this.wearBoat(b, this._wearUse(b, t.route, t.wx || 'calm') * part);
   }
+  // What the gauges show: fuel and condition between two of those bills, minute by minute. For the eyes only, the rules use b.fuel and b.condition.
+  gauge(b) {
+    const s = this.s, now = s.now, t = b.trip, n = b.nav, k = b.busy, tank = D.tankOf(b); let fuel = b.fuel, condition = b.condition;
+    if (k && !k.waiting) { const p = clamp(1 - k.left / (k.total || 1), 0, 1); if (k.kind === 'fuel') fuel += Math.max(0, clamp(k.to ?? Infinity, 0, tank) - fuel) * p; if (k.kind === 'repair') condition += (100 - condition) * p; }
+    if (!t || t.helps || n.st === 'berth') return { fuel, condition };
+    const work = n.st === 'work', end = work ? t.workEnd : N.legEnd(b), p = end === null ? 0 : clamp((now - n.t0) / (end - n.t0 || 1), 0, 1) * (work ? 0.1 : 0.45), use = t.guard ? this._guardFuel(b) : this._fuelUse(b, t.route), wear = t.guard ? D.RIVAL.wear : this._wearUse(b, t.route, t.wx || this.wx().state);
+    const dry = n.st === 'out' && !t.guard && fuel < use * (t.recalled ? 0.9 : 1) - 0.01; return { fuel: Math.max(0, dry ? fuel * (1 - p / 0.45) : fuel - use * p), condition: clamp(condition - wear * p, 5, 100) };
+  }
   _arriveWork(b, end) {
     const s = this.s, t = b.trip, r = t ? D.ROUTES[t.route] : null, dry = !!t && !t.helps && !t.guard && b.fuel < this._fuelUse(b, t.route) * (t.recalled ? 0.9 : 1) - 0.01; b.nav = { st: 'work', dest: b.nav.dest, slot: b.nav.slot, t0: end, pace: b.nav.pace, still: !!t?.guard }; b.since = null;
     if (!t) return;
@@ -693,14 +701,14 @@ export class Sim {
       const k = b.busy; if (!k || k.waiting) continue;
       k.left--; if (k.left > 0) continue;
       b.busy = null; this.version++;
-      if (k.kind === 'fuel') b.fuel = Math.max(b.fuel, clamp(k.to ?? Infinity, 0, D.BOATS[b.type].tank));
+      if (k.kind === 'fuel') b.fuel = Math.max(b.fuel, clamp(k.to ?? Infinity, 0, D.tankOf(b)));
       if (k.kind === 'repair') b.condition = 100;
-      if (k.kind === 'refit') b.refit = k.refit;
+      if (k.kind === 'refit') { if (k.refit === 'tank') b.big = true; else b.refit = k.refit; }
       if (k.kind !== 'turn') this.emit('service', { id: b.id, kind: k.kind, done: true });
     }
   }
   _startFuel(b) {
-    const cost = this.refuelCost(b.id), t = this.serviceOn('fuel') ? 20 * D.SERVICE.time : 20, H = this.s.hands, to = H?.fueled ? clamp(b.fuel + cost / this._fuelPrice(), B0.CARE.least, D.BOATS[b.type].tank) : null;      // in the beginning you fill in what you can pay
+    const cost = this.refuelCost(b.id), t = this.serviceOn('fuel') ? 20 * D.SERVICE.time : 20, H = this.s.hands, to = H?.fueled ? clamp(b.fuel + cost / this._fuelPrice(), B0.CARE.least, D.tankOf(b)) : null;      // in the beginning you fill in what you can pay
     this._service(b, 'fuel', cost, 'Fuel'); b.busy = { kind: 'fuel', left: t, total: t, waiting: false, ...(to !== null && { to }) }; this.emit('service', { id: b.id, kind: 'fuel', done: false });
   }
   _repairTime(b) { return this.s.hands ? B0.CARE.minutes : Math.round((30 + 2 * (100 - b.condition)) * (D.BOATS[b.type].size === 'L' ? 2 : 1) * (this.level('workshop') ? 1 : 2) * (this.serviceOn('repair') ? D.SERVICE.time : 1)); }
@@ -739,7 +747,7 @@ export class Sim {
   _auto(b) {
     if (b.mine || !this._idle(b) || !b.order.route || !this.mayRepeat()) return; const fuel = this.serviceOn('fuel'); if (b.condition < b.order.repairAt && !this.serviceOn('repair')) return; const spare = this._guards(b) ? this._guardStart(b) - this.s.now : Infinity;
     if (b.condition < b.order.repairAt && !this.whyNotRepair(b.id) && this._repairTime(b) < spare) { this._startRepair(b); return; }
-    const list = this._orderRoutes(b), route = list.find(r => !this._whyWait(b, r) && (fuel || b.fuel >= this._fuelUse(b, r))), tank = D.BOATS[b.type].tank;
+    const list = this._orderRoutes(b), route = list.find(r => !this._whyWait(b, r) && (fuel || b.fuel >= this._fuelUse(b, r))), tank = D.tankOf(b);
     if (fuel && (route ? b.fuel < this._fuelUse(b, route) : b.fuel < tank * 0.6) && !this.whyNotRefuel(b.id)) { this._startFuel(b); return; }   // a wait is used to fill up
     if (route && !this.short(b, route) && !this.whyNotSend(b.id, route)) this.startTrip(b, route);       // nobody leaves by herself without enough fuel
   }
@@ -1245,7 +1253,7 @@ export class Sim {
     const s = this.s, names = D.NAMES[type], used = new Set(s.boats.map(b => b.name)); let name = names.find(n => !used.has(n)), i = 2;
     while (!name) { name = names.map(n => `${n} ${i}`).find(n => !used.has(n)); i++; }
     const slot = N.freeSlot('edge', this.movers());
-    return { id: this._id('b'), type, name, livery: this._int(0, 5), berth, nav: { st: 'work', dest: 'edge', slot, t0: s.now, pace: 1 }, condition: 100, fuel: D.BOATS[type].tank, refit: null, skipper: crewed ? this.newSkipper(1, type) : this._nobody(),
+    return { id: this._id('b'), type, name, livery: this._int(0, 5), berth, nav: { st: 'work', dest: 'edge', slot, t0: s.now, pace: 1 }, condition: 100, fuel: D.BOATS[type].tank, refit: null, big: false, skipper: crewed ? this.newSkipper(1, type) : this._nobody(),
       trip: null, busy: null, order: { route: null, repeat: false, repairAt: 60 }, since: null, earned: 0, spent: 0, trips: 0, boughtAt: s.now, lentUntil: null, mine: !crewed };
   }
   // Why she lies at the dock although you wait for her, in the beginning and during the guide: { kind, text, left, part, at } or null.
@@ -1365,11 +1373,11 @@ export class Sim {
   setRescue(mode) { if (this.whyNotSetRescue(mode)) return false; this.s.rescue = mode; return this._done(); }
   _whyNoCare(b) { return b?.mine && this.s.hands ? B0.whyNotCare(this) : this._whyBusy(b); }
   _cared(kind) { this.s.guide[kind] = true; if (this.s.hands) this.s.hands[kind === 'fuel' ? 'fueled' : 'mended'] = true; }
-  whyNotRefuel(boatId) { const b = this.boat(boatId), busy = this._whyNoCare(b); if (busy) return busy; if (b.fuel >= D.BOATS[b.type].tank - 0.5) return 'Her tank is full.'; if (this.s.hands) return this.s.hands.fueled && this.refuelCost(boatId) < 1 && b.fuel >= B0.CARE.least ? this._needMoney(1) : ''; return this._whyNoCredit(this.refuelCost(boatId)); }
+  whyNotRefuel(boatId) { const b = this.boat(boatId), busy = this._whyNoCare(b); if (busy) return busy; if (b.fuel >= D.tankOf(b) - 0.5) return 'Her tank is full.'; if (this.s.hands) return this.s.hands.fueled && this.refuelCost(boatId) < 1 && b.fuel >= B0.CARE.least ? this._needMoney(1) : ''; return this._whyNoCredit(this.refuelCost(boatId)); }
   refuel(boatId) { if (this.whyNotRefuel(boatId)) return false; this._startFuel(this.boat(boatId)); this._cared('fuel'); return this._done(); }
   whyNotRepair(boatId) { const b = this.boat(boatId), busy = this._whyNoCare(b); if (busy) return busy; if (b.condition >= 99.5) return 'She is in perfect condition.'; if (this.s.hands) return this._needMoney(this.repairCost(boatId)); return this._whyNoCredit(this.repairCost(boatId)); }
   repair(boatId) { if (this.whyNotRepair(boatId)) return false; this._startRepair(this.boat(boatId)); this._cared('repair'); return this._done(); }
-  _needService(kind, below) { return this.s.boats.filter(b => this._idle(b) && (kind === 'fuel' ? b.fuel < D.BOATS[b.type].tank * below / 100 - 0.5 : b.condition < Math.min(below, 99.5))); }
+  _needService(kind, below) { return this.s.boats.filter(b => this._idle(b) && (kind === 'fuel' ? b.fuel < D.tankOf(b) * below / 100 - 0.5 : b.condition < Math.min(below, 99.5))); }
   whyNotServiceAll(kind, below = 100) {
     if (kind !== 'fuel' && kind !== 'repair') return 'Choose fuel or repair.'; const list = this._needService(kind, num(below) ? below : 100);
     if (!list.length) return kind === 'fuel' ? 'No boat in port needs fuel.' : 'No boat in port needs a repair.';
@@ -1382,10 +1390,10 @@ export class Sim {
   }
   whyNotRefit(boatId, kind) {
     const b = this.boat(boatId), busy = this._whyBusy(b); if (busy) return busy; if (!has(C.REFITS, kind)) return 'Choose a refit.';
-    if (b.refit === kind) return 'She already has this refit.'; if (b.lentUntil !== null) return 'She belongs to the harbor authority.'; if (this._guards(b) && this.s.now + 360 > this._guardStart(b)) return 'She stands guard first.'; return this._needMoney(this._refitCost(b));
+    if (b.refit === kind || (kind === 'tank' && b.big)) return 'She already has this refit.'; if (b.lentUntil !== null) return 'She belongs to the harbor authority.'; if (this._guards(b) && this.s.now + 360 > this._guardStart(b)) return 'She stands guard first.'; return this._needMoney(this._refitCost(b, kind));
   }
   refit(boatId, kind) {
-    if (this.whyNotRefit(boatId, kind)) return false; const b = this.boat(boatId), cost = this._refitCost(b);
+    if (this.whyNotRefit(boatId, kind)) return false; const b = this.boat(boatId), cost = this._refitCost(b, kind);
     this.spend('purchases', cost, `${C.REFITS[kind].label} refit`, { boat: b.id }); b.spent += cost; b.busy = { kind: 'refit', left: 360, total: 360, waiting: false, refit: kind };
     this.emit('service', { id: b.id, kind: 'refit', done: false }); return this._done();
   }
@@ -1603,7 +1611,7 @@ const SKIPPER = obj({ id: id('k'), name: str(), level: irange(1, 5), xp: range(0
 const TROUBLE = obj({ state: one('waiting', 'hired', 'tug', 'limping'), until: nul(num), tug: nul(id('b')) });
 const TRIP = obj({ route: key(D.ROUTES), demand: range(0, 1), wx: nul(key(C.WEATHER)), pay: nul(num), lots: nul(num), workEnd: nul(num), recalled: bool, trouble: nul(TROUBLE), bonus: range(0, 100), helps: nul(id('b')), guard: bool, caught: bool });
 const BUSY = v => obj({ kind: one('turn', 'fuel', 'repair', 'refit'), left: range(-1, 1e5), total: range(0, 1e5), waiting: bool })(v) && (v.to === undefined || range(0, 1e5)(v.to)) && (v.kind !== 'refit' || key(C.REFITS)(v.refit));
-const BOAT = obj({ id: id('b'), type: key(D.BOATS), name: str(40), livery: irange(0, 5), berth: key(BERTH), nav: NAV, condition: range(5, 100), fuel: range(0, 1e5), refit: nul(key(C.REFITS)), skipper: SKIPPER, trip: nul(TRIP), busy: nul(BUSY),
+const BOAT = obj({ id: id('b'), type: key(D.BOATS), name: str(40), livery: irange(0, 5), berth: key(BERTH), nav: NAV, condition: range(5, 100), fuel: range(0, 1e5), refit: nul(one('engine', 'hull', 'comfort')), big: bool, skipper: SKIPPER, trip: nul(TRIP), busy: nul(BUSY),
   order: obj({ route: nul(v => v === 'either' || key(D.ROUTES)(v)), repeat: bool, repairAt: range(0, 100) }), since: nul(num), earned: num, spent: num, trips: irange(0, 1e9), boughtAt: num, lentUntil: nul(num), mine: bool });
 const GIFT = v => has(C.GIFTS, v) || has(D.ROUTES, v);
 const VISITOR = obj({ id: id('v'), type: key(HULLS), name: str(40), livery: irange(0, 5), berth: key(BERTH), nav: NAV, since: nul(num), stay: range(1, 1e5), leaveAt: nul(num), fee: num, spent: num, gift: nul(GIFT), happy: bool, wish: nul(key(C.WISHES)) });
@@ -1641,7 +1649,7 @@ function fits(s) {
   if (!uniq(s.asks.map(a => a.id)) || (s.flag && (!uniq(s.flag.boats) || s.flag.boats.length > s.flag.n || s.flag.boats.some(b => !ids.has(b)) || !s.rival))) return false;
   for (const b of s.boats) {
     const T = D.BOATS[b.type], t = b.trip, dest = t && !t.helps ? D.ROUTES[t.route].dest : null;
-    if (!open(BERTH[b.berth].dock) || BERTH[b.berth].size !== T.size || b.fuel > T.tank || (b.order.route && b.order.route !== 'either' && !T.routes.includes(b.order.route)) || (b.busy && (b.nav.st !== 'berth' || t))) return false;
+    if (!open(BERTH[b.berth].dock) || BERTH[b.berth].size !== T.size || b.fuel > D.tankOf(b) || (b.order.route && b.order.route !== 'either' && !T.routes.includes(b.order.route)) || (b.busy && (b.nav.st !== 'berth' || t))) return false;
     if (t && ((!t.guard && !T.routes.includes(t.route)) || (t.helps && !ids.has(t.helps)) || (b.nav.st !== 'berth' && dest && b.nav.dest !== dest) || (b.nav.st === 'work' && t.workEnd === null && !(t.trouble && t.trouble.state !== 'limping')))) return false;
     if (t && b.nav.st === 'berth' && t.trouble) return false;
     if (!t && b.nav.st !== 'berth' && (b.nav.dest !== 'edge' || b.nav.st === 'out')) return false;
@@ -1673,7 +1681,7 @@ function older(s) {
   for (const k of [...s.boats.map(b => b.skipper), ...s.crew]) if (C.CLASH[k.trait]?.includes(k.flaw)) k.flaw = ['slow', 'dear'][(+k.id.slice(1) || 0) % 2];   // sides that turned out to contradict each other
   s.rescue ??= 'ask'; if (!s.people) for (const m of s.mods) if (m.key === 'pay') m.until ??= s.now + 2 * DAY;
   s.people ??= {}; s.album ??= {}; s.sets ??= []; s.told ??= {}; s.sight ??= null; s.show ??= null; s.lastTale ??= 0; s.lastSight ??= 0; s.lastRare ??= 0;
-  for (const b of s.boats) { if (b.trip) b.trip.bonus ??= 1; b.mine ??= false; } s.hands ??= null; s.past ??= null;
+  for (const b of s.boats) { if (b.trip) b.trip.bonus ??= 1; b.mine ??= false; b.big ??= false; } s.hands ??= null; s.past ??= null;
   if (!s.sea) toGoodTrips(s); for (const v of s.visitors) v.wish ??= null; for (const a of [...s.asks, s.door, s.flag?.door]) if (a) a.left ??= 1;
   for (const c of [...s.contracts.active, ...s.contracts.offers]) c.aim ??= null; s.busy ??= null; s.wish ??= null; s.week ??= [noWeek()]; s.stats.deals ??= 0; if (s.flag) s.flag.deal ??= false;
   return s;

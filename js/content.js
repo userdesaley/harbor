@@ -42,6 +42,7 @@ export const REFITS = {
   engine:  { label: 'Engine',  text: 'Trips take 15% less time.' },
   hull:    { label: 'Hull',    text: '40% less wear and 40% fewer breakdowns. Storms do not catch her.' },
   comfort: { label: 'Comfort', text: 'Trips earn 20% more.' },
+  tank:    { label: 'Bigger tank', text: 'Holds 50% more fuel, so she refuels less often. It stays when you change the other refit.' },
 };
 
 export const SKIPPER_NAMES = ['Ada Finch', 'Tom Harrow', 'Mira Vane', 'Jonas Pike', 'Edda Holm', 'Sam Okoro', 'Lena Marsh', 'Rufus Bell', 'Ines Calder', 'Otto Brandt',
