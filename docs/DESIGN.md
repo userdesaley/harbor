@@ -118,7 +118,17 @@ A card with a red edge stops the clock until it is answered. All others can wait
 
 - Top: money, stars, day and clock, weather, speed. Left: cards and messages. Right: what you have selected. Bottom: Today, Build, Fleet, Contracts, Map, Money, Locals.
 - One dialog at a time. Another waits underneath and is shown when the first is closed. The clock stands still while a dialog is open and goes on when it is closed.
-- Everything works with mouse, touch and keyboard, from 844 x 390 up.
+- Everything works with mouse, touch and keyboard, on a computer, a tablet and a phone from 640 x 360 up.
+
+### On a phone
+
+- It can be held either way. Sideways a panel stands beside the harbor, upright it comes up from below. Either way what is selected stays in sight: the view centres on the part that no panel covers.
+- The eight buttons at the bottom have an icon, a word and a number or a mark. Build, Fleet and the other pages take the whole screen.
+- The arrow in the head of a panel makes it short. Following a boat does so by itself. Upright the panel can also be pulled down and up.
+- Fingers work as on a map: one moves, two zoom, turn and tilt. A tap chooses, two taps go there, a long press on a place sends the chosen boat. A tap on the name of a boat counts as the boat. Two round buttons show the whole harbor and the view from above.
+- At the wheel there are two levers. The left one turns the boat and goes back to the middle. The right one is the engine and stays where it is left.
+- The game asks for full screen when it starts, and the screen stays on while the clock runs. Back closes what is open, and leaves the game only when pressed twice.
+- The picture begins at a middle quality and gets better when there is time for it. The phone remembers where it ended.
 
 ### Words
 

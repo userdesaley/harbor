@@ -1,10 +1,12 @@
 // The camera: turn, move, zoom to the cursor, glide to a place, follow a boat, ride along.
+// A mouse turns with the left button. Fingers work as on a map: one moves, two zoom, turn and tilt; while a boat is followed one finger looks around her.
 // Angles: yaw 0 = camera out at sea looking at the land, pitch = height above the horizon.
 import * as THREE from 'three';
 
 const LIMIT = { x0: -520, x1: 520, z0: -140, z1: 800, d0: 14, d1: 720, p0: 0.05, p1: 1.5 };
 const clamp = THREE.MathUtils.clamp;
 const HOME = { x: 0, y: 4, z: 8, yaw: 0.5, pitch: 0.24, dist: 135 }, HIGH = { x: 0, y: 2, z: 30, yaw: 0.3, pitch: 0.85, dist: 250 };
+const TALL = { home: { x: -6, y: 4, z: 16, yaw: 0.5, pitch: 0.34, dist: 225 }, high: { x: 0, y: 2, z: 40, yaw: 0.3, pitch: 0.9, dist: 430 } };          // on a phone held upright the view is narrow, so it stands further back
 // The usual angle at a distance: low and close to the water near by, high enough to see over things from far away. Zooming follows it and keeps what the player tilted on top.
 const lean = d => { const k = clamp(Math.log(d / 30) / Math.log(12), 0, 1.25); return 0.15 + k * k * 0.22 + k * 0.01; };
 const wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
@@ -21,11 +23,11 @@ export class CameraRig {
     this.invert = false; this.reduced = false; this.enabled = true; this.idle = false;
     this.dragged = false;          // true when the last press moved the camera, so it was not a click
     this.onFollowEnd = null;       // called when the player's own input ends following or riding
-    this.w = 1; this.h = 1; this.inset = 0; this.insetGoal = 0; this.insetDrawn = 0;
+    this.w = 1; this.h = 1; this.inset = { x: 0, y: 0 }; this.insetGoal = { x: 0, y: 0 }; this.insetDrawn = ''; this.tall = false; this.atHome = true;
     this.glide = null; this.saved = null; this.low = null; this.getPoint = null; this.getPose = null;
     this.track = null;             // { at, left, x, z }: a moving thing that was just looked at
     this.look = { yaw: 0, pitch: 0, dist: 1 }; this.lead = { x: 0, z: 0, on: false };
-    this.pointers = new Map(); this.pinch = 0; this.pressX = 0; this.pressY = 0;
+    this.pointers = new Map(); this.two = null; this.pressX = 0; this.pressY = 0; this.speed = { x: 0, y: 0, t: 0 }; this.fling = null;
     dom.addEventListener('pointerdown', e => this.press(e));
     dom.addEventListener('pointermove', e => this.drag(e));
     dom.addEventListener('pointerup', e => this.release(e));
@@ -35,15 +37,23 @@ export class CameraRig {
 
   resize(w, h) {
     this.w = Math.max(1, w); this.h = Math.max(1, h);
-    this.camera.aspect = this.w / this.h; this.insetDrawn = NaN; this.applyInset();
+    const tall = this.h > this.w * 1.1; this.camera.fov = tall ? 60 : 48; this.camera.aspect = this.w / this.h; this.insetDrawn = ''; this.applyInset();
+    if (tall === this.tall) return; this.tall = tall; if (this.saved) this.refit = true; if (this.glide) Object.assign(this.goal, this.glide.to); this.glide = null;                       // the phone was turned
+    if (this.atHome) Object.assign(this.goal, this.homeView()); else this.goal.dist = clamp(this.goal.dist * (tall ? 1.45 : 1 / 1.45), LIMIT.d0, LIMIT.d1); Object.assign(this.now, this.goal);
   }
-  // Pixels covered at the bottom and at the top of the screen: the view shifts so that its centre lies in the middle of the rest.
-  setInset(bottom, top = 0) { this.insetGoal = (bottom - top) / 2; this.free = Math.max(80, this.h - bottom - top); if (this.reduced) this.inset = this.insetGoal; }
+  homeView() { return this.tall ? TALL.home : HOME; }
+  // How much further away the camera stands in a narrow view, to show as much from side to side.
+  get far() { return this.tall ? 1.45 : 1; }
+  // Pixels covered at the bottom, the top, the left and the right of the screen: the view shifts so that its centre lies in the middle of the rest.
+  setInset(bottom, top = 0, left = 0, right = 0) {
+    const G = this.insetGoal; G.x = (right - left) / 2; G.y = (bottom - top) / 2; this.free = Math.max(80, this.h - bottom - top); this.freeW = Math.max(80, this.w - left - right); if (this.reduced) Object.assign(this.inset, G);
+    if (this.refit) { const keep = this.saved; this.refit = false; if (keep) { this.saved = null; this.overview(true, this.area); this.saved = keep; } }
+  }
   applyInset() {
-    const y = Math.abs(this.inset) < 0.5 ? 0 : Math.round(this.inset);
-    if (y === this.insetDrawn) return;
-    this.insetDrawn = y;
-    if (y) this.camera.setViewOffset(this.w, this.h, 0, y, this.w, this.h); else this.camera.clearViewOffset();
+    const r = v => Math.abs(v) < 0.5 ? 0 : Math.round(v), x = r(this.inset.x), y = r(this.inset.y), key = `${x} ${y}`;
+    if (key === this.insetDrawn) return;
+    this.insetDrawn = key;
+    if (x || y) this.camera.setViewOffset(this.w, this.h, x, y, this.w, this.h); else this.camera.clearViewOffset();
     this.camera.updateProjectionMatrix();
   }
 
@@ -51,25 +61,38 @@ export class CameraRig {
   press(e) {
     if (!this.enabled) return;
     if (this.pointers.size === 0) this.dragged = false;
-    this.pressX = e.clientX; this.pressY = e.clientY;
-    this.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY, button: e.button, shift: e.shiftKey });
+    this.pressX = e.clientX; this.pressY = e.clientY; this.fling = null; this.speed.x = this.speed.y = 0;
+    this.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY, button: e.button, shift: e.shiftKey, touch: e.pointerType === 'touch' });
     try { this.dom.setPointerCapture(e.pointerId); } catch { /* the pointer is already gone */ }
-    if (this.pointers.size === 2) { this.pinch = this.spread(); this.dragged = true; }
+    if (this.pointers.size === 2) { this.two = this.grip(); this.dragged = true; }
   }
-  release(e) { this.pointers.delete(e.pointerId); if (this.pointers.size === 2) this.pinch = this.spread(); }
-  spread() { const [a, b] = [...this.pointers.values()]; return Math.max(10, Math.hypot(a.x - b.x, a.y - b.y)); }
+  release(e) {
+    const p = this.pointers.get(e.pointerId); this.pointers.delete(e.pointerId); this.two = this.pointers.size === 2 ? this.grip() : null; if (!p || this.pointers.size) return;
+    const v = this.speed; if (e.type === 'pointerup' && p.touch && this.dragged && !this.reduced && e.timeStamp - v.t < 70 && Math.hypot(v.x, v.y) > 140) this.fling = { x: v.x, y: v.y };      // the view glides on a little, as a map does
+  }
+  // Two fingers: the point between them, how far apart they are and how they are turned. mode is decided by what they do first.
+  grip() { const [a, b] = [...this.pointers.values()]; return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, d: Math.max(10, Math.hypot(a.x - b.x, a.y - b.y)), a: Math.atan2(b.y - a.y, b.x - a.x), mode: '' }; }
   drag(e) {
     const p = this.pointers.get(e.pointerId); if (!p || !this.enabled) return;
     if (!this.dragged) {
-      if (Math.hypot(e.clientX - this.pressX, e.clientY - this.pressY) < 5) return;
-      this.dragged = true; p.x = e.clientX; p.y = e.clientY; return;
+      if (Math.hypot(e.clientX - this.pressX, e.clientY - this.pressY) < (p.touch ? 10 : 5)) return;                      // a finger never stands quite still
+      this.dragged = true; p.x = e.clientX; p.y = e.clientY; this.speed.t = e.timeStamp; return;
     }
     const dx = e.clientX - p.x, dy = e.clientY - p.y; p.x = e.clientX; p.y = e.clientY;
-    if (this.pointers.size >= 2) {
-      const s = this.spread(), k = this.pointers.size; this.zoomBy(this.pinch / s); this.pinch = s;
-      this.pan(dx / k, dy / k);
-    } else if (p.button === 2 || p.button === 1 || p.shift) this.pan(dx, dy);
-    else this.turn(dx * -0.0052, dy * 0.0042);
+    if (this.pointers.size >= 2) { if (this.two) this.both(); }
+    else if (p.button === 2 || p.button === 1 || p.shift) this.pan(dx, dy);
+    else if (p.touch && !this.getPoint && !this.getPose) {
+      const v = this.speed, t = Math.max(1, e.timeStamp - v.t) / 1000; v.x += (dx / t - v.x) * 0.4; v.y += (dy / t - v.y) * 0.4; v.t = e.timeStamp; this.pan(dx, dy);
+    } else this.turn(dx * -0.0052, dy * 0.0042);
+  }
+  both() {
+    const was = this.two, g = this.grip(), dx = g.x - was.x, dy = g.y - was.y, bend = wrap(g.a - was.a);
+    if (!was.mode) {
+      if (Math.abs(Math.log(g.d / was.d)) > 0.06 || Math.abs(bend) > 0.09 || Math.abs(dx) > 14) was.mode = 'map'; else if (Math.abs(dy) > 14) was.mode = 'tilt'; else return;
+    }
+    g.mode = was.mode; this.two = g;
+    if (g.mode === 'tilt') return this.spin(0, dy * 0.0055);
+    this.zoomBy(was.d / g.d, g.x, g.y); this.spin(this.getPose ? -bend : bend, 0); if (!this.getPoint && !this.getPose) this.pan(dx, dy);
   }
   wheel(e) {
     if (!this.enabled) return;
@@ -78,14 +101,14 @@ export class CameraRig {
     this.zoomBy(f, e.clientX, e.clientY);
   }
 
-  stop() { this.glide = this.track = null; this.saved = null; this.idle = false; }
-  turn(yaw, pitch) {
-    const s = this.invert ? -1 : 1;
-    if (this.getPose) { this.look.yaw = wrap(this.look.yaw - yaw * s); this.look.pitch = clamp(this.look.pitch + pitch * s, -0.6, 0.7); return; }
-    this.stop(); this.goal.yaw += yaw * s; this.goal.pitch = clamp(this.goal.pitch + pitch * s, LIMIT.p0, LIMIT.p1);
+  stop() { this.glide = this.track = this.fling = null; this.saved = null; this.idle = this.atHome = false; }
+  turn(yaw, pitch) { const s = this.invert ? -1 : 1; this.spin(yaw * s, pitch * s); }
+  spin(yaw, pitch) {
+    if (this.getPose) { this.look.yaw = wrap(this.look.yaw - yaw); this.look.pitch = clamp(this.look.pitch + pitch, -0.6, 0.7); return; }
+    this.stop(); this.goal.yaw += yaw; this.goal.pitch = clamp(this.goal.pitch + pitch, LIMIT.p0, LIMIT.p1);
   }
-  pan(dx, dy) {
-    this.stop(); this.endFollow();
+  pan(dx, dy) { this.stop(); this.endFollow(); this.slide(dx, dy); }
+  slide(dx, dy) {
     const g = this.goal, m = 2 * g.dist * Math.tan(this.camera.fov * Math.PI / 360) / this.h;
     this.shift(-dx * m, dy * m / Math.max(0.35, Math.sin(g.pitch)));
   }
@@ -113,14 +136,14 @@ export class CameraRig {
 
   // --- requests from the game
   glideTo(to, seconds) {
-    if (this.getPose) this.leaveRide();
+    this.fling = null; this.atHome = false; if (this.getPose) this.leaveRide();
     if (this.reduced || seconds <= 0) { Object.assign(this.goal, to); Object.assign(this.now, this.goal); this.glide = null; return; }
     const end = { ...this.goal, ...to }; end.yaw = this.now.yaw + wrap(end.yaw - this.now.yaw);
     this.glide = { from: { ...this.now }, to: end, t: 0, seconds };
   }
   // getPoint, for things that move: the view arrives where the thing is by then and stays with it for a second more.
   focus(point, distance, seconds = 0.8, getPoint = null) {
-    this.idle = false; this.saved = null;
+    this.idle = false; this.saved = null; if (distance) distance *= this.far;
     if (this.getPoint) this.endFollow();
     this.glideTo({ x: clamp(point.x, LIMIT.x0, LIMIT.x1), z: clamp(point.z, LIMIT.z0, LIMIT.z1), y: clamp(point.y || 0, 0, 40),
       dist: clamp(distance || this.goal.dist, LIMIT.d0, LIMIT.d1), pitch: clamp(this.goal.pitch + lean(distance || this.goal.dist) - lean(this.goal.dist), 0.24, 1.1) }, seconds);
@@ -131,11 +154,11 @@ export class CameraRig {
     this.idle = false; if (getPoint && this.getPose) this.leaveRide();
     this.getPoint = getPoint || null;
     this.track = null; this.lead.on = false;
-    if (getPoint) { this.glide = null; this.saved = null; this.goal.dist = Math.min(this.goal.dist, 120); }
+    if (getPoint) { this.glide = this.fling = null; this.saved = null; this.atHome = false; this.goal.dist = Math.min(this.goal.dist, 120 * this.far); }
   }
   // getPose() returns { x, y, z, h, top } or null; ride(null) stops.
   ride(getPose) {
-    if (getPose) { this.idle = false; this.glide = this.track = null; this.getPoint = null; this.getPose = getPose; this.look.yaw = this.look.pitch = 0; this.look.dist = 1; }
+    if (getPose) { this.idle = this.atHome = false; this.glide = this.track = this.fling = null; this.getPoint = null; this.getPose = getPose; this.look.yaw = this.look.pitch = 0; this.look.dist = 1; }
     else if (this.getPose) this.leaveRide();
   }
   leaveRide() {
@@ -156,18 +179,18 @@ export class CameraRig {
   overview(on, area) {
     this.idle = false;
     if (on) {
-      if (this.saved) return;
+      if (this.saved) return; this.area = area;
       this.endFollow();
       const keep = { ...this.goal }, pitch = 0.92, px = this.h / (2 * Math.tan(this.camera.fov * Math.PI / 360));                     // pixels of one metre at one metre
-      const dist = Math.max((area.x1 - area.x0) * px / this.w, (area.z1 - area.z0) * Math.sin(pitch) * px / (this.free || this.h)) * 1.12;
-      this.glideTo({ x: (area.x0 + area.x1) / 2, y: 2, z: (area.z0 + area.z1) / 2, yaw: 0, pitch, dist: clamp(dist, 200, LIMIT.d1) }, 0.8); this.saved = keep;
+      const dist = Math.max((area.x1 - area.x0) * px / (this.freeW || this.w), (area.z1 - area.z0) * Math.sin(pitch) * px / (this.free || this.h)) * 1.12;
+      this.glideTo({ x: (area.x0 + area.x1) / 2, y: 2, z: (area.z0 + area.z1) / 2, yaw: 0, pitch, dist: clamp(dist, 200, this.tall ? 900 : LIMIT.d1) }, 0.8); this.saved = keep;
     } else if (this.saved) { const to = this.saved; this.saved = null; this.glideTo(to, 0.8); }
   }
-  home() { this.idle = false; this.saved = null; this.endFollow(); this.glideTo({ ...HOME }, 0.9); }
+  home() { this.idle = false; this.saved = null; this.endFollow(); this.glideTo({ ...this.homeView() }, 0.9); this.atHome = true; }
   // The harbor from high above; the same key leads back.
   above() {
     if (this.getPose || this.saved) return; this.idle = false; this.endFollow();
-    if (this.low && this.goal.pitch > 0.7) { this.glideTo(this.low, 0.9); this.low = null; } else { this.low = { ...this.goal }; this.glideTo({ ...HIGH }, 0.9); }
+    if (this.low && this.goal.pitch > 0.7) { this.glideTo(this.low, 0.9); this.low = null; } else { this.low = { ...this.goal }; this.glideTo({ ...(this.tall ? TALL.high : HIGH) }, 0.9); }
   }
 
   update(dt) {
@@ -177,7 +200,8 @@ export class CameraRig {
       if (k.turn || k.tilt) this.turn(k.turn * 1.5 * dt * (this.invert ? -1 : 1), k.tilt * 0.9 * dt * (this.invert ? -1 : 1));
       if (k.zoom) this.zoomBy(Math.exp(k.zoom * 1.3 * dt));
     }
-    if (this.inset !== this.insetGoal) { this.inset += (this.insetGoal - this.inset) * (1 - Math.exp(-dt * 10)); if (Math.abs(this.inset - this.insetGoal) < 0.6) this.inset = this.insetGoal; }
+    for (const a of ['x', 'y']) { const I = this.inset, to = this.insetGoal[a]; if (I[a] !== to) { I[a] += (to - I[a]) * (1 - Math.exp(-dt * 10)); if (Math.abs(I[a] - to) < 0.6) I[a] = to; } }
+    if (this.fling) { const f = this.fling, k = Math.exp(-dt * 4.5); this.slide(f.x * dt, f.y * dt); f.x *= k; f.y *= k; if (Math.hypot(f.x, f.y) < 25) this.fling = null; }
     this.applyInset();
     if (this.getPose && this.rideUpdate(dt)) return;
 
@@ -221,7 +245,7 @@ export class CameraRig {
       vA.set(o.x + s * S[2] + c * S[0] - Math.sin(a) * back, o.y + S[1] + (L.dist - 1) * 6, o.z + c * S[2] - s * S[0] - Math.cos(a) * back);
       vB.set(vA.x + Math.sin(a) * 40, vA.y - 8 + L.pitch * 40, vA.z + Math.cos(a) * 40);
     } else {
-      const back = (5 + top * 1.7) * L.dist;
+      const back = (5 + top * 1.7) * L.dist * this.far;
       vA.set(o.x - Math.sin(a) * back, o.y + top * 0.85 + 1.6 + (L.dist - 1) * 3, o.z - Math.cos(a) * back);
       vB.set(o.x + Math.sin(a) * 30, o.y + top * 0.6 + L.pitch * 30, o.z + Math.cos(a) * 30);
     }

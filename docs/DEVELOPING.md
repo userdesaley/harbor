@@ -16,6 +16,7 @@ Three.js and plain ES modules. There is no build step: change a file, reload the
 | `js/world.js` with `sky`, `water`, `terrain`, `country`, `plants`, `buildings`, `buoys`, `life`, `folk` | The world |
 | `js/fleet.js` with `ships`, `effects` | Vessels, wakes and smoke |
 | `js/today.js`, `today.css` | The page of the morning |
+| `js/phone.js`, `phone.css` | Everything for small and touch screens: levers, full screen, Back button, panels in both directions |
 | `js/main.js`, `ui.js`, `dom.js`, `camera.js`, `input.js`, `audio.js` | Frame loop, panels, drawing of panels, camera, input, sound |
 | `js/lang.js`, `js/he.js` | The language switch and the Hebrew texts. Every new English text needs a line in `he.js` |
 | `js/gfx.js`, `js/waves.js` | Shared drawing helpers and the shape of the waves |

@@ -8,7 +8,7 @@
 
 ### [▶ Play now](https://userdesaley.github.io/harbor/) &nbsp;·&nbsp; [🎬 Watch the video](https://userdesaley.github.io/harbor/media/harbor.mp4) &nbsp;·&nbsp; [הסבר בעברית](#hebrew)
 
-Free, in your browser. Nothing to install. In English and Hebrew.
+Free, in your browser, on a computer or a phone. Nothing to install. In English and Hebrew.
 
 </div>
 
@@ -48,7 +48,16 @@ Your aunt left you her harbor, and also her debt. At first you pump out the boat
 | B F C G M N L | Build, Fleet, Contracts, Goals, Map, Money, Locals |
 | H, V, P | Home view, follow the boat, photo mode |
 
-Harbor is made for a computer with a mouse and keyboard. It saves by itself in your browser. To take your harbor to another computer, use **Settings > Save**. You can change the language on the title screen or in **Settings > Play**.
+On a phone, held sideways or upright:
+
+| Fingers | Do |
+|---|---|
+| One finger | Moves the view |
+| Two fingers | Zoom, turn and tilt |
+| A tap, two taps | Choose a boat or a place, go there |
+| A long press on a place | Sends the chosen boat there |
+
+Harbor saves by itself in your browser. To take your harbor to another device, use **Settings > Save**. You can change the language on the title screen or in **Settings > Play**.
 
 <a id="hebrew"></a>
 
@@ -93,8 +102,9 @@ Harbor is made for a computer with a mouse and keyboard. It saves by itself in y
 | B F C | בנייה, צי, חוזים |
 | G M N L | יעדים, מפה, כסף, תושבים |
 | עכבר | גרירה מסובבת, הגלגלת מקרבת, לחיצה בוחרת |
+| טלפון | אצבע אחת מזיזה, שתי אצבעות מקרבות ומסובבות, נגיעה בוחרת |
 
-המשחק מתאים למחשב עם עכבר ומקלדת, והוא נשמר לבד בדפדפן.
+המשחק מתאים למחשב וגם לטלפון, לרוחב ולאורך, והוא נשמר לבד בדפדפן.
 
 </div>
 

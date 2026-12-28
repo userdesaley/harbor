@@ -3,7 +3,7 @@
 let tr = t => t;                                                        // the language, once it is loaded
 const fail = (title, text) => window.harborFail ? window.harborFail(tr(title), tr(text), tr('Reload the page')) : (document.body.textContent = tr(title));
 const URL_HELP = 'http://localhost/AIgames/harbor/';
-const DEFAULTS = { quality: 'auto', master: 0.7, ambience: 0.6, effects: 0.8, scale: 100, reduce: false, autoPause: true, invert: false, fastNights: true };
+const DEFAULTS = { quality: 'auto', master: 0.7, ambience: 0.6, effects: 0.8, scale: 100, reduce: false, autoPause: true, invert: false, fastNights: true, full: true, held: 'any' };
 const SAVE_EVERY = 15;
 
 function openStorage() {
@@ -16,7 +16,7 @@ function readSettings(storage) {
     for (const k in DEFAULTS) if (got && typeof got[k] === typeof DEFAULTS[k]) out[k] = got[k];
   } catch { /* unreadable settings: use the defaults */ }
   if (!['auto', 'low', 'medium', 'high'].includes(out.quality)) out.quality = 'auto';
-  if (![90, 100, 115, 130].includes(out.scale)) out.scale = 100;
+  if (![90, 100, 115, 130].includes(out.scale)) out.scale = 100; if (!['any', 'flat', 'tall'].includes(out.held)) out.held = 'any';
   for (const k of ['master', 'ambience', 'effects']) out[k] = Math.min(1, Math.max(0, out[k]));
   return out;
 }
@@ -56,8 +56,8 @@ const progress = (k, text) => window.harborProgress?.(k, tr(text));
 async function start() {
   progress(0.02, 'Loading the game');
   const canvas = document.getElementById('view');
-  const [THREE, layout, nav, data, Rules, Cam, In, Ui, Hands, W, F, A] = await Promise.all([
-    part('three'), part('./layout.js'), part('./nav.js'), part('./data.js'), part('./sim.js'), part('./camera.js'), part('./input.js'), part('./ui.js'), part('./wheel.js'),
+  const [THREE, layout, nav, data, Rules, Cam, In, Ui, Hands, Ph, W, F, A] = await Promise.all([
+    part('three'), part('./layout.js'), part('./nav.js'), part('./data.js'), part('./sim.js'), part('./camera.js'), part('./input.js'), part('./ui.js'), part('./wheel.js'), part('./phone.js'),
     part('./world.js', false), part('./fleet.js', false), part('./audio.js', false)]);
   tr = (await part('./lang.js', false))?.tr || tr;
 
@@ -86,7 +86,7 @@ async function start() {
 
   const KEPT = 'harbor-save-kept', kept = () => { try { return storage?.getItem(KEPT) || ''; } catch { return ''; } };
   const app = {
-    wheel: null, THREE, sim, world, fleet, audio, cam, camera, renderer, dom: canvas, settings, storage, broken, ui: null,
+    wheel: null, phone: null, THREE, sim, world, fleet, audio, cam, camera, renderer, dom: canvas, settings, storage, broken, ui: null,
     playing: false, skipping: false, placement: null, selection: null, selectedBoat: null, following: false, riding: false, photo: false,
     lastSpeed: 1, night: 0, awake: -1, holds: 0, resume: 0, autoSpeed: 0, frameMs: 0, fps: 0,
 
@@ -152,24 +152,24 @@ async function start() {
       const v = sim.s.sight; if (sim.whyNotLook()) return this.ui.refuse(sim.whyNotLook());
       this.select(null); this.ui.closeDrawer(false); if (sim.speed > 1 && !this.holds) sim.setSpeed(1); const P = world.sightPoint(v.kind); sim.look();
       this.ui.notices = this.ui.notices.filter(n => n.key !== 'sight');
-      cam.stop(); cam.endFollow(); cam.idle = false; cam.saved = null; cam.glideTo({ x: P.x, y: P.y, z: P.z, dist: P.dist, pitch: P.pitch, ...(P.yaw !== undefined && { yaw: P.yaw }) }, 2.2);
+      cam.stop(); cam.endFollow(); cam.idle = false; cam.saved = null; cam.glideTo({ x: P.x, y: P.y, z: P.z, dist: P.dist * cam.far, pitch: P.pitch, ...(P.yaw !== undefined && { yaw: P.yaw }) }, 2.2);
     },
     visit(sel) { this.select(sel); this.focus(sel); },
     home() { if (this.wheel?.on) return; this.stopFollow(); if (sim.s.hands) this.dockView(); else cam.home(); },
     above() { if (this.wheel?.on || sim.s.hands || this.placement) return; this.stopFollow(); cam.above(); },
     // Close to the old dock, where the beginning is told.
-    dockView(seconds = 1.4) { if (this.wheel?.on) return; this.stopFollow(); cam.idle = false; cam.saved = null; cam.glideTo({ x: 1, y: 3, z: 14, yaw: -0.42, pitch: 0.24, dist: 62 }, seconds); },
+    dockView(seconds = 1.4) { if (this.wheel?.on) return; this.stopFollow(); cam.idle = false; cam.saved = null; cam.glideTo({ x: 1, y: 3, z: 14, yaw: -0.42, pitch: 0.24, dist: 62 * cam.far }, seconds); },
     stopFollow() { this.following = this.riding = false; cam.follow(null); cam.ride(null); this.ui.dirty = true; },
     toggleFollow() {
       const id = this.selectedBoat; if (!id) return this.ui.toast('Select a boat first, then press V to follow it.');
       if (this.following) return this.stopFollow();
-      this.stopFollow(); this.following = true; cam.follow(() => { const p = fleet.pose(id); return p && p.vis ? p : null; }); this.focusLost(id);
+      this.stopFollow(); this.following = true; if (this.ui.small) this.ui.shorten(true); cam.follow(() => { const p = fleet.pose(id); return p && p.vis ? p : null; }); this.focusLost(id);
     },
     toggleRide() {
       const id = this.selectedBoat; if (!id) return;
       if (this.riding) return this.stopFollow();
       const p = fleet.pose(id); if (!p || !p.vis) return this.focusLost(id);
-      this.stopFollow(); this.riding = true; cam.ride(() => { const q = fleet.pose(id); return q && q.vis ? q : null; });
+      this.stopFollow(); this.riding = true; if (this.ui.small) this.ui.shorten(true); cam.ride(() => { const q = fleet.pose(id); return q && q.vis ? q : null; });
     },
     focusLost(id) { const p = fleet.pose(id); if (!p || !p.vis) this.ui.toast(`${sim.mover(id)?.name || 'She'} is off the map. You will see her again on the way home.`); },
 
@@ -234,7 +234,7 @@ async function start() {
     // --- starting and leaving a game
     begin(speed) {
       this.playing = true; cam.idle = false; this.stopFollow(); if (this.placement) this.endPlacement();
-      this.select(null); this.holds = this.night = 0; this.awake = -1; this.autoSpeed = 0; this.lastSpeed = 1; sim.setSpeed(speed); this.wheel?.on && this.wheel.stop(); this.ui.begin(); this.home();
+      this.select(null); this.holds = this.night = 0; this.awake = -1; this.autoSpeed = 0; this.lastSpeed = 1; sim.setSpeed(speed); this.wheel?.on && this.wheel.stop(); this.ui.begin(); this.home(); this.phone?.begin();
       if (!storage) this.ui.onceNoSaving();
       if (broken.length) this.ui.notice({ key: 'broken', kind: 'bad', text: `Part of the game could not start (${broken.join(', ')}). You can still play. Reloading the page may help.`, long: true });
     },
@@ -270,6 +270,7 @@ async function start() {
     },
   };
 
+  const finger = Ph.coarse();                                                     // a phone or a tablet
   // --- picture quality. Auto first gives up the reflections in the water, then lowers the resolution, then the effects, and goes up again when there is time to spare.
   // A step is [resolution, level, reflections].
   const quality = {
@@ -277,9 +278,12 @@ async function start() {
     choose(q) {
       const dpr = window.devicePixelRatio || 1; this.auto = q === 'auto';
       if (q === 'low') this.steps = [[0.85, 0, false]]; else if (q === 'medium') this.steps = [[Math.min(dpr, 1), 1, true]]; else if (q === 'high') this.steps = [[Math.min(dpr, 1.5), 2, true]];
-      else this.steps = [[1.25, 2, true], [1.25, 2, false], [1, 2, false], [0.85, 2, false], [0.85, 1, false], [0.85, 0, false]].map(([r, ...x]) => [Math.min(r, dpr), ...x]).filter((x, n, a) => !n || x.join() !== a[n - 1].join());
-      this.i = 0; this.slow = this.fast = 0; this.wait = 5; this.patience = 10; this.due = true;
+      else this.steps = (finger ? [[2, 2, true], [1.6, 2, true], [1.6, 2, false], [1.3, 2, false], [1.3, 1, false], [1, 1, false], [1, 0, false], [0.8, 0, false]] : [[1.25, 2, true], [1.25, 2, false], [1, 2, false], [0.85, 2, false], [0.85, 1, false], [0.85, 0, false]]).map(([r, ...x]) => [Math.min(r, dpr), ...x]).filter((x, n, a) => !n || x.join() !== a[n - 1].join());
+      // A phone begins in the middle, or where it was the last time, and climbs from there. A computer begins at the top.
+      this.i = this.auto && finger ? this.recall() : 0; this.slow = this.fast = 0; this.wait = 5; this.patience = 10; this.due = true;
     },
+    recall() { let i = NaN; try { i = parseInt(storage?.getItem('harbor-quality'), 10); } catch { /* begin in the middle */ } return Math.min(this.steps.length - 1, Math.max(0, i >= 0 ? i : 4)); },
+    keep() { if (finger && this.auto) try { storage?.setItem('harbor-quality', String(this.i)); } catch { /* it is found again */ } },
     // Only at the start of a frame: a new size empties the canvas, and the picture has to be drawn before it is shown.
     use() {
       this.due = false; const [r, l, m] = this.steps[this.i]; this.ratio = r;
@@ -291,11 +295,11 @@ async function start() {
       if (!this.auto) return;
       if (this.wait > 0) { this.wait -= dt; return; }
       this.sinceUp += dt;
-      this.slow = fps < 38 ? this.slow + dt : 0; this.fast = fps > 55 ? this.fast + dt : 0;
+      this.slow = fps < (finger ? 44 : 38) ? this.slow + dt : 0; this.fast = fps > 55 ? this.fast + dt : 0;
       if (this.slow > 3 && this.i < this.steps.length - 1) {
         if (this.sinceUp < 20) this.patience = Math.min(300, this.patience * 3);          // the last step up was too much: wait longer before the next try
-        this.i++; this.slow = this.fast = 0; this.wait = 1; this.due = true;
-      } else if (this.fast > this.patience && this.i > 0) { this.i--; this.slow = this.fast = 0; this.wait = 1; this.sinceUp = 0; this.due = true; }
+        this.i++; this.slow = this.fast = 0; this.wait = 1; this.due = true; this.keep();
+      } else if (this.fast > this.patience && this.i > 0) { this.i--; this.slow = this.fast = 0; this.wait = 1; this.sinceUp = 0; this.due = true; this.keep(); }
     },
     get label() { return `${['low', 'medium', 'high'][this.level]}, resolution ${Math.round(this.ratio * 100)}%${this.mirror ? ', reflections' : ''}`; },
   };
@@ -309,17 +313,21 @@ async function start() {
   cam.groundHeight = (x, z) => world.groundHeight(x, z);
   cam.onFollowEnd = () => { app.following = app.riding = false; if (app.ui) app.ui.dirty = true; };
   progress(0.86, 'Opening the office');
-  const ui = app.ui = new Ui.UI(app); try { app.wheel = new Hands.Wheel(scene, app); } catch (e) { console.error('Harbor: the wheel could not be made.', e); }
+  const ui = app.ui = new Ui.UI(app); app.phone = new Ph.Phone(app); app.phone.sheet(); try { app.wheel = new Hands.Wheel(scene, app); } catch (e) { console.error('Harbor: the wheel could not be made.', e); }
   const input = new In.Input(app);
   window.harbor = { sim, world, fleet, cam, app };
-  window.addEventListener('resize', () => { quality.due = true; });
+  // The keyboard of a phone covers a part of the page while a name is written. That is no new size.
+  let wide = window.innerWidth, late = false;
+  const typing = () => { const a = document.activeElement; return finger && !!a && (a.tagName === 'TEXTAREA' || (a.tagName === 'INPUT' && (a.type === 'text' || a.type === 'number'))); };
+  window.addEventListener('resize', () => { if (typing() && window.innerWidth === wide) { late = true; return; } wide = window.innerWidth; quality.due = true; });
+  document.addEventListener('focusout', () => setTimeout(() => { if (late && !typing()) { late = false; wide = window.innerWidth; quality.due = true; } }, 300));
   app.apply(); quality.use();
   window.addEventListener('pagehide', () => app.save());
   document.addEventListener('visibilitychange', () => { if (document.hidden) app.save(); });
 
   // An urgent card stops the clock when the player wants that, and the clock goes on once it is answered.
   sim.on('card', ({ card }) => {
-    app.endNight(); if (card.kind !== 'urgent' || !settings.autoPause || !sim.speed) return;
+    app.endNight(); if (card.kind === 'urgent') app.phone?.buzz(40); if (card.kind !== 'urgent' || !settings.autoPause || !sim.speed) return;
     const v = sim.speed; sim.setSpeed(0); app.autoSpeed = v; ui.dirty = true;
   });
   world.onBoom = () => app.play('boom');
@@ -346,19 +354,20 @@ async function start() {
   };
   let last = performance.now(), saveClock = 0;
   function frame(t) {
+    if (finger && t - last < 9.5) return;                                         // a screen with 120 pictures a second would only empty the battery
     const real = Math.max(0, (t - last) / 1000), dt = Math.min(0.1, real), began = performance.now(); last = t;
-    if (quality.due) quality.use();
+    const hidden = ui.covers() && !quality.due; if (quality.due) quality.use();
     renderer.info.reset();
     try { app.nightly(); sim.tick(dt); if (app.skipping) app.skipOn(dt); } catch (e) { bad('rules', e); }
     try { app.wheel?.update(dt); } catch (e) { bad('boats', e); }
     try { fleet.update(dt, sim, world.env, camera, app.selectedBoat); } catch (e) { bad('boats', e); }      // before the camera, which follows them
     cam.update(dt);
-    try { world.update(dt, sim, camera, cam.target); } catch (e) { bad('scenery', e); }
+    if (!hidden) try { world.update(dt, sim, camera, cam.target); } catch (e) { bad('scenery', e); }
     try { audio.update(dt, sim, world.env, camera, cam.target); } catch (e) { bad('sound', e); }
-    renderer.render(scene, camera);
+    if (!hidden) renderer.render(scene, camera);
     try { input.update(t); ui.frame(dt); } catch (e) { bad('panels', e); }
     app.frameMs += (performance.now() - began - app.frameMs) * 0.05;
-    if (real > 0 && real < 0.5) { const f = 1 / real; app.fps += (f - app.fps) * Math.min(1, real * 2); quality.watch(real, app.fps); }
+    if (real > 0 && real < 0.5) { const f = 1 / real; app.fps += (f - app.fps) * Math.min(1, real * 2); if (!hidden) quality.watch(real, app.fps); }
     saveClock += dt; if (saveClock > SAVE_EVERY) { saveClock = 0; if (sim.speed || app.playing) app.save(); }
   }
   renderer.setAnimationLoop(frame);

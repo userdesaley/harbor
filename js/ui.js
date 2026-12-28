@@ -10,6 +10,7 @@ import { legPath } from './nav.js';
 import { flat, h, portrait, icon, patchKids, clamp, pct, plus, range, many, listed, hm, at, dayOf, lower, SIZE, TYPE, place } from './dom.js';
 import { todayBox } from './today.js';
 import { lang, languages, setLang, tr } from './lang.js';
+import { installed, lever } from './phone.js';
 
 // What a building does for the whole harbor. What it does for the dock in front of it is in C.FRONT_TEXT.
 const FACTS = {
@@ -33,6 +34,7 @@ const UNLOCKS = {
   5: ['Deep quay 3', 'Buying out Blackwater Marine', 'The Grand Harbor, in four stages'],
 };
 const KEYS = [['Space', 'pause'], ['1 2 3', 'speed'], ['Y', 'Today'], ['B F C G M N L', 'open panels'], ['Tab', 'next alert'], ['W A S D, arrows', 'move'], ['Q E', 'turn'], ['R T', 'tilt'], ['+ -', 'zoom'], ['H', 'whole harbor'], ['O', 'from above'], ['V', 'follow the boat'], ['P', 'photo mode'], ['F3', 'performance'], ['Esc', 'close']];
+const FINGERS = [['One finger', 'moves the view'], ['Two fingers', 'zoom and turn the view'], ['Two fingers up or down', 'tilt the view'], ['A tap', 'chooses a boat, a berth or a building'], ['Two taps', 'go there'], ['A long press on a place', 'sends the chosen boat there'], ['One finger, when you follow a boat', 'looks around her']];
 const RESCUE = { ask: ['Ask me', 'A card stops the clock and asks what to do.'], tow: ['Send a tug', 'Your own tug goes when one is free, otherwise a hired one.'], limp: ['Limp home', 'She comes home at half speed and earns less.'] };
 const NAV = [['today', 'Today', 'Y'], ['build', 'Build', 'B'], ['fleet', 'Fleet', 'F'], ['contracts', 'Contracts', 'C'], ['goals', 'Goals', 'G'], ['map', 'Map', 'M'], ['money', 'Money', 'N'], ['locals', 'Locals', 'L']];
 const DRAWER_TITLE = { build: 'Build', fleet: 'Fleet', contracts: 'Contracts', map: 'Map', money: 'Money', locals: 'Locals', goals: 'Goals', weather: 'Weather' };
@@ -51,12 +53,12 @@ export class UI {
     this.drawer = null; this.opener = null; this.tab = 'docks'; this.goalTab = 'goals'; this.moneyDay = null; this.localTab = 'town'; this.find = null; this.open = new Set(); this.filter = 'all'; this.forBerth = null; this.fleetShown = [];
     this.fold = new Set(); this.confirm = null; this.renaming = null; this.renameWhy = '';
     this.notices = []; this.noticeId = 0; this.openAlert = null; this.alertOrder = []; this.moreAlerts = false;
-    this.dialogs = []; this.text = { sure: '', data: '', dataWhy: '' }; this.setTab = 'picture'; this.small = false; this.told = false; this.floats = []; this.todayDue = false; this.time = 0;
+    this.dialogs = []; this.text = { sure: '', data: '', dataWhy: '' }; this.setTab = 'picture'; this.small = this.tall = this.narrow = false; this.short = false; this.told = false; this.floats = []; this.todayDue = false; this.time = 0;
     this.v = new app.THREE.Vector3(); this.cards = [];
-    this.queue = []; for (const id of ['scene', 'wheel', 'bar', 'chip', 'alerts', 'inspector', 'drawer', 'strip', 'nav', 'toast', 'tip', 'perf', 'dialog', 'live', 'unphoto']) this[`$${id}`] = $(id);
+    this.queue = []; for (const id of ['scene', 'wheel', 'bar', 'chip', 'alerts', 'inspector', 'drawer', 'strip', 'nav', 'tools', 'toast', 'tip', 'perf', 'dialog', 'live', 'unphoto']) this[`$${id}`] = $(id);
     this.makeTags(); this.listen();
     this.$unphoto.onclick = () => { if (app.photo) app.togglePhoto(); };
-    document.addEventListener('pointerdown', e => { this.held = e.target.closest?.('.ui') || null; }, true);
+    document.addEventListener('pointerdown', e => { this.held = e.target.closest?.('.lever') ? null : e.target.closest?.('.ui') || null; }, true);      // a lever is held for minutes, and the line above it goes on
     const letGo = () => setTimeout(() => { this.held = null; this.dirty = true; }, 0);
     window.addEventListener('pointerup', letGo, true); window.addEventListener('pointercancel', letGo, true);
     document.addEventListener('click', e => { const b = e.target.closest?.('.ui button'); if (b && b.getAttribute('aria-disabled') !== 'true') app.play('click'); }, true);
@@ -188,7 +190,7 @@ export class UI {
   }
 
   /* ---------- layers: drawer, dialogs, placement, photo ---------- */
-  selected() { this.confirm = this.renaming = null; if (this.small && this.app.selection && this.drawer) this.closeDrawer(false); this.$inspector.scrollTop = 0; this.forBerth = null; this.dirty = true; }
+  selected() { this.confirm = this.renaming = null; this.short = false; if (this.small && this.app.selection && this.drawer) this.closeDrawer(false); this.$inspector.scrollTop = 0; this.forBerth = null; this.dirty = true; }
   openDrawer(name) {
     if (this.app.wheel?.on) return this.toast('Both hands on the wheel.');
     if (this.sim.s.hands && !['map', 'weather'].includes(name)) return this.toast('First the dock. The rest comes later.');
@@ -235,6 +237,11 @@ export class UI {
     if (app.following || app.riding) return app.stopFollow();
     document.activeElement?.blur?.();
   }
+  // The Back button of a phone. false: nothing was open.
+  back() {
+    const { app } = this, d = this.dialogs.at(-1); if (d?.fixed || (!d && !app.photo && !app.placement && !this.confirm && !this.drawer && !app.selection && (app.wheel?.on || !(app.following || app.riding)))) return false;
+    this.escape(); this.render(); return true;
+  }
   placing(on) { document.body.classList.toggle('placing', on); if (on) { this.drawer = null; this.hover(null); } this.held = null; this.render(); if (on) this.$strip.focus({ preventScroll: true }); }
   placementCancelled(p) { if (p.from !== null) this.app.select({ kind: 'plot', id: p.from }); else { this.tab = p.mode === 'dock' ? 'docks' : 'buildings'; this.openDrawer('build'); } }
   stripFocus() { return this.$strip.contains(document.activeElement) && document.activeElement !== this.$strip; }
@@ -247,9 +254,11 @@ export class UI {
 
   /* ---------- page ---------- */
   layout() {
-    const rem = this.app.settings.scale / 100, w = window.innerWidth / rem, hh = window.innerHeight / rem, cl = document.body.classList;
-    this.small = w < 900 || hh < 500; this.wide = w >= 1340;
-    cl.toggle('small', this.small); cl.toggle('wide', this.wide && !this.small); this.chartKey = ''; this.dirty = true;
+    const rem = this.app.settings.scale / 100, W = window.innerWidth, H = window.innerHeight, w = W / rem, hh = H / rem, cl = document.body.classList, was = this.tall;
+    this.small = w < 900 || hh < 500; this.tall = this.small && H > W; this.room = w; this.narrow = this.small && w < 740; this.wide = w >= 1340;
+    cl.toggle('small', this.small); cl.toggle('narrow', this.narrow); cl.toggle('tall', this.tall); cl.toggle('flat', this.small && !this.tall); cl.toggle('wide', this.wide && !this.small);
+    document.documentElement.style.setProperty('--vh', `${H / 100}px`); this.chartKey = ''; this.dirty = true;                    // a phone browser counts 100vh behind its address bar
+    if (was !== this.tall) { this.held = null; if (this.dialogs.length) this.drawDialog(); }
   }
   begin() {
     while (this.dialogs.length) this.dialogs.pop();
@@ -264,22 +273,28 @@ export class UI {
     if (this.dirty || (this.clock >= 0.2 && changed) || this.clock >= 1) { this.clock = 0; this.seen = this.sim.version; this.dirty = false; this.render(); }
     this.moveTags(dt);
   }
-  alertHover() { return this.$alerts.matches(':hover, :focus-within'); }
+  // The last thing used was a finger, which leaves no pointer behind.
+  get finger() { return document.body.classList.contains('touch'); }
+  alertHover() { return !this.finger && this.$alerts.matches(':hover, :focus-within'); }
   render() {
     const { app, sim } = this, cl = document.body.classList;
     if (this.dialogs.length) this.drawDialog();
     if (!this.$perf.hidden) this.drawPerf();
-    if (!app.playing) { this.chooseTags(); return; }
+    if (!app.playing) {
+      this.chooseTags(); if (!this.small || this.dialogs.at(-1)?.name !== 'title') return;
+      const b = this.$dialog.firstChild, wide = b.offsetWidth; app.cam.setInset(...(this.tall ? [b.offsetHeight, 0] : document.documentElement.dir === 'rtl' ? [0, 0, 0, wide] : [0, 0, wide, 0])); return;                 // the harbor in the part of the screen beside the title
+    }
     if (app.selection && !this.exists(app.selection)) { app.select(null); }
     if (app.placement) app.placementCheck();
     const sel = !!app.selection && !app.placement;
-    cl.toggle('has-drawer', !!this.drawer); cl.toggle('has-inspector', sel); cl.toggle('map', this.drawer === 'map' && !sim.s.hands);
-    const hands = !!sim.s.hands, talk = this.scene(), wheel = app.wheel?.on; cl.toggle('hands', hands); cl.toggle('steering', !!wheel); cl.toggle('talk', !!talk); if (talk !== this.lastTalk) { this.lastTalk = talk; if (talk) this.speak(talk); }
+    cl.toggle('has-drawer', !!this.drawer); cl.toggle('has-inspector', sel); cl.toggle('folded', sel && this.small && this.short); cl.toggle('map', this.drawer === 'map' && !sim.s.hands);
+    const hands = !!sim.s.hands, talk = this.scene(), wheel = app.wheel?.on; cl.toggle('hands', hands); cl.toggle('beside', hands && this.small && !this.tall && sim.s.hands.step >= 3 && !talk && !wheel); cl.toggle('steering', !!wheel); cl.toggle('talk', !!talk); if (talk !== this.lastTalk) { this.lastTalk = talk; if (talk) this.speak(talk); }
     this.put('scene', talk && this.sceneView(talk), !!talk); this.put('wheel', wheel && this.wheelView(), !!wheel && !talk);
     this.put('bar', this.barView()); this.put('nav', this.navView(), !hands && !wheel);
     const chip = hands ? !talk && !wheel && this.stepView() : !talk && !wheel && this.chipView(); this.put('chip', chip, !!chip && !app.placement);
     this.put('alerts', this.alertsView());
-    this.put('inspector', sel && h('div', { class: 'i-body', key: `${app.selection.kind}-${app.selection.id}` }, this.inspectorView(app.selection)), sel);
+    this.put('tools', this.toolsView(), !hands && !wheel);
+    this.put('inspector', sel && h('div', { class: 'i-body', key: `${app.selection.kind}-${app.selection.id}` }, this.shortHead(this.inspectorView(app.selection))), sel);
     this.put('drawer', this.drawer && this.drawerView(this.drawer), !!this.drawer);
     this.put('strip', app.placement && this.stripView(app.placement), !!app.placement);
     if (this.drawer === 'map') this.drawChart();
@@ -287,26 +302,45 @@ export class UI {
     if (this.reveal && !this.held) { const el = this.reveal.matches('.fold') ? this.reveal : this.reveal.querySelector('.sure'); el?.scrollIntoView({ block: 'nearest' }); this.reveal = null; }
     this.chooseTags();
   }
-  // Pixels at the bottom and at the top that panels cover, so that the camera can centre on what is left. The view stays put while only a drawer is open.
+  // Pixels at the bottom, the top, the left and the right that panels cover, so that the camera can centre on what is left. The view stays put while only a drawer is open.
   covered() {
     const { app } = this, sel = app.selection && !app.placement, bar = this.$bar.offsetHeight;
+    if (this.small) {
+      const el = app.placement ? this.$strip : sel && !this.drawer && !this.short ? this.$inspector : document.body.classList.contains('beside') ? this.$chip : null; if (!el) return this.tall && !this.drawer ? [app.wheel?.on ? this.$wheel.querySelector('.pads')?.offsetHeight || 0 : this.sim.s.hands ? Math.max(this.$scene.offsetHeight, this.$chip.offsetHeight) : this.$nav.offsetHeight, bar] : [0, 0];
+      if (this.tall) return [el.offsetHeight, bar]; const wide = el.offsetWidth; return document.documentElement.dir === 'rtl' ? [0, bar, wide, 0] : [0, bar, 0, wide];
+    }
     if (app.placement) return [this.$strip.offsetHeight, bar];
-    if (this.small && (this.drawer || sel)) return [window.innerHeight * 0.55, this.$chip.hidden ? bar : Math.min(window.innerHeight * 0.3, this.$chip.getBoundingClientRect().bottom)];
     if (this.drawer === 'map' && !this.sim.s.hands) return [0, 0];
     return sel && this.drawer ? [window.innerHeight - this.$drawer.getBoundingClientRect().top, bar] : [0, 0];
   }
+  // Makes the panel short, so that the harbor can be seen, or long again.
+  shorten(on) { this.short = on; this.held = null; this.$inspector.scrollTop = 0; this.dirty = true; }
+  shortHead(view) {
+    const head = this.small && flat([view])[0]; if (!head || head.tag !== 'header') return view; if (this.tall) head.props.ontouchmove = e => { if (e.cancelable) e.preventDefault(); };
+    head.kids.splice(-1, 0, this.btn('', () => this.shorten(!this.short), { key: 'short', cls: 'x', icon: this.tall === this.short ? 'up' : 'down', label: this.short ? 'Show more' : 'Show less', expanded: !this.short }));
+    return view;
+  }
+  // The panel that opens may cover the very thing that was touched: then the view moves there.
+  unhide(sel) {
+    const { app } = this; if (!this.small || !app.selection) return; this.render(); const v = app.selectedBoat ? app.fleet.pose(app.selectedBoat) : app.world.focusPoint(app.resolve(sel)); if (!v) return;
+    const [bottom, top, left = 0, right = 0] = this.covered(), C = app.cam, seen = this.project({ x: v.x, y: v.y, z: v.z, top: 0 }, 1), x = this.sx + C.inset.x - C.insetGoal.x, y = this.sy + C.inset.y - C.insetGoal.y;
+    if (!seen || x < left + 24 || x > window.innerWidth - right - 24 || y < top + 30 || y > window.innerHeight - bottom - 10) app.focus(sel);
+  }
+  // On a small screen a page lies over the whole picture. Then nothing of the harbor has to be drawn, which saves the battery.
+  covers() { const d = this.dialogs.at(-1)?.name; return this.small && (!!this.drawer || d === 'today' || d === 'settings'); }
   exists(sel) { return sel.kind === 'boat' ? !!this.sim.boat(sel.id) : sel.kind === 'visitor' ? !!this.sim.visitor(sel.id) : true; }
 
   barView() {
     const { sim, app } = this, s = sim.s, now = sim.wx(), next = sim.forecast().find(b => b.from > s.now && b.state !== now.state), net = sim.netPerDay();
-    const W = k => C.WEATHER[k]?.label || k;
+    const W = k => C.WEATHER[k]?.label || k, speed = app.holds ? app.resume : sim.speed, pace = speed || app.lastSpeed;
+    const knob = v => this.btn(v ? `${v}x` : '', () => app.setSpeed(v), { key: `s${v}`, pressed: speed === v, icon: v ? null : 'pause', label: v ? `Speed ${v}` : 'Pause', title: v ? `Speed ${v}x` : 'Pause (Space)' });
     return [
       this.btn([h('b', { class: s.money < 0 ? 'neg' : '' }, usd(s.money)), h('span', { class: 'opt' }, `${plus(net)}${s.ledger.days.length ? '/day' : ' today'}`)], () => this.toggleDrawer('money'), { cls: 'money', key: 'money', title: 'Money' }),
       this.btn([h('span', { class: 'stars', style: `--p:${clamp(s.rep, 0, 100)}%` }, h('span', null, '\u2605\u2605\u2605\u2605\u2605'), h('span', { class: 'on' }, '\u2605\u2605\u2605\u2605\u2605'))], () => { this.toggleDrawer('goals'); if (this.drawer === 'goals') this.$drawer.querySelector('.g-stars')?.scrollIntoView({ block: 'center' }); },
         { cls: 'rep opt', key: 'rep', label: `Reputation ${Math.round(s.rep)} of 100. What it does.`, title: `Reputation ${Math.round(s.rep)} of 100. It brings more guests, who pay more` }),
       h('span', { class: 'when', key: 'when' }, `Day ${sim.day()} `, h('b', null, sim.clock())),
       this.btn([icon(now.look === 'cloudy' ? 'cloudy' : now.state), h('span', null, W(now.state)), next && h('span', { class: 'opt then' }, `then ${next.sure === false ? 'maybe ' : ''}${lower(W(next.state))} ${dayOf(next.from) > sim.day() ? 'tomorrow ' : ''}${at(next.from)}`)], () => this.weather(), { cls: 'wx', key: 'wx', title: 'Weather. Opens the Today page' }),
-      h('div', { class: 'speeds', role: 'group', 'aria-label': 'Speed', key: 'speeds' }, D.SPEEDS.map(v => this.btn(v ? `${v}x` : '', () => app.setSpeed(v), { key: `s${v}`, pressed: (app.holds ? app.resume : sim.speed) === v, icon: v ? null : 'pause', label: v ? `Speed ${v}` : 'Pause', title: v ? `Speed ${v}x` : 'Pause (Space)' }))),
+      h('div', { class: 'speeds', role: 'group', 'aria-label': 'Speed', key: 'speeds' }, !this.tall ? D.SPEEDS.map(knob) : [knob(0), this.btn(`${pace}x`, () => app.setSpeed(speed ? D.SPEEDS[D.SPEEDS.indexOf(pace) + 1] || 1 : pace), { key: 'pace', pressed: speed > 0, label: `Speed ${pace}` })]),      // upright there is room for one button, which goes through the speeds
       this.btn('', () => this.dialog({ name: 'settings' }), { cls: 'menu', key: 'menu', icon: 'menu', label: 'Settings', title: 'Settings' }),
     ];
   }
@@ -314,7 +348,15 @@ export class UI {
     const { sim } = this, s = sim.s, idle = s.boats.filter(b => sim.status(b.id).key === 'idle').length, free = sim.contractSlots() - s.contracts.active.length, flag = sim.flag();
     const asks = s.tomas ? 0 : s.asks.filter(a => (a.door || s.picks > 0) && sim.freeBerth(a.size)).length;
     const G = sim.goal(), badge = { goals: G ? `${Math.min(G.need, G.items.filter(i => i.done).length)} of ${G.need}` : '', today: flag && !flag.let && flag.have < flag.n ? 'Vivian' : asks ? many(asks, 'guest') : '', locals: s.wish && !s.wish.pick && s.wish.list.length ? 'choose 1' : s.sight && !s.sight.seen ? 'look!' : s.cards.some(c => c.key === 'tale') ? '1' : '', fleet: idle ? `${idle} idle` : '', contracts: free > 0 && s.contracts.offers.some(c => c.aim) ? 'choose 1' : s.contracts.active.length === 1 ? `${Math.floor(s.contracts.active[0].have)} of ${s.contracts.active[0].need}` : s.contracts.active.length ? `${s.contracts.active.length} jobs` : free > 0 && s.contracts.offers.length ? `${s.contracts.offers.length} new` : '' };
+    // On a phone there is room for a number, not for words.
+    const jobs = s.contracts.active, brief = this.small && { goals: G ? `${Math.min(G.need, G.items.filter(i => i.done).length)}/${G.need}` : '', today: badge.today === 'Vivian' ? '!' : asks || '', locals: badge.locals && badge.locals !== '1' ? '!' : badge.locals, fleet: idle || '', contracts: badge.contracts === 'choose 1' ? '!' : jobs.length === 1 ? pct(jobs[0].have / jobs[0].need) : jobs.length || (badge.contracts ? s.contracts.offers.length : '') };
+    if (brief) return NAV.map(([k, label]) => h('button', { key: k, 'data-d': k, 'aria-pressed': k === 'today' ? null : String(this.drawer === k), onclick: () => k === 'today' ? this.openToday() : this.toggleDrawer(k) }, icon(k === 'today' ? 'calm' : k === 'goals' ? 'star' : k), h('span', null, label), brief[k] ? h('em', null, String(brief[k])) : null));
     return NAV.map(([k, label, key]) => h('button', { key: k, 'data-d': k, 'aria-pressed': k === 'today' ? null : String(this.drawer === k), onclick: () => k === 'today' ? this.openToday() : this.toggleDrawer(k), title: `${label} (${key})` }, icon(k === 'today' ? 'calm' : k === 'goals' ? 'star' : k), h('span', null, label), badge[k] ? h('em', null, badge[k]) : h('kbd', null, key)));
+  }
+  // For fingers, what the keys H and O do, and full screen when the browser was left with its address bar.
+  toolsView() {
+    const { app } = this, P = app.phone, B = (key, icon, label, fn, o) => this.btn('', fn, { key, icon, label, title: label, ...o });
+    return [P?.canFull && !P.isFull && this.small && B('full', 'full', 'Full screen', () => P.full(true)), B('above', 'above', 'From above', () => app.above()), B('home', 'home', 'Whole harbor', () => { app.select(null); app.home(); })];
   }
   /* ---------- the beginning: who speaks, what to do, the wheel ---------- */
   // The line on the screen: what somebody answered, the end of a trip, or the next line of the story.
@@ -355,10 +397,10 @@ export class UI {
       h('p', { class: 'sub foot' }, H.step < 7 && `The bank wants ${usd(1000)} ${days < 1 ? 'today' : `in ${Math.ceil(days)} days`}. `, h('button', { class: 'link', key: 'skip', onclick: () => { this.confirm = 'skiphands'; this.dirty = true; } }, 'Skip the beginning')));
   }
   wheelView() {
-    const { app } = this, W = app.wheel, I = W.info(), pad = (key, v, label, sign) => h('button', { key: label, class: 'pad', 'aria-label': label, onpointerdown: e => { e.currentTarget.setPointerCapture?.(e.pointerId); W.pads[key] = v; }, onpointerup: () => { W.pads[key] = 0; }, onpointercancel: () => { W.pads[key] = 0; }, oncontextmenu: e => e.preventDefault() }, sign);
+    const { app } = this, W = app.wheel, I = W.info();
     return [h('div', { class: 'w-info', key: 'info' }, h('b', null, I.text), I.hold !== null ? h('i', { class: 'hold', key: 'hold' }, h('i', { style: `width:${Math.round(I.hold * 100)}%` })) : null,
       h('div', { class: 'row' }, this.hearts(I.hearts), h('span', null, `${I.left} m`), h('span', null, `${I.speed} knots`), I.fuel !== null && h('span', { key: 'fuel', class: I.low ? 'neg' : '' }, `Fuel ${I.fuel} L${I.low ? ' (low)' : ''}`), !I.towed && h('span', { class: 'sub keys', key: 'keys' }, 'W go, S back, A and D turn'), !app.riding && this.btn([icon('eye'), 'Back to the boat'], () => W.ride(), { key: 'back', cls: 'main small', title: 'Puts the view behind the boat again (V)' }), I.towed ? this.btn('Skip to the dock', () => W.skip(), { key: 'skip', cls: 'main small' }) : I.fuel === null ? this.btn('Call for a tow', () => W.tow(), { key: 'tow', cls: 'quiet small', title: 'Tomas pulls you home. Half the pay.' }) : this.towBtn(W, I))),
-      !I.towed && h('div', { class: 'pads', key: 'pads' }, h('div', null, pad('turn', -1, 'Left', '\u25c0'), pad('turn', 1, 'Right', '\u25b6')), h('div', null, pad('go', -1, 'Back', '\u25bc'), pad('go', 1, 'Go', '\u25b2')))];
+      !I.towed && h('div', { class: 'pads', key: 'pads' }, lever(W, 'turn', 'Turn', '\u25c0', '\u25b6'), lever(W, 'go', 'Engine', '\u25b2', '\u25bc'))];
   }
   towBtn(W, I) {
     const { sim } = this, b = sim.boat(sim.helm?.boat); if (!b) return null; const own = C.CARDS.breakdown.tug(sim);
@@ -368,11 +410,11 @@ export class UI {
     const { sim, app } = this, g = sim.s.guide;
     if (!g.off && g.step < C.GUIDE.length) {
       const G = C.GUIDE[g.step], go = this.guideGo(G.id);
-      const sheet = this.small && (this.drawer || app.selection);                                    // then it has to be small
+      const sheet = this.small && !!app.selection && !this.short;                                   // then it has to be small
       return h('div', { class: `guide${sheet ? ' line-only' : ''}`, key: 'guide' }, h('p', null, h('b', null, `Step ${g.step + 1} of ${C.GUIDE.length}. `), sim.guideText()), !sheet && this.readyView(), (go || !sheet) && h('div', { class: 'row' }, go && this.btn(go[0], go[1], { key: 'go', cls: `main${sheet ? ' small' : ''}` }), !sheet && this.sure('skip', 'Skip guide', g.step <= C.GUIDE.findIndex(x => x.id === 'contract') ? `Skip the guide? You lose the ${usd(C.GUIDE_BONUS)} you get for step ${C.GUIDE.findIndex(x => x.id === 'contract') + 1}.` : 'Skip the guide? It does not come back.', 'Skip it', () => sim.skipGuide(), { cls: 'quiet', no: 'Keep the guide' })));
     }
-    if (app.skipping) return this.btn([icon('info'), h('span', null, 'Skipping ahead. Click to stop.')], () => app.endSkip(), { cls: 'next', key: 'skip' });
-    if (app.night) return this.btn([icon('info'), h('span', null, 'Nothing to decide, so the night runs fast. Any key or click slows it down.')], () => {}, { cls: 'next', key: 'night' });
+    if (app.skipping) return this.btn([icon('info'), h('span', null, this.finger ? 'Skipping ahead. Tap here to stop.' : 'Skipping ahead. Click to stop.')], () => app.endSkip(), { cls: 'next', key: 'skip' });
+    if (app.night) return this.btn([icon('info'), h('span', null, this.finger ? 'Nothing to decide, so the night runs fast. A touch slows it down.' : 'Nothing to decide, so the night runs fast. Any key or click slows it down.')], () => {}, { cls: 'next', key: 'night' });
     const text = sim.hint(), wait = sim.allHeld() && !sim.whyNotSkip(), G = sim.goal(); if (!text) return null;
     if (G && text.startsWith(`Next: ${G.name}`) && !this.small) return h('button', { class: 'next goals', key: 'goals', type: 'button', onclick: () => this.toggleDrawer('goals') }, h('b', null, `Next: ${G.name}`), this.nearest(G).map(i => h('span', { key: i.key, class: i.done ? 'done' : '', title: i.label }, h('span', null, GOAL[i.key] || i.label), h('b', null, i.done ? 'done' : this.amount(i)), h('i', { class: 'track' }, h('i', { style: `width:${Math.round(clamp(i.have / i.need, 0, 1) * 100)}%` })))));
     return h('div', { class: 'row', key: 'hint' }, this.btn([icon('info'), h('span', null, text)], () => this.nextStep(), { cls: 'next', key: 'next' }), wait && this.btn('Skip ahead', () => app.skip(), { cls: 'main', key: 'ahead', title: 'Runs the clock fast until a boat can leave or something needs you' }));
@@ -405,7 +447,7 @@ export class UI {
     if (this.openAlert && !ids.has(this.openAlert)) this.openAlert = null;
     if (!this.openAlert && cards.length && this.openAlert !== '') this.openAlert = cards[0].id;
     const max = this.small ? 1 : 4, hide = !this.moreAlerts && order.length > max, first = [...order].sort((a, b) => !!ids.get(b).card - !!ids.get(a).card).slice(0, this.small ? 1 : max - 1), show = hide ? order.filter(i => first.includes(i)) : order;
-    const sheet = this.small && (this.drawer || this.app.selection);
+    const sheet = this.tall && !!this.app.selection && !this.short;                                  // the panel leaves room for the title only
     return [show.map(id => { const a = ids.get(id); return a.card ? this.cardView(a.card, !sheet) : this.noticeView(a.n); }),
       (hide || (this.moreAlerts && order.length > max)) && this.btn(hide ? `${order.length - show.length} more` : 'Show fewer', () => { this.moreAlerts = !this.moreAlerts; }, { key: 'more', cls: 'more', expanded: this.moreAlerts })];
   }
@@ -418,7 +460,7 @@ export class UI {
       open && h('div', { class: 'a-body' }, h('p', { class: who ? 'says' : '' }, who && portrait(who), h('span', null, who && h('b', null, sim.faceName(who)), c.text)), sim.cardOptions(c).map((o, i) => {
         const why = sim.whyNotAnswer(c.id, i);
         return h('div', { key: `o${i}` }, this.btn([h('b', null, o.label, o.cost ? `, ${usd(o.cost)}` : ''), o.note && h('span', null, o.note)], () => { sim.answer(c.id, i); }, { why, cls: `opt-b${i === c.fallback ? ' fall' : ''}` }), this.why(why));
-      }), h('p', { class: 'fine' }, urgent && app.autoSpeed && !sim.speed && 'The clock waits for your answer. ', c.key === 'tale' ? 'No hurry. Without an answer they come back another day.' : c.key === 'moment' || c.key === 'rare' ? 'If you do nothing, the moment passes.' : `If you do nothing: ${lower(c.options[c.fallback]?.label || 'nothing happens')}.`)),
+      }), h('p', { class: 'fine' }, urgent && app.autoSpeed > 0 && !sim.speed && 'The clock waits for your answer. ', c.key === 'tale' ? 'No hurry. Without an answer they come back another day.' : c.key === 'moment' || c.key === 'rare' ? 'If you do nothing, the moment passes.' : `If you do nothing: ${lower(c.options[c.fallback]?.label || 'nothing happens')}.`)),
       h('div', { class: 'timer' }, h('i', { style: `width:${(left / total * 100).toFixed(1)}%` })));
   }
   noticeView(n) {
@@ -492,7 +534,7 @@ export class UI {
     };
     const title = naming ? h('div', { class: 'naming', key: 'naming' }, h('input', { type: 'text', id: 'boat-name', maxlength: 20, 'aria-label': 'Name of the boat', value: tr(b.name),
       onkeydown: e => { if (e.key === 'Enter') save(); else if (e.key === 'Escape') { e.preventDefault(); this.renaming = null; this.dirty = true; } } }), this.btn('Save', save, { cls: 'main' }))
-      : this.btn([b.name, icon('edit')], () => { this.renaming = id; this.renameWhy = ''; requestAnimationFrame(() => requestAnimationFrame(() => { const i = $('boat-name'); if (i) { i.focus(); i.select(); } })); }, { cls: 'name', key: 'name', title: 'Rename', label: `${b.name}. Rename.` });
+      : this.btn([b.name, icon('edit')], () => { this.renaming = id; this.renameWhy = ''; this.held = null; this.render(); const i = $('boat-name'); if (i) { i.focus(); i.select(); } }, { cls: 'name', key: 'name', title: 'Rename', label: `${b.name}. Rename.` });
     const routes = sim.quotes(id), able = T.routes.filter(r => D.ROUTES[r].tier <= s.tier), order = b.order, G = sim.gauge(b), tank = G.fuel / D.tankOf(b), wait = this.waitText(b) || this.stormText(b);
     return [
       h('header', { class: 'p-head', key: 'head' }, title, this.btn('', () => this.close(), { icon: 'close', cls: 'x', label: 'Close details' })),
@@ -616,7 +658,11 @@ export class UI {
   }
 
   /* ---------- drawers ---------- */
-  drawerView(name) { return [h('header', { class: 'p-head', key: 'head' }, h('h2', null, DRAWER_TITLE[name]), this.drawerTools(name), this.btn('', () => this.closeDrawer(), { icon: 'close', cls: 'x', label: `Close ${lower(DRAWER_TITLE[name])}` })), h('div', { class: `d-body d-${name}`, key: name }, this[`${name}Drawer`]())]; }
+  // On a phone a page hides the alerts, so it says itself when somebody needs help.
+  haste() {
+    const c = this.small && this.sim.s.cards.find(c => c.kind === 'urgent'); return c && this.btn([icon('warn'), h('span', null, c.title)], () => { this.openAlert = c.id; this.closeDrawer(false); this.app.select(null); if (c.at) this.goAt(c.at, false); }, { key: 'haste', cls: 'danger haste' });
+  }
+  drawerView(name) { return [h('header', { class: 'p-head', key: 'head' }, h('h2', null, DRAWER_TITLE[name]), this.drawerTools(name), this.btn('', () => this.closeDrawer(), { icon: 'close', cls: 'x', label: `Close ${lower(DRAWER_TITLE[name])}` })), this.haste(), h('div', { class: `d-body d-${name}`, key: name }, this[`${name}Drawer`]())]; }
   drawerTools(name) {
     if (name === 'build') return this.switcher('Group', [['docks', 'Docks'], ['buildings', 'Buildings'], ['boats', 'Boats'], ['projects', 'Projects']], this.tab, k => { this.tab = k; this.$drawer.querySelector('.d-body').scrollTop = 0; });
     if (name === 'fleet') return this.switcher('Show', [['all', 'All'], ['idle', 'Idle'], ['sea', 'At sea'], ['care', 'Needs care']], this.filter, k => { this.filter = k; this.fleetShown = []; });
@@ -722,7 +768,7 @@ export class UI {
     const care = b => b.condition < 60 || sim.fuelLow(b) || !!b.trip?.trouble, test = { all: () => true, idle: b => sim.status(b.id).key === 'idle', sea: b => b.nav.st !== 'berth', care }[this.filter];
     const dry = sim.forecast().find(w => w.state === 'storm'); let list = s.boats.filter(test);
     // Rows under the pointer stay where they are even when a boat no longer fits the filter.
-    if (this.$drawer.matches(':hover') && this.fleetShown.length) { const keep = this.fleetShown.map(i => sim.boat(i)).filter(Boolean); list = [...keep, ...list.filter(b => !keep.includes(b))]; }
+    if (!this.finger && this.$drawer.matches(':hover') && this.fleetShown.length) { const keep = this.fleetShown.map(i => sim.boat(i)).filter(Boolean); list = [...keep, ...list.filter(b => !keep.includes(b))]; }
     this.fleetShown = list.map(b => b.id);
     const cost = (kind, below) => s.boats.reduce((n, b) => n + ((kind === 'fuel' ? !sim.whyNotRefuel(b.id) : !sim.whyNotRepair(b.id) && b.condition < below) ? kind === 'fuel' ? sim.refuelCost(b.id) : sim.repairCost(b.id) : 0), 0);
     const bulk = [['Refuel all', cost('fuel'), sim.whyNotServiceAll('fuel'), () => sim.serviceAll('fuel')], ['Repair all below 60%', cost('repair', 60), sim.whyNotServiceAll('repair', 60), () => sim.serviceAll('repair', 60)], ['Recall all', 0, sim.whyNotRecallAll(), () => sim.recallAll()]];
@@ -739,7 +785,7 @@ export class UI {
         return h('div', { class: `f-row${app.selection?.id === b.id ? ' on' : ''}`, key: b.id },
           this.btn([h('b', null, b.name), h('span', null, T.label)], () => app.visit({ kind: 'boat', id: b.id }), { cls: 'f-name', key: 'n' }),
           h('span', { class: `f-doing s-${st.key}`, key: 'd', title: wait || st.text }, WAITS[held] || BRIEF[st.text] || st.text, h('div', { class: 'track' }, h('i', { style: `width:${clamp((st.part || 0) * 100, 0, 100).toFixed(1)}%` }))),
-          h('span', { key: 'f', class: sim.fuelLow(b) ? 'neg' : '' }, pct(tank)), h('span', { key: 'c', class: G.condition < 60 ? 'neg' : '' }, `${Math.round(G.condition)}%`), h('span', { key: 'p' }, usd(day(b))), h('span', { key: 'go', class: 'f-go' }, go, st.left && !Array.isArray(go) ? h('small', { title: 'Time left', key: 'left' }, hm(st.left)) : !go && held === 'storm' && dry && h('small', { key: 'dry' }, `until ${sim.at(dry.to)}`)), this.orderPick(b, able));
+          h('span', { key: 'f', class: sim.fuelLow(b) ? 'neg' : '' }, h('span', { class: 'f-l' }, 'Fuel'), pct(tank)), h('span', { key: 'c', class: G.condition < 60 ? 'neg' : '' }, h('span', { class: 'f-l' }, 'Condition'), `${Math.round(G.condition)}%`), h('span', { key: 'p' }, h('span', { class: 'f-l' }, 'A day'), usd(day(b))), h('span', { key: 'go', class: 'f-go' }, go, st.left && !Array.isArray(go) ? h('small', { title: 'Time left', key: 'left' }, hm(st.left)) : !go && held === 'storm' && dry && h('small', { key: 'dry' }, `until ${sim.at(dry.to)}`)), this.orderPick(b, able));
       }),
       !list.length && h('p', { key: 'none' }, s.boats.length ? 'No boats here right now.' : 'You have no boats. Buy one under Build.'),
       empty.map(q => { const v = q.visitor && sim.visitor(q.visitor); return h('div', { class: 'f-row berth', key: q.id }, this.btn([h('b', null, place(q.id)), h('span', null, v ? 'Guest' : 'No boat')], () => app.visit(v ? { kind: 'visitor', id: v.id } : { kind: 'berth', id: q.id }), { cls: 'f-name', key: 'n' }), h('span', { key: 'd', class: 'f-doing' }, v ? `${v.name}${v.nav.st === 'berth' ? v.gift ? `. ${C.giftText(v.gift)}` : '' : ', on the way'}` : 'Free now')); })];
@@ -776,7 +822,7 @@ export class UI {
   moneyDrawer() {
     const { sim } = this, s = sim.s, Ld = s.ledger, past = Ld.days, last = past.slice(0, 3), before = past.slice(3, 6), net = d => sim._result(d), costs = d => net(d) - ['trips', 'fish', 'visitors', 'contracts'].reduce((n, k) => n + d.in[k], 0);
     const mean = L => { const of = g => Object.fromEntries(Object.keys(Ld.today[g]).map(k => [k, L.reduce((n, d) => n + d[g][k], 0) / L.length])); return { day: 'avg', in: of('in'), out: of('out') }; }, avg = last.length ? mean(last) : null;
-    const list = [...past.slice(0, 6).reverse(), Ld.today, ...(avg ? [avg] : [])], cur = list.find(d => d.day === this.moneyDay) || avg || Ld.today, isAvg = cur === avg, today = cur === Ld.today, prev = isAvg ? before.length ? mean(before) : null : list.find(d => d.day === cur.day - 1), diff = prev && Math.round(net(cur)) - Math.round(net(prev));
+    const list = [...past.slice(0, this.room < 330 ? 3 : this.narrow ? 4 : 6).reverse(), Ld.today, ...(avg ? [avg] : [])], cur = list.find(d => d.day === this.moneyDay) || avg || Ld.today, isAvg = cur === avg, today = cur === Ld.today, prev = isAvg ? before.length ? mean(before) : null : list.find(d => d.day === cur.day - 1), diff = prev && Math.round(net(cur)) - Math.round(net(prev));
     const up = Math.max(0, ...list.map(net)), down = Math.max(0, ...list.map(d => -net(d))), span = Math.max(100, up + down), zero = down / span * 100, wide = Math.max(100, ...list.flatMap(d => [...Object.keys(INCOME).map(k => d.in[k]), -costs(d)])), short = v => Math.abs(v) < 1000 ? usd(v) : `${usd(v / 1000)}k`, name = d => d === avg ? 'Average' : d === Ld.today ? 'Today' : `Day ${d.day}`;
     const rows = [...Object.entries(INCOME).map(([k, t]) => [k, t, cur.in[k]]).sort((a, b) => b[2] - a[2]), ['costs', 'Costs', costs(cur)]], parts = Object.entries(COSTS).filter(([k]) => Math.round(cur.out[k])).map(([k, t]) => `${t} ${usd(cur.out[k])}`), ends = isAvg ? ' a day' : '';
     const B = sim.nextBill(), miss = B.sum - s.money, due = (s.now / 60) % 24 < 6 ? 'today' : 'tomorrow', O = sim.loanOffer(), wl = sim.whyNotLoan(), left = s.loan > 0 ? Math.ceil(s.loan / Math.max(1, s.due)) : 0, line = (t, v) => v > 0 && h('div', { class: 'm-line', key: t }, h('span', null, t), h('span', null, usd(v)));
@@ -869,7 +915,7 @@ export class UI {
         const mark = () => this.chartMark({ kind: 'dest', id: r.dest, route: k }), hot = on && on.kind === 'dest' && (on.route ? on.route === k : on.id === r.dest);
         return h('button', { key: k, class: `line${open ? '' : ' dim'}${hot ? ' hot' : ''}`, title: `Go to ${L.DESTS[r.dest].label}`, onpointerenter: e => { if (e.pointerType !== 'touch') mark(); }, onfocus: mark, onclick: () => this.chartGo({ kind: 'dest', id: r.dest }) },
           h('span', { class: 'w-top' }, h('b', null, r.label), note && h('em', { class: viv ? 'neg' : q && q.busy && !sim.resting(k) ? 'busy' : '' }, note)), h('span', { class: 'w-low' }, h('small', null, L.DESTS[r.dest].label), open && this.dots(q)));
-      }), h('ul', { class: 'legend', key: 'legend', 'aria-label': 'What the signs mean' }, [['own', 'Your boat'], ['guest', 'A guest'], ['help', 'Needs help'], ['dot', 'Good trip'], ['viv', 'Vivian']].map(([k, t]) => h('li', { key: k }, h('i', { class: `g-${k}` }), t))), h('p', { key: 'say' }, 'Click a boat or a place to go there.'))];
+      }), h('ul', { class: 'legend', key: 'legend', 'aria-label': 'What the signs mean' }, [['own', 'Your boat'], ['guest', 'A guest'], ['help', 'Needs help'], ['dot', 'Good trip'], ['viv', 'Vivian']].map(([k, t]) => h('li', { key: k }, h('i', { class: `g-${k}` }), t))), h('p', { key: 'say' }, this.finger ? 'Tap a boat or a place to go there.' : 'Click a boat or a place to go there.'))];
   }
   chartMark(p) { const id = q => q ? `${q.kind} ${q.id} ${q.route || ''}` : ''; if (id(p) === id(this.chartOn)) return; this.chartOn = p; this.dirty = true; }
   // The map covers the harbor, so it closes when something in the harbor is to be seen.
@@ -969,7 +1015,7 @@ export class UI {
   }
   chartPick(e) {
     if (!this.chart) return null;
-    const { sim, app } = this, x = e.offsetX, y = e.offsetY; let best = null, near = 18;
+    const { sim, app } = this, x = e.offsetX, y = e.offsetY; let best = null, near = this.finger ? 28 : 18;
     for (const m of sim.movers()) { if (m.nav.st === 'berth' && !sim.s.hands && app.selectedBoat !== m.id) continue; const p = app.fleet.pose(m.id); if (!p || !p.vis) continue; const q = this.chartXY(p.x, p.z), n = Math.hypot(q[0] - x, q[1] - y); if (n < near) { near = n; best = { kind: sim.boat(m.id) ? 'boat' : 'visitor', id: m.id }; } }
     if (best) return best;
     const z = (y - this.chart.oy) / this.chart.s - 95, wx = (x - this.chart.ox) / this.chart.s - 575;
@@ -990,13 +1036,13 @@ export class UI {
     return [h('header', { class: 'p-head', key: 'h' }, h('h2', null, `${p.from !== null ? 'Move' : 'Place'} the ${lower(dock ? 'dock' : B.label)}, ${usd(cost)}`), this.btn('Cancel', () => app.cancelPlacement(), { title: 'Cancel (Esc)' })),
       h('div', { class: 'row', key: 'sites', role: 'group', 'aria-label': 'Places' }, p.all.filter(id => !dock || !(sim.s.docks.includes(id) || sim.s.dockWork[id])).map(id => { const why = app.placementWhy(id);
         return h('button', { key: String(id), class: `site${p.hover === id ? ' on' : ''}${p.best === id ? ' best' : ''}`, 'aria-pressed': String(p.pick === id), 'aria-disabled': why ? 'true' : null, onfocus: () => app.placementHover(id), onpointerenter: e => { if (e.pointerType !== 'touch') app.placementHover(id); }, onclick: () => app.placementPick(id) }, dock ? D.DOCKS[id].label : `Plot ${id + 1}`, p.best === id && h('em', null, 'Best now'), why ? icon('lock') : !dock && h('span', null, this.faces(id))); })),
-      h('div', { class: 'strip-info', key: 'i' }, !has ? h('p', null, C.FRONT_TEXT[p.type] ? `It helps the dock right in front of it: ${lower(C.FRONT_TEXT[p.type])}. Choose a place here or in the harbor.${this.bestPlot(p.type) && ` It helps most on ${this.bestPlot(p.type)}`}` : 'Click a glowing place in the harbor, or choose one here.') : [w && this.why(w), dock ? this.frontLines(p.hover) : [this.notes(p.type, p.hover), C.FRONT_TEXT[p.type] && this.lying(p.hover)]]),
+      h('div', { class: 'strip-info', key: 'i' }, !has ? h('p', null, C.FRONT_TEXT[p.type] ? `It helps the dock right in front of it: ${lower(C.FRONT_TEXT[p.type])}. Choose a place here or in the harbor.${this.bestPlot(p.type) && ` It helps most on ${this.bestPlot(p.type)}`}` : this.finger ? 'Tap a glowing place in the harbor, or choose one here.' : 'Click a glowing place in the harbor, or choose one here.') : [w && this.why(w), dock ? this.frontLines(p.hover) : [this.notes(p.type, p.hover), C.FRONT_TEXT[p.type] && this.lying(p.hover)]]),
       this.btn(p.pick === null ? 'Choose a place first' : `${p.from !== null ? 'Move it to' : dock ? 'Build' : 'Build on'} ${dock ? lower(D.DOCKS[p.pick].label) : `plot ${p.pick + 1}`}, ${usd(cost)}`, () => app.placeAt(p.pick), { cls: 'main', key: 'go', why: p.pick === null ? 'Choose a place first.' : w })];
   }
 
   /* ---------- dialogs ---------- */
   // The game as an app: the browser asks when it can, otherwise we say where to press.
-  canInstall() { const app = ['fullscreen', 'standalone'].some(m => matchMedia(`(display-mode: ${m})`).matches && !document.fullscreenElement) || navigator.standalone; return !app && !window.harborInstalled && (!!window.harborInstall || matchMedia('(pointer: coarse)').matches); }
+  canInstall() { return !installed() && !window.harborInstalled && (!!window.harborInstall || matchMedia('(pointer: coarse)').matches); }
   async install() {
     const ask = window.harborInstall; if (!ask) return this.dialog({ name: 'install' }); window.harborInstall = null; ask.prompt(); try { await ask.userChoice; } catch { /* closed */ } this.dirty = true; if (this.dialogs.length) this.drawDialog();
   }
@@ -1025,7 +1071,7 @@ export class UI {
   todayBox() { return todayBox(this); }
   drawDialog(fresh = false) {
     const d = this.dialogs[this.dialogs.length - 1], el = this.$dialog; if (this.held === el && !fresh) return;
-    const others = ['scene', 'wheel', 'bar', 'chip', 'alerts', 'inspector', 'drawer', 'strip', 'nav']; for (const n of others) this[`$${n}`].inert = !!d;
+    const others = ['scene', 'wheel', 'bar', 'chip', 'alerts', 'inspector', 'drawer', 'strip', 'nav', 'tools']; for (const n of others) this[`$${n}`].inert = !!d;
     el.hidden = !d; if (!d) return;
     el.className = `ui dlg-${d.name}`;
     patchKids(el, [h('div', { class: 'box', key: d.name, role: 'dialog', 'aria-modal': 'true', 'aria-label': { title: 'Harbor', fresh: 'New harbor', settings: 'Settings', welcome: 'Welcome back', install: 'Install the game', tier: 'New stage', ending: 'The Grand Harbor', today: 'Today' }[d.name], tabindex: '-1', onkeydown: e => this.trap(e) }, flat([this[`${d.name}Box`](d)]))]);
@@ -1042,7 +1088,7 @@ export class UI {
     const has = this.sim.hasSave, s = this.sim.s, note = !has && this.sim.brokenSave ? 'The saved harbor could not be read. Its text is kept, and you can start a new one.' : !has && this.stored('harbor-save-v1') ? 'This is a new game. Your old harbor cannot be continued.' : !this.app.storage ? 'This browser does not allow saving. You can play, and export your harbor from Settings.' : '';
     return [h('h1', null, 'Harbor'), h('p', { class: 'lead' }, 'One old boat, one small dock. Make it a port that is on the map.'), note && h('p', { class: 'why' }, note),
       h('div', { class: 'stack' }, has && h('button', { class: 'main big', key: 'c', 'data-first': true, onclick: () => this.app.continueGame() }, h('b', null, 'Continue'), h('span', null, `Day ${this.sim.day()}, ${D.TIERS[s.tier].name}, ${usd(s.money)}`)),
-        h('button', { class: `big${has ? '' : ' main'}`, key: 'n', 'data-first': has ? null : true, onclick: () => this.dialog({ name: 'fresh' }) }, h('b', null, 'New harbor'), h('span', null, 'Start with nothing')), this.app.keptText() && h('button', { class: 'big', key: 'k', onclick: () => this.app.openKept() }, h('b', null, 'Other harbor'), h('span', null, 'The one you put aside')), this.canInstall() && h('button', { class: 'big', key: 'app', onclick: () => this.install() }, h('b', null, 'Install the game'), h('span', null, 'As an app with its own icon')), h('button', { class: 'big', key: 's', onclick: () => this.dialog({ name: 'settings' }) }, h('b', null, 'Settings'))), this.languageRow()];
+        h('button', { class: `big${has ? '' : ' main'}`, key: 'n', 'data-first': has ? null : true, onclick: () => this.dialog({ name: 'fresh' }) }, h('b', null, 'New harbor'), h('span', null, 'Start with nothing')), this.app.keptText() && h('button', { class: 'big', key: 'k', onclick: () => this.app.openKept() }, h('b', null, 'Other harbor'), h('span', null, 'The one you put aside')), this.canInstall() && h('button', { class: 'big', key: 'app', onclick: () => this.install() }, h('b', null, 'Install the game'), h('span', null, 'Full screen, with its own icon')), h('button', { class: 'big', key: 's', onclick: () => this.dialog({ name: 'settings' }) }, h('b', null, 'Settings'))), this.languageRow()];
   }
   languageRow() { return h('div', { class: 'field lang', key: 'lang' }, h('span', null, 'Language'), this.switcher('Language', languages, lang, l => this.setLanguage(l))); }
   // Everything on the screen is written again in the other language.
@@ -1074,15 +1120,17 @@ export class UI {
   }
   // Four short pages. The buttons at the end stay in sight.
   settingsBox() {
-    const { app, sim } = this, S = app.settings, T = this.text, set = k => v => app.set(k, v), row = (t, kid) => h('div', { class: 'field', key: t }, h('span', null, t), kid);
+    const { app, sim } = this, S = app.settings, P = app.phone, T = this.text, set = k => v => app.set(k, v), row = (t, kid) => h('div', { class: 'field', key: t }, h('span', null, t), kid);
     const flip = (t, on, fn, note) => h('label', { class: 'check', key: t }, h('span', null, t, note && h('small', null, note)), h('span', { class: 't-switch' }, h('input', { type: 'checkbox', role: 'switch', checked: on, 'aria-label': t, onchange: e => fn(e.target.checked) })));
     const pages = {
-      picture: () => [h('section', { key: 'pic' }, h('h3', null, 'Picture'), row('Quality', this.switcher('Picture quality', [['auto', 'Auto'], ['low', 'Low'], ['medium', 'Medium'], ['high', 'High']], S.quality, set('quality'))), h('p', null, 'Auto keeps the game smooth on your computer.'),
+      picture: () => [h('section', { key: 'pic' }, h('h3', null, 'Picture'), row('Quality', this.switcher('Picture quality', [['auto', 'Auto'], ['low', 'Low'], ['medium', 'Medium'], ['high', 'High']], S.quality, set('quality'))), h('p', null, 'Auto keeps the game smooth.'),
         row('Text size', this.switcher('Text size', [90, 100, 115, 130].map(v => [v, `${v}%`]), S.scale, set('scale'))), flip('Reduce motion', S.reduce, set('reduce'), 'No gliding camera, lightning or sliding panels.')),
       h('section', { key: 'snd' }, h('h3', null, 'Sound'), [['master', 'All sound'], ['ambience', 'Sea and weather'], ['effects', 'Boats and buttons']].map(([k, t]) => h('div', { key: k }, this.slider(t, S[k], 0, 1, 0.05, v => v ? pct(v) : 'Off', set(k)))))],
-      play: () => h('section', { key: 'play' }, this.languageRow(), this.canInstall() && h('div', { class: 'row', key: 'app' }, this.btn('Install the game', () => this.install(), { key: 'inst' })), flip('Today page opens by itself', this.stored('harbor-today') !== 'ask', v => { try { app.storage?.setItem('harbor-today', v ? '' : 'ask'); } catch { this.onceNoSaving(); } }, 'Every morning at 06:00. You can always open it with the Today button.'),
-        flip('Fast nights', S.fastNights, set('fastNights'), 'When there is nothing to decide, the clock runs at 4x from 22:00 to 05:30. Any key or click stops it.'), flip('Pause on urgent cards', S.autoPause, set('autoPause'), 'The clock stops when something needs you at once.'), flip('Turn the camera the other way', S.invert, set('invert'))),
-      save: () => [h('section', { key: 'save' }, h('p', null, 'Your harbor is saved by itself every 15 seconds. A copy is good for another computer, or to be safe.'),
+      play: () => h('section', { key: 'play' }, this.languageRow(), this.canInstall() && h('div', { class: 'row', key: 'app' }, this.btn('Install the game', () => this.install(), { key: 'inst' })),
+        P?.canFull && flip('Full screen', P.isFull, v => { app.set('full', v); P.full(v); }, 'Without the address bar of the browser. The game starts like this.'),
+        P?.canTurn && row('Screen', this.switcher('Screen', [['any', 'As you hold it'], ['flat', 'Sideways'], ['tall', 'Upright']], S.held, v => { app.set('held', v); if (v !== 'any' && P.canFull) P.full(true); else P.turn(); })), flip('Today page opens by itself', this.stored('harbor-today') !== 'ask', v => { try { app.storage?.setItem('harbor-today', v ? '' : 'ask'); } catch { this.onceNoSaving(); } }, 'Every morning at 06:00. You can always open it with the Today button.'),
+        flip('Fast nights', S.fastNights, set('fastNights'), 'When there is nothing to decide, the clock runs at 4x from 22:00 to 05:30. Any key, click or touch stops it.'), flip('Pause on urgent cards', S.autoPause, set('autoPause'), 'The clock stops when something needs you at once.'), flip('Turn the camera the other way', S.invert, set('invert'))),
+      save: () => [h('section', { key: 'save' }, h('p', null, 'Your harbor is saved by itself every 15 seconds. A copy is good for another device, or to be safe.'),
         h('div', { class: 'row', key: 'two' }, app.playing && this.btn('Save a copy', () => { this.exportFile(); this.toast('The copy is in your downloads.'); }, { key: 'f', cls: 'main' }), h('label', { class: 'file', key: 'o' }, 'Load a copy', h('input', { type: 'file', accept: '.txt,.json,text/plain', 'aria-label': 'Load a copy', onchange: e => { const f = e.target.files[0]; if (f) f.text().then(t => this.loadSave(t), () => { T.dataWhy = 'This file cannot be read.'; this.dirty = true; }); e.target.value = ''; } }))),
         T.over && h('div', { class: 'ask', key: 'ask' }, h('p', null, T.over), h('div', { class: 'row' }, this.btn('Replace it', () => this.loadSave(T.next, true), { key: 'yes', cls: 'danger' }), this.btn('Keep mine', () => { T.over = T.next = ''; }, { key: 'no' }))), this.why(T.dataWhy, 'dw'),
         this.btn('Use text instead', () => { T.open = !T.open; }, { key: 'txt', cls: 'quiet small', expanded: !!T.open }),
@@ -1090,11 +1138,13 @@ export class UI {
           h('div', { class: 'row' }, app.playing && this.btn('Copy as text', () => this.exportSave(), { key: 'x' }), this.btn('Load this text', () => this.loadSave(T.data), { key: 'i' })))),
       app.playing && h('section', { key: 'over' }, h('h3', null, 'Start over'), h('p', null, 'Your harbor is put aside. You find it on the title screen as "Other harbor".'), h('label', { class: 'field' }, h('span', null, 'Type HARBOR to confirm'), h('input', { type: 'text', autocomplete: 'off', value: T.sure, oninput: e => { T.sure = e.target.value; this.dirty = true; } })),
         this.btn('Start over', () => { T.sure = ''; this.dialog({ name: 'fresh' }); }, { cls: 'danger', why: T.sure.trim().toUpperCase() === 'HARBOR' ? '' : 'Type HARBOR in the field first.' }))],
-      keys: () => h('section', { key: 'keys' }, h('dl', { class: 'keys' }, KEYS.map(([k, t]) => [h('dt', { key: k }, k), h('dd', { key: `${k}t` }, t)])), h('h3', null, 'Mouse'), h('p', null, 'Drag turns, right-drag moves, the wheel zooms, a double click goes there. With a boat selected, right-click a place to send her.'), h('h3', null, 'Touch screen'), h('p', null, 'One finger turns. Two fingers move and zoom.')),
+      keys: () => h('section', { key: 'keys' }, this.finger && h('dl', { class: 'gestures', key: 'fingers' }, FINGERS.map(([k, t]) => [h('dt', { key: k }, k), h('dd', { key: `${k}t` }, t)])), !(this.finger && this.small) && [h('dl', { class: 'keys', key: 'list' }, KEYS.map(([k, t]) => [h('dt', { key: k }, k), h('dd', { key: `${k}t` }, t)])), h('h3', null, 'Mouse'), h('p', null, 'Drag turns, right-drag moves, the wheel zooms, a double click goes there. With a boat selected, right-click a place to send her.')]),
     };
-    return [this.head('Settings', () => this.closeDialog()), h('div', { class: 's-tabs', key: 'tabs' }, this.switcher('Group', [['picture', 'Picture and sound'], ['play', 'Play'], ['save', 'Save'], ['keys', 'Keys']], this.setTab, k => { this.setTab = k; })),
-      h('div', { class: 'set-body', key: this.setTab }, pages[this.setTab]()),
-      h('div', { class: 'row s-end', key: 'end' }, h('button', { class: 'main', onclick: () => this.closeDialog() }, 'Close'), app.playing && this.btn('Photo mode', () => { this.closeDialog(); app.togglePhoto(); }, { key: 'photo' }), app.playing && this.btn('Save and leave', () => { app.save(); location.reload(); }, { key: 'leave', title: 'Save and go to the title screen' }))];
+    const tabs = h('div', { class: 's-tabs', key: 'tabs' }, this.switcher('Group', [['picture', this.small ? 'Picture' : 'Picture and sound'], ['play', 'Play'], ['save', 'Save'], ['keys', this.finger ? 'Fingers' : 'Keys']], this.setTab, k => { this.setTab = k; }));
+    const end = h('div', { class: 'row s-end', key: 'end' }, !this.small && h('button', { class: 'main', onclick: () => this.closeDialog() }, 'Close'), app.playing && this.btn('Photo mode', () => { this.closeDialog(); app.togglePhoto(); }, { key: 'photo' }), app.playing && this.btn('Save and leave', () => { app.save(); location.reload(); }, { key: 'leave', title: 'Save and go to the title screen' }));
+    // On a phone the page takes the whole screen: the tabs stand beside the title, and the buttons at the end of the page.
+    if (this.small) return [this.head('Settings', () => this.closeDialog(), tabs), h('div', { class: `set-body p-${this.setTab}`, key: this.setTab }, pages[this.setTab](), app.playing && end)];
+    return [this.head('Settings', () => this.closeDialog()), tabs, h('div', { class: 'set-body', key: this.setTab }, pages[this.setTab]()), end];
   }
   // Loads a save from a file or a text. It asks first when a harbor would be lost.
   loadSave(text, sure = false) {
@@ -1105,7 +1155,7 @@ export class UI {
   }
   exportSave() {
     const el = this.$dialog.querySelector('textarea'); this.text.data = this.sim.exportText(); el.value = this.text.data; el.focus(); el.select();
-    const done = ok => this.toast(ok ? 'The save is copied.' : 'Press Ctrl+C to copy the text.');
+    const done = ok => this.toast(ok ? 'The save is copied.' : this.finger ? 'Hold the text and choose Copy.' : 'Press Ctrl+C to copy the text.');
     if (navigator.clipboard?.writeText) navigator.clipboard.writeText(this.text.data).then(() => done(true), () => done(false)); else done(false);
   }
   exportFile() {
@@ -1146,6 +1196,8 @@ export class UI {
     if (v.z > 1 || v.x < -1.05 || v.x > 1.05 || v.y < -1.05 || v.y > 1.1) return false;
     this.sx = (v.x + 1) / 2 * window.innerWidth; this.sy = (1 - v.y) / 2 * window.innerHeight; return true;
   }
+  // The boat whose name is under a finger.
+  tagAt(x, y) { for (const t of this.tags) { if (!t.on || !t.id || !this.app.sim.mover(t.id)) continue; const r = t.el.getBoundingClientRect(); if (x > r.left - 6 && x < r.right + 6 && y > r.top - 8 && y < r.bottom + 6) return t.id; } return ''; }
   // Which boats get a tag: trouble, the selected one, idle ones, then the nearest. Runs at most five times a second.
   chooseTags() {
     const { app, sim } = this, list = [], taken = [], size = app.settings.scale / 100;

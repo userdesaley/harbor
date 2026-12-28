@@ -22,7 +22,7 @@ export class HarborAudio {
   // Call from a click or key press. Safe to call again.
   unlock() {
     try {
-      if (this.ctx) { if (this.ctx.state === 'suspended' && !document.hidden) this.ctx.resume().catch(() => {}); return; }
+      if (this.ctx) { if (this.ctx.state !== 'running' && !document.hidden) this.ctx.resume().catch(() => {}); return; }
       const C = globalThis.AudioContext || globalThis.webkitAudioContext; if (!C) return;
       const c = this.ctx = new C({ latencyHint: 'interactive' });
       const limit = c.createDynamicsCompressor(); limit.threshold.value = -14; limit.ratio.value = 6; limit.attack.value = 0.004; limit.release.value = 0.25; limit.connect(c.destination);

@@ -1,7 +1,9 @@
 // Mouse, touch and keyboard. Decides what was meant and calls the app; the camera handles its own dragging.
 import * as THREE from 'three';
+import { coarse } from './phone.js';
 
-const HOVER_MS = 70;
+const HOVER_MS = 70, HOLD_MS = 520, TWICE_MS = 320;
+const RING = [12, 22].flatMap(r => Array.from({ length: 8 }, (_, i) => [Math.cos(i * Math.PI / 4) * r, Math.sin(i * Math.PI / 4) * r]));      // what a finger may have meant, near to far
 const isText = el => !!el && (el.tagName === 'TEXTAREA' || (el.tagName === 'INPUT' && !['checkbox', 'radio', 'range', 'button'].includes(el.type)));
 const isField = el => isText(el) || (!!el && (el.tagName === 'SELECT' || (el.tagName === 'INPUT' && el.type === 'range')));
 const DRAWERS = { KeyB: 'build', KeyF: 'fleet', KeyC: 'contracts', KeyG: 'goals', KeyM: 'map', KeyN: 'money', KeyL: 'locals' };
@@ -9,24 +11,30 @@ const DRAWERS = { KeyB: 'build', KeyF: 'fleet', KeyC: 'contracts', KeyG: 'goals'
 export class Input {
   constructor(app) {
     this.app = app; this.caster = new THREE.Raycaster(); this.ndc = new THREE.Vector2(); this.ground = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0); this.spot = new THREE.Vector3();
-    this.keys = new Set(); this.byKeyboard = false; this.touch = false;
-    this.mx = 0; this.my = 0; this.moved = false; this.over = false; this.lastHover = 0; this.pressed = -1;
+    this.keys = new Set(); this.byKeyboard = false; this.touch = coarse(); document.body.classList.toggle('touch', this.touch);
+    this.mx = 0; this.my = 0; this.moved = false; this.over = false; this.lastHover = 0; this.pressed = -1; this.tapped = { t: 0, x: 0, y: 0 }; this.long = 0;
     const dom = app.dom;
     window.addEventListener('pointerdown', e => { this.byKeyboard = false; this.touch = e.pointerType === 'touch'; document.body.classList.toggle('touch', this.touch); app.unlockSound(); app.wake(); }, true);
+    for (const n of ['pointerup', 'touchend', 'click']) window.addEventListener(n, () => app.unlockSound(), true);      // an iPhone allows sound only when the finger leaves the screen
     dom.addEventListener('pointerdown', e => {
-      this.pressed = e.button; app.ui.hover(null);
+      this.pressed = e.button; app.ui.hover(null); clearTimeout(this.long);
+      if (e.pointerType === 'touch' && app.cam.pointers.size < 2) this.long = setTimeout(() => this.longPress(e.clientX, e.clientY), HOLD_MS);
       const a = document.activeElement; if (a && a !== document.body) a.blur();       // finishes a rename, gives the keys back to the game
     });
     dom.addEventListener('pointermove', e => { this.mx = e.clientX; this.my = e.clientY; this.over = e.pointerType !== 'touch'; if (!e.buttons) this.moved = true; });
     dom.addEventListener('pointerleave', () => { this.over = this.moved = false; app.hover(null); });
+    // Otherwise the browser takes a flick over the harbor for scrolling, and the next tap on a button is lost. On the document, because the names of the boats lie over the picture.
+    document.addEventListener('touchstart', e => { if (e.cancelable && (e.target === dom || e.target.closest?.('.lever'))) e.preventDefault(); }, { passive: false });
+    dom.addEventListener('pointercancel', () => { clearTimeout(this.long); this.pressed = -1; });
     dom.addEventListener('pointerup', e => {
-      if (app.cam.dragged || this.pressed !== e.button) return;
+      clearTimeout(this.long); if (app.cam.dragged || this.pressed !== e.button) return;
       this.pressed = -1;
+      if (e.pointerType === 'touch') return this.tap(e.clientX, e.clientY, e.timeStamp);
       if (e.button === 0 && !e.shiftKey) this.click(e.clientX, e.clientY);
       else if (e.button === 2) this.order(e.clientX, e.clientY);
     });
-    dom.addEventListener('dblclick', e => this.focus(e.clientX, e.clientY));
-    dom.addEventListener('contextmenu', e => { e.preventDefault(); if (this.touch && !app.cam.dragged) { this.pressed = -1; this.order(e.clientX, e.clientY); } });
+    dom.addEventListener('dblclick', e => { if (!this.touch) this.focus(e.clientX, e.clientY); });
+    dom.addEventListener('contextmenu', e => e.preventDefault());
     window.addEventListener('keydown', e => this.keydown(e));
     window.addEventListener('keyup', e => {
       this.keys.delete(e.code); this.move();
@@ -50,6 +58,22 @@ export class Input {
     if (app.placement?.mode === 'dock' && p?.kind === 'berth') return { kind: 'dock', id: p.id.split('.')[0] };
     return p || null;
   }
+  // The same for a finger: the name over a boat counts as the boat, and near misses count too.
+  pickNear(x, y) {
+    const { app } = this; if (app.placement) { for (const [a, b] of [[0, 0], ...RING]) { const p = this.pick(x + a, y + b); if (p?.kind === app.placement.kind) return p; } return null; }
+    const id = app.ui.tagAt(x, y) || app.fleet.pick(this.ray(x, y), app.camera, 26); if (id) return { kind: app.sim.boat(id) ? 'boat' : 'visitor', id };
+    for (const [a, b] of [[0, 0], ...RING]) { const p = app.world.pick(this.ray(x + a, y + b)); if (p) return p; } return null;
+  }
+  tap(x, y, t) {
+    const { app } = this, T = this.tapped, twice = t - T.t < TWICE_MS && Math.hypot(x - T.x, y - T.y) < 34; Object.assign(T, { t: twice ? 0 : t, x, y }); if (!app.playing || app.wheel?.on) return;
+    if (twice) return this.focus(x, y); const p = this.pickNear(x, y); if (app.placement) return app.placementClick(p);
+    app.clickWorld(p); if (p && app.selection) app.ui.unhide(p);
+  }
+  // A long press on a place sends the selected boat there.
+  longPress(x, y) {
+    const { app } = this; if (app.cam.dragged || this.pressed !== 0 || !app.playing || app.placement || app.wheel?.on || app.selection?.kind !== 'boat') return;
+    const p = app.world.pick(this.ray(x, y)); if (p?.kind !== 'dest') return; this.pressed = -1; app.phone?.buzz(20); app.sendTo(p.id);
+  }
   click(x, y) {
     const { app } = this; if (!app.playing || app.wheel?.on) return;              // at the wheel a click on the sea leaves the view where it is
     const p = this.pick(x, y);
@@ -64,7 +88,7 @@ export class Input {
     const { app } = this; if (!app.playing || app.placement || app.wheel?.on) return;
     const p = this.pick(x, y); if (p) return app.focus(p);
     const hit = this.ray(x, y).intersectPlane(this.ground, this.spot);
-    if (hit) app.cam.focus(hit, Math.max(60, app.cam.goal.dist * 0.6));
+    if (hit) app.cam.focus(hit, Math.max(60, app.cam.goal.dist * 0.6 / app.cam.far));
   }
   // Once per frame: at most one hover test every HOVER_MS, and only after the mouse moved.
   update(now) {

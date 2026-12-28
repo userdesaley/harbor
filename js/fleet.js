@@ -205,14 +205,15 @@ export class Fleet {
 
   pose(id) { return this.views.get(id)?.pose || null; }
   // A sausage along the hull, at least 14 px thick on screen. A direct hit on the nearest hull wins, then the closest miss.
-  pick(ray, camera) {
+  // reach: how many pixels beside a small boat still count as the boat. A finger needs more than a mouse.
+  pick(ray, camera, reach = 14) {
     const px = 2 * Math.tan(camera.fov * Math.PI / 360) / (typeof innerHeight === 'number' && innerHeight || 768) / (camera.zoom || 1); let best = null, score = 1, near = Infinity;
     for (const v of this.views.values()) {
       const p = v.pose, H = v.H; if (!p.vis || /^(tow|clean):/.test(v.id)) continue;
       const big = H.size === 'L', l = (H.len - H.beam) / 2, sx = Math.sin(p.h) * l, sz = Math.cos(p.h) * l, y = p.y + (big ? p.top * 0.32 : H.len * 0.09), solid = Math.max(H.beam * 0.6 + 0.4, big ? p.top * 0.32 : 0);
       const d = Math.sqrt(ray.distanceSqToSegment(A.set(p.x - sx, y, p.z - sz), B.set(p.x + sx, y, p.z + sz), P)), far = P.sub(ray.origin).length();
       if (P.dot(ray.direction) <= 0) continue;
-      if (d < solid) { if (far < near) { near = far; best = v.id; } } else if (near === Infinity) { const s = d / Math.max(solid, 14 * px * far); if (s < score) { score = s; best = v.id; } }
+      if (d < solid) { if (far < near) { near = far; best = v.id; } } else if (near === Infinity) { const s = d / Math.max(solid, reach * px * far); if (s < score) { score = s; best = v.id; } }
     }
     return best;
   }

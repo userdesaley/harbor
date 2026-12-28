@@ -92,6 +92,7 @@ export const jobPay = (H, job) => job === 'mia' ? 4 : job === 'fish' ? 75 + 25 *
 
 export const NOTES = {
   free: 'She is yours. W or the up arrow to go, A and D to turn.',
+  levers: 'She is yours. The right lever is the engine and stays where you leave it. The left one turns her.',
   bump: ['Tomas: "That was there before you."', 'Tomas: "She has survived worse. Your aunt, for example."', 'Tomas: "Paint is cheap. Go slower."', 'Tomas: "Again? Now it is personal."'],
   hit: { rock: 'You scraped a rock.', log: 'You hit a floating log.', crate: 'You hit a lost crate.' },
   hurt: { rock: ' The tank leaks: some of your fuel is gone.', log: ' The propeller is bent: she is slower until she is home.', crate: '' },

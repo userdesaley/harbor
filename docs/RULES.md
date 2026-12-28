@@ -315,7 +315,7 @@ In a separate builder's test, well-placed buildings paid for themselves in about
 - Stage 4 is the longest stage and brings little that is new.
 - A second tug never pays for itself.
 - The Grand Harbor has not been balance-tested.
-- Speed on a real graphics card, sound and touch control have not been tested by a person.
+- Speed on a real graphics card and sound have not been tested by a person. Touch control was tested with simulated fingers only.
 
 ## 18. Questions for the reviewer
 

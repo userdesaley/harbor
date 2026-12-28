@@ -22,11 +22,14 @@ export function todayBox(ui) {
   if (idle.length) left.push(go(idle.length === 1 ? `${idle[0].name} has no orders.` : `${idle.length} boats have no orders.`, () => ui.showIdle()));
   if (jobs) left.push(go(K.offers[0].aim && jobs > 1 ? `${jobs} clients ask, choose one.` : `${many(jobs, 'contract')} on offer.`, () => ui.openDrawer('contracts')));
   const W = sim.s.wish; if (W && !W.pick && W.list.length) left.push(go('The town has wishes, choose one.', () => ui.openDrawer('locals')));
+  // On a phone more than two reminders would take a quarter of the screen: they stand at the end of the page, and the line above the button leads there.
+  const lots = ui.small && left.length > 2, show = () => ui.$dialog.querySelector('.t-left')?.scrollIntoView({ block: 'end', behavior: ui.app.settings.reduce ? 'auto' : 'smooth' });
   return [
     h('header', { class: 't-head', key: 'head' }, h('h1', null, `Day ${T.day}`), h('div', { class: 't-past' }, yesterday(T.yesterday, ui.todayState.past)), aim(ui)),
     h('div', { class: `t-body${big ? '' : ' one'}`, key: 'body' }, sky(sim, T), !big && spoken(ui, T),
-      big && T.flag && vivian(ui, T), sea(ui, T), big && h('div', { class: 't-side', key: 'side' }, guests(ui, T), spoken(ui, T))),
-    h('footer', { class: 't-foot', key: 'foot' }, h('p', null, left.length ? left.flatMap((x, i) => i ? [' ', x] : [x]) : 'Nothing else to decide now.'), ui.btn(early ? 'Start the day' : 'Go on', () => ui.endToday(early), { cls: 'main', key: 'go' })),
+      big && T.flag && vivian(ui, T), sea(ui, T), big && h('div', { class: 't-side', key: 'side' }, guests(ui, T), spoken(ui, T)),
+      lots && h('ul', { class: 't-left', key: 'left' }, left.map((x, i) => h('li', { key: `l${i}` }, x)))),
+    h('footer', { class: 't-foot', key: 'foot' }, h('p', null, lots ? h('button', { type: 'button', class: 'link', key: 'more', onclick: show }, `${left.length} things are still open.`) : left.length ? left.flatMap((x, i) => i ? [' ', x] : [x]) : 'Nothing else to decide now.'), ui.btn(early ? 'Start the day' : 'Go on', () => ui.endToday(early), { cls: 'main', key: 'go' })),
   ];
 }
 

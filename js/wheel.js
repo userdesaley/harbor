@@ -40,6 +40,8 @@ export class Wheel {
   ride() { const { app } = this; if (!this.H) return; app.cam.stop(); app.following = false; app.riding = true; app.cam.ride(() => this.H && this.eye()); app.cam.look.dist = 2.3; app.ui.dirty = true; }
   // The camera turns a little later than the boat, and stands still while she backs out.
   eye() { const p = this.app.fleet.pose(this.app.sim.helm?.boat); if (!p) return null; const o = this.pose; o.x = p.x; o.z = p.z; o.y = 0; return o; }
+  // The levers in the middle: when the phone is put away nobody holds them.
+  rest() { this.pads.go = this.pads.turn = 0; this.app.ui.dirty = true; }
   stop() { this.H = this.T = null; this.group.visible = false; this.app.stopFollow(); }
   // A tug comes, takes her on a rope and brings her in. skip: straight to the dock.
   tow() {
@@ -51,6 +53,7 @@ export class Wheel {
 
   update(dt) {
     const { app } = this, { sim } = app; this.time += dt;
+    if (this.H && app.ui.finger && app.riding && !app.cam.pointers.size) { const L = app.cam.look, k = Math.exp(-dt * 1.8); L.yaw *= k; L.pitch *= k; }          // a finger that looked around lets go: the view goes back behind the boat
     if (!this.H) return; if (!sim.helm) return this.stop();                          // another harbor was loaded
     if (!sim.speed || app.ui.dialogOpen()) return;
     if (this.T) {
@@ -65,8 +68,8 @@ export class Wheel {
     const q = sim.helm.pose; q.x = H.x; q.z = H.z; q.h = H.h; q.v = H.v;
     const o = this.pose, d = Math.atan2(Math.sin(H.h - o.h), Math.cos(H.h - o.h)); o.h += d * (1 - Math.exp(-dt * (H.phase === 'launch' ? 1.6 : 3.2)));
     if (ev === 'ring' || ev === 'full') app.play('find');
-    if (ev === 'full') app.ui.toast('The net is full. Bring her home.'); else if (ev === 'free') app.ui.toast(NOTES.free); else if (ev === 'dry') { app.play('error'); app.ui.toast(NOTES.dry, true); }
-    else if (ev === 'bump') { app.play('error'); this.bump = (this.bump + 1) % NOTES.bump.length; app.ui.toast(H.struck ? `${NOTES.hit[H.struck]}${this.own ? `${NOTES.hurt[H.struck]} You will be paid less for this trip.` : ''}` : NOTES.bump[this.bump], true); }
+    if (ev === 'full') app.ui.toast('The net is full. Bring her home.'); else if (ev === 'free') app.ui.toast(app.ui.finger ? NOTES.levers : NOTES.free); else if (ev === 'dry') { app.play('error'); app.ui.toast(NOTES.dry, true); }
+    else if (ev === 'bump') { app.play('error'); app.phone?.buzz(60); this.bump = (this.bump + 1) % NOTES.bump.length; app.ui.toast(H.struck ? `${NOTES.hit[H.struck]}${this.own ? `${NOTES.hurt[H.struck]} You will be paid less for this trip.` : ''}` : NOTES.bump[this.bump], true); }
     else if (ev === 'moored') app.play('horn');
     if (ev) app.ui.dirty = true;
     if (ev === 'done') { const { hearts, reached, used } = H; this.stop(); sim.land({ hearts, reached, used }); return; }
