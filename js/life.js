@@ -57,16 +57,24 @@ export class Life {
   // What boats can hit: rocks, drifting logs and lost crates. The rules know where, see hazards.js.
   wrecks() {
     const r = new Kit(), R = seeded(9); for (let i = 0; i < 7; i++) { const a = i / 7 * PI * 2, d = i ? 1.5 : 0; r.ball(i ? 1 + R() * .7 : 1.9, i % 2 ? '#6d6f6c' : '#5b5f60', Math.cos(a) * d * .85, -.5 + (i ? R() * .5 : .5), Math.sin(a) * d, { seg: 6, rings: 5, sz: 1.1 }); } for (let i = 0; i < 4; i++) r.ball(.35 + R() * .2, '#e9ece8', Math.cos(i * 1.7) * 1.2, .85, Math.sin(i * 1.7) * 1.1, { seg: 5, rings: 4 });
-    const l = new Kit(); l.cyl(.55, .46, 6.4, '#a97c50', 0, 0, -3.2, { rx: PI / 2, seg: 9 }); l.cyl(.36, .36, .06, '#d0a878', 0, 0, 3.2, { rx: PI / 2, seg: 9 }); l.rod(.12, [0, .2, 1], [.5, 1.1, 1.5], '#8a6240'); l.rod(.1, [0, .2, -1.2], [-.6, .8, -1.5], '#8a6240');
+    r.ball(3.1, '#4d5352', 0, -3.1, 0, { seg: 8, rings: 6, sz: 1.1 });          // the foot of the rock, for the trough of a storm wave
+    // Kit.cyl stands on its y, also when it is turned on its side: a trunk of length h that lies at y starts at y - h / 2.
+    const l = new Kit(), lie = (a, b, h, color, z, x = 0, y = 0) => l.cyl(a, b, h, color, x, y - h / 2, z, { rx: PI / 2, seg: 10 }); lie(.5, .42, 6.2, '#8a6440', 0); lie(.4, .4, .05, '#d0a878', 3.11); lie(.2, .2, .05, '#a97c50', 3.14); lie(.33, .33, .05, '#d0a878', -3.11); lie(.15, .15, .05, '#a97c50', -3.14);
+    for (const [a, h, z, m] of [[.5, 2.6, 1.1, .43], [1.5, 3.4, -.6, .41], [2.5, 2.2, .9, .42]]) lie(.06, .05, h, '#6b4b2f', z, Math.cos(a) * m, Math.sin(a) * m); l.rod(.12, [.1, .2, 1], [.62, .95, 1.5], '#7a5636'); l.rod(.09, [-.1, .2, -1.2], [-.6, .75, -1.6], '#7a5636');
     const c = new Kit(); c.box(2.4, 1.9, 3.2, '#d0672c', 0, -.9, 0); for (const s of [-1, 1]) for (const z of [-1.2, -.4, .4, 1.2]) c.box(.08, 1.7, .14, '#a94e1e', s * 1.2, -.8, z); c.box(2.46, .12, 3.26, '#f0ead8', 0, .92, 0); c.box(1, .02, 1, '#ffffff', 0, 1.05, 0);
     this.wreck = { rock: this.inst(r.bake(), landMaterial({}), 12, true), log: this.inst(l.bake(), landMaterial({}), 12, true), crate: this.inst(c.bake(), landMaterial({}), 12, true) };
   }
   drift(list, t, env) {
     const o = this.o, n = { rock: 0, log: 0, crate: 0 }; o.scale.setScalar(1);
     for (let i = 0; i < list.length; i++) {
-      const w = list[i], still = w.kind === 'rock', y = still ? 0 : waveHeight(w.x, w.z, t, env.amp); if (n[w.kind] > 11) continue;
-      o.position.set(w.x, y + (w.kind === 'crate' ? .1 : 0), w.z); o.rotation.set(still ? 0 : Math.sin(t * .9 + i) * .07, w.h, still ? 0 : Math.sin(t * .7 + i * 2) * .1); o.updateMatrix(); this.wreck[w.kind].setMatrixAt(n[w.kind]++, o.matrix);
+      const w = list[i], still = w.kind === 'rock'; if (n[w.kind] > 11) continue; let y = 0, pitch = 0, roll = 0;
+      if (!still) {                                                                // she lies on the wave from end to end and from side to side
+        const L = w.kind === 'log' ? 2.6 : 1.3, B = 1, S = Math.sin(w.h), C = Math.cos(w.h), at = (f, q) => waveHeight(w.x + S * f + C * q, w.z + C * f - S * q, t, env.amp), a = at(L, 0), b = at(-L, 0);
+        y = (a + b) / 2 - (w.kind === 'log' ? .08 : 0); pitch = Math.atan2(b - a, 2 * L) + Math.sin(t * .9 + i) * .02; roll = w.kind === 'log' ? Math.sin(t * .5 + i * 2) * .18 : Math.atan2(at(0, B) - at(0, -B), 2 * B) + Math.sin(t * .7 + i * 2) * .05;
+      }
+      o.position.set(w.x, y, w.z); o.rotation.set(pitch, w.h, roll, 'YXZ'); o.updateMatrix(); this.wreck[w.kind].setMatrixAt(n[w.kind]++, o.matrix);
     }
+    o.rotation.order = 'XYZ';
     for (const k in n) { const m = this.wreck[k]; m.count = n[k]; m.visible = n[k] > 0; if (n[k]) m.instanceMatrix.needsUpdate = true; }
   }
   carts() {
