@@ -29,6 +29,7 @@ Three.js and plain ES modules. There is no build step: change a file, reload the
 Change numbers in `js/data.js`, never the keys. The screen reads them from there. Change how many good trips come back (`grow`) before the pay of a trip. Event prices and the weather table are in `js/content.js`. Then run, from this folder:
 
 ```sh
+node tools/app.mjs                 # the app: every file the game loads must be listed in sw.js
 node tools/bots.mjs check          # rules, saves, refused actions, traffic
 node tools/bots.mjs 60 1,2,3 all   # days, seeds, styles: the day each tier is reached
 node tools/pairs.mjs               # what one building, boat or choice is worth

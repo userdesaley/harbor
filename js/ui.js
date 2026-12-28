@@ -995,7 +995,17 @@ export class UI {
   }
 
   /* ---------- dialogs ---------- */
-  title() { this.dialogs = [{ name: 'title', fixed: true }]; this.drawDialog(true); }
+  // The game as an app: the browser asks when it can, otherwise we say where to press.
+  canInstall() { const app = ['fullscreen', 'standalone'].some(m => matchMedia(`(display-mode: ${m})`).matches && !document.fullscreenElement) || navigator.standalone; return !app && !window.harborInstalled && (!!window.harborInstall || matchMedia('(pointer: coarse)').matches); }
+  async install() {
+    const ask = window.harborInstall; if (!ask) return this.dialog({ name: 'install' }); window.harborInstall = null; ask.prompt(); try { await ask.userChoice; } catch { /* closed */ } this.dirty = true; if (this.dialogs.length) this.drawDialog();
+  }
+  installBox() {
+    const apple = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    return [this.head('Install the game', () => this.closeDialog()), h('ol', { class: 'howto', key: 'how' }, (apple ? ['Open this page in Safari.', 'Press the Share button, the square with an arrow.', 'Choose "Add to Home Screen", then Add.'] : ['Open the menu of the browser, the three dots.', 'Choose "Install app" or "Add to Home screen".', 'Confirm. Harbor now has its own icon.']).map(t => h('li', { key: t }, t))),
+      apple && h('p', { key: 'save' }, 'On an iPhone the app starts with a new harbor. To take yours along, first choose Save a copy in Settings, then Load a copy in the app.'), h('p', { key: 'off' }, 'After the first start the game also works without internet.'), h('div', { class: 'row s-end', key: 'end' }, h('button', { class: 'main', onclick: () => this.closeDialog() }, 'Close'))];
+  }
+  title() { window.addEventListener('harbor-install', () => { if (this.dialogs.length) this.drawDialog(); }); this.dialogs = [{ name: 'title', fixed: true }]; this.drawDialog(true); }
   // A harbor saved just after six opens with the page of the morning, which says all that the other page would.
   welcome() { const six = this.sim.s.now % 1440 >= 360 && this.sim.s.now % 1440 < 370 && !this.sim.s.hands && this.stored('harbor-today') !== 'ask'; if (six) { this.app.setSpeed(1); this.openToday(); } else this.dialog({ name: 'welcome' }); }
   // The page of the morning. It opens by itself at 06:00 unless the player asked it not to; the clock stands still while any dialog is open.
@@ -1018,7 +1028,7 @@ export class UI {
     const others = ['scene', 'wheel', 'bar', 'chip', 'alerts', 'inspector', 'drawer', 'strip', 'nav']; for (const n of others) this[`$${n}`].inert = !!d;
     el.hidden = !d; if (!d) return;
     el.className = `ui dlg-${d.name}`;
-    patchKids(el, [h('div', { class: 'box', key: d.name, role: 'dialog', 'aria-modal': 'true', 'aria-label': { title: 'Harbor', fresh: 'New harbor', settings: 'Settings', welcome: 'Welcome back', tier: 'New stage', ending: 'The Grand Harbor', today: 'Today' }[d.name], tabindex: '-1', onkeydown: e => this.trap(e) }, flat([this[`${d.name}Box`](d)]))]);
+    patchKids(el, [h('div', { class: 'box', key: d.name, role: 'dialog', 'aria-modal': 'true', 'aria-label': { title: 'Harbor', fresh: 'New harbor', settings: 'Settings', welcome: 'Welcome back', install: 'Install the game', tier: 'New stage', ending: 'The Grand Harbor', today: 'Today' }[d.name], tabindex: '-1', onkeydown: e => this.trap(e) }, flat([this[`${d.name}Box`](d)]))]);
     if (fresh) { const box = el.firstChild; (box.querySelector('[data-first], .set-body button, .set-body input') || box).focus({ preventScroll: true }); }
   }
   trap(e) {
@@ -1032,7 +1042,7 @@ export class UI {
     const has = this.sim.hasSave, s = this.sim.s, note = !has && this.sim.brokenSave ? 'The saved harbor could not be read. Its text is kept, and you can start a new one.' : !has && this.stored('harbor-save-v1') ? 'This is a new game. Your old harbor cannot be continued.' : !this.app.storage ? 'This browser does not allow saving. You can play, and export your harbor from Settings.' : '';
     return [h('h1', null, 'Harbor'), h('p', { class: 'lead' }, 'One old boat, one small dock. Make it a port that is on the map.'), note && h('p', { class: 'why' }, note),
       h('div', { class: 'stack' }, has && h('button', { class: 'main big', key: 'c', 'data-first': true, onclick: () => this.app.continueGame() }, h('b', null, 'Continue'), h('span', null, `Day ${this.sim.day()}, ${D.TIERS[s.tier].name}, ${usd(s.money)}`)),
-        h('button', { class: `big${has ? '' : ' main'}`, key: 'n', 'data-first': has ? null : true, onclick: () => this.dialog({ name: 'fresh' }) }, h('b', null, 'New harbor'), h('span', null, 'Start with nothing')), this.app.keptText() && h('button', { class: 'big', key: 'k', onclick: () => this.app.openKept() }, h('b', null, 'Other harbor'), h('span', null, 'The one you put aside')), h('button', { class: 'big', key: 's', onclick: () => this.dialog({ name: 'settings' }) }, h('b', null, 'Settings'))), this.languageRow()];
+        h('button', { class: `big${has ? '' : ' main'}`, key: 'n', 'data-first': has ? null : true, onclick: () => this.dialog({ name: 'fresh' }) }, h('b', null, 'New harbor'), h('span', null, 'Start with nothing')), this.app.keptText() && h('button', { class: 'big', key: 'k', onclick: () => this.app.openKept() }, h('b', null, 'Other harbor'), h('span', null, 'The one you put aside')), this.canInstall() && h('button', { class: 'big', key: 'app', onclick: () => this.install() }, h('b', null, 'Install the game'), h('span', null, 'As an app with its own icon')), h('button', { class: 'big', key: 's', onclick: () => this.dialog({ name: 'settings' }) }, h('b', null, 'Settings'))), this.languageRow()];
   }
   languageRow() { return h('div', { class: 'field lang', key: 'lang' }, h('span', null, 'Language'), this.switcher('Language', languages, lang, l => this.setLanguage(l))); }
   // Everything on the screen is written again in the other language.
@@ -1070,7 +1080,7 @@ export class UI {
       picture: () => [h('section', { key: 'pic' }, h('h3', null, 'Picture'), row('Quality', this.switcher('Picture quality', [['auto', 'Auto'], ['low', 'Low'], ['medium', 'Medium'], ['high', 'High']], S.quality, set('quality'))), h('p', null, 'Auto keeps the game smooth on your computer.'),
         row('Text size', this.switcher('Text size', [90, 100, 115, 130].map(v => [v, `${v}%`]), S.scale, set('scale'))), flip('Reduce motion', S.reduce, set('reduce'), 'No gliding camera, lightning or sliding panels.')),
       h('section', { key: 'snd' }, h('h3', null, 'Sound'), [['master', 'All sound'], ['ambience', 'Sea and weather'], ['effects', 'Boats and buttons']].map(([k, t]) => h('div', { key: k }, this.slider(t, S[k], 0, 1, 0.05, v => v ? pct(v) : 'Off', set(k)))))],
-      play: () => h('section', { key: 'play' }, this.languageRow(), flip('Today page opens by itself', this.stored('harbor-today') !== 'ask', v => { try { app.storage?.setItem('harbor-today', v ? '' : 'ask'); } catch { this.onceNoSaving(); } }, 'Every morning at 06:00. You can always open it with the Today button.'),
+      play: () => h('section', { key: 'play' }, this.languageRow(), this.canInstall() && h('div', { class: 'row', key: 'app' }, this.btn('Install the game', () => this.install(), { key: 'inst' })), flip('Today page opens by itself', this.stored('harbor-today') !== 'ask', v => { try { app.storage?.setItem('harbor-today', v ? '' : 'ask'); } catch { this.onceNoSaving(); } }, 'Every morning at 06:00. You can always open it with the Today button.'),
         flip('Fast nights', S.fastNights, set('fastNights'), 'When there is nothing to decide, the clock runs at 4x from 22:00 to 05:30. Any key or click stops it.'), flip('Pause on urgent cards', S.autoPause, set('autoPause'), 'The clock stops when something needs you at once.'), flip('Turn the camera the other way', S.invert, set('invert'))),
       save: () => [h('section', { key: 'save' }, h('p', null, 'Your harbor is saved by itself every 15 seconds. A copy is good for another computer, or to be safe.'),
         h('div', { class: 'row', key: 'two' }, app.playing && this.btn('Save a copy', () => { this.exportFile(); this.toast('The copy is in your downloads.'); }, { key: 'f', cls: 'main' }), h('label', { class: 'file', key: 'o' }, 'Load a copy', h('input', { type: 'file', accept: '.txt,.json,text/plain', 'aria-label': 'Load a copy', onchange: e => { const f = e.target.files[0]; if (f) f.text().then(t => this.loadSave(t), () => { T.dataWhy = 'This file cannot be read.'; this.dirty = true; }); e.target.value = ''; } }))),

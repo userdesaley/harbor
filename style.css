@@ -241,3 +241,4 @@ body.small { --bar: 4.4rem; --nav: 5rem; } .small .opt { display: none !importan
 .r-line .r-fuel.neg { color: var(--red, #b0352a); }
 .route .r-line { flex-wrap: wrap; gap: 0.1rem 1rem; } .route .r-line > span { white-space: nowrap; flex: none; } .route .r-line > .dots { max-width: 100%; }
 .meter .track i { transition: width 250ms linear; }
+html { background: var(--ink); } .howto { margin: 0; padding-inline-start: 2.4rem; display: grid; gap: 0.8rem; font-size: 1.6rem; }
