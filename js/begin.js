@@ -8,12 +8,15 @@ const NELL = 'Nell Quayle';
 // Fuel (litres) and wear of the trips you sail yourself, what is in the tank on the first day, and how cheap and quick Tomas repairs.
 export const CARE = { tank: 45, fuel: { mia: 35, tour: 25, fish: 25, isle: 40 }, wear: { mia: 3, tour: 3, fish: 4, isle: 6 }, price: 0.15, minutes: 45, least: 40 };   // least: with too little money Tomas still fills her up to here
 
-/* who: a name from the cast, 'k:' and a name for a drawn face, or null for the narrator. key: the answer is remembered. */
+/* who: a name from the cast, 'k:' and a skipper's name, 'bank', 'radio', or null for the narrator. key: the answer is remembered.
+   A save may stand in the middle of a scene, so a scene never gets shorter. */
+const BANK = 'The man from the bank';
 export const SCENES = {
   start: [
     { letter: true, text: 'Your aunt Marta has left you her harbor. She has also left you her debt: $8,000. We are sorry for both.' },
-    { who: 'k:Hugo', text: 'That is the new owner?' },
-    { who: 'k:Walt', text: 'Give it a week.' },
+    { text: 'One pier, half of it missing. One boat, half of it under water. One lamp, dark. A letter has fallen off the sign above the door.' },
+    { who: 'k:Hugo Sands', text: 'That is the new owner?' },
+    { who: 'k:Walt Gannet', text: 'I give it a week.' },
     { who: 'tomas', text: 'Your aunt fed half this town once. They forgot. I did not. The boat is called Sandpiper. She floats, on good days.' },
     { who: 'vivian', key: 'vivian', text: 'Vivian Black. I own everything you can see that is not broken. I will give you $500 for the dock. That is $499 for the view and one for the boat.',
       options: [['No.', 'How sweet. I will ask again when you are hungry.'], ['Ask me again in a year.', 'In a year I will be asking the bank.']] },
@@ -32,25 +35,27 @@ export const SCENES = {
   ],
   earn: [
     { text: 'Evening. Far out, small lights pass the harbor. None of them turns in.' },
-    { who: 'tomas', text: 'They pass every night. Would you stop at a dark dock? Your aunt always kept one lamp burning. One was enough.' },
+    { who: 'tomas', text: 'They pass every night. Would you stop at a dark dock? Your aunt lit that lamp every single night, for forty-one years. I once asked her why. She said: “Somebody has to.”' },
     { who: 'tomas', text: 'And hear that hull creak? Every trip wears her down, and a worn boat breaks at sea. Press Repair. I do the work, you pay for the wood.' },
   ],
   lamp: [
     { text: 'The lamp flickers, goes out, and then stays on. It is the only light on the quay.' },
-    { who: 'k:Second Wind', name: 'A voice on the radio', text: 'Hello? We saw a light. We thought this harbor was dead.', options: [['Not anymore.', 'Then keep it on. We are coming in.']] },
-    { who: 'k:Walt', text: 'Hugo. Look. The O is back on the sign.' },
+    { who: 'radio', name: 'A voice on the radio', text: 'Hello? We saw a light. We thought this harbor was dead.', options: [['Not anymore.', 'Then keep it on. We are coming in.']] },
+    { who: 'k:Walt Gannet', text: 'Hugo. Look. The letter is back on the sign.' },
+    { text: 'Everybody looks at the lamp. Only Tomas looks at the water.' },
   ],
   dock: [
-    { who: 'k:Hugo', text: 'Careful, Walt. It is probably rotten.' },
-    { who: 'k:Walt', text: 'It holds. Hugo, it holds! ...Is there room for my boat?' },
-    { who: 'k:Silas', name: 'The man from the bank', text: 'Nice dock. The first $1,000 is due soon. I will be honest, I did not expect to need my pen.' },
+    { who: 'k:Hugo Sands', text: 'Careful, Walt. It is probably rotten.' },
+    { who: 'k:Walt Gannet', text: 'It holds. Hugo, it holds! ...Is there room for my boat?' },
+    { who: 'bank', name: BANK, text: 'Nice dock. The first $1,000 is due soon. I will be honest, I did not expect to need my pen.' },
   ],
   late: [
-    { who: 'k:Silas', name: 'The man from the bank', text: 'The money was due today. I can give you three more days. Do not tell anyone I am kind.' },
+    { who: 'bank', name: BANK, text: 'The money was due today. I can give you three more days. Do not tell anyone I am kind.' },
     { who: 'vivian', text: 'I hear the bank came by. My $500 is still on the table, darling. Well. $400.' },
   ],
   bank: [
-    { who: 'k:Silas', name: 'The man from the bank', text: 'One thousand. In full. ...I need a moment. The rest comes in ten equal parts, one every morning.' },
+    { who: 'bank', name: BANK, text: 'One thousand. In full. ...I need a moment. The rest comes in ten equal parts, one every morning.' },
+    { who: 'bank', name: BANK, text: 'Did she ever tell you what the money was for? ...No. That is just like her. Forget that I asked.' },
     { who: 'tomas', text: 'They stopped laughing. Did you notice?' },
     { text: 'It is late when you come home. Two guests waited on the dock all day, and left.' },
     { who: 'tomas', text: 'You cannot be on the water and on the dock. Your aunt tried. Ask her back.' },
@@ -60,7 +65,7 @@ export const SCENES = {
   hire: [
     { text: 'Next morning you stand on the dock. For the first time, Sandpiper can leave without you.' },
     { who: 'tomas', text: 'Strange feeling, is it not? That is what a harbor is.' },
-    { who: 'k:Hugo', text: 'We, um. The town put a jar on the bar. There is $2,500 in it. For the harbor. Do not thank us, it is embarrassing.' },
+    { who: 'k:Hugo Sands', text: 'We, um. The town put a jar on the bar. There is $2,500 in it. For the harbor. Do not thank us, it is embarrassing.' },
   ],
 };
 

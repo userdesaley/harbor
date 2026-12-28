@@ -11,6 +11,7 @@ import { flat, h, portrait, icon, patchKids, clamp, pct, plus, range, many, list
 import { todayBox } from './today.js';
 import { lang, languages, setLang, tr } from './lang.js';
 import { installed, lever } from './phone.js';
+import { fetchFaces } from './faces.js';
 
 // What a building does for the whole harbor. What it does for the dock in front of it is in C.FRONT_TEXT.
 const FACTS = {
@@ -123,7 +124,7 @@ export class UI {
   listen() {
     const { sim, app } = this, on = (n, fn) => sim.on(n, fn);
     on('change', () => { this.dirty = true; }); on('speed', () => { this.dirty = true; });
-    on('reset', () => { this.queue.length = 0; this.notices.length = 0; this.confirm = this.renaming = this.forBerth = null; this.openAlert = null; this.alertOrder = []; for (const f of this.floats) f.id = null; if (app.playing) app.select(null); this.dirty = true; });
+    on('reset', () => { this.queue.length = 0; this.tale = null; this.notices.length = 0; this.confirm = this.renaming = this.forBerth = null; this.openAlert = null; this.alertOrder = []; for (const f of this.floats) f.id = null; if (app.playing) app.select(null); this.dirty = true; });
     on('arrive', e => {
       const b = e.own && e.pay > 0 && sim.boat(e.id); if (!b) return;                  // without pay the rules send their own notice
       this.float(e.id, plus(e.pay));
@@ -133,7 +134,7 @@ export class UI {
     });
     on('money', e => { if (e.visitor && e.amount > 0) this.float(e.visitor, plus(e.amount)); });
     on('notice', e => this.notice({ text: e.text, kind: e.kind, at: e.at }));
-    on('word', e => this.notice({ key: `word-${e.face || 'news'}`, kind: 'word', face: e.face, who: e.name, text: e.text, life: 16, intro: e.intro, go: () => INTRO_GO[e.intro]?.(this) }));
+    on('word', e => e.story && this.tale ? this.queue.push(...e.lines) : this.notice({ key: `word-${e.face || 'news'}`, kind: 'word', face: e.face, who: e.name, text: e.text, life: 16, intro: e.intro, go: () => INTRO_GO[e.intro]?.(this) }));
     on('found', e => this.notice({ kind: 'good', art: e.key, who: `New: ${e.label}`, text: e.text, life: 14, go: () => { this.openDrawer('locals'); this.localTab = 'finds'; this.find = e.key; this.dirty = true; } }));
     on('sight', e => this.notice({ key: 'sight', kind: 'good', art: e.kind, text: C.SIGHTS[e.kind].text, life: 40, act: ['Look', () => app.lookAt()], go: () => app.lookAt() }));
     on('tip', e => this.notice({ text: e.text, kind: 'tip', key: `tip-${e.key}`, go: () => this.tipGo(e.key) }));
@@ -239,7 +240,7 @@ export class UI {
   }
   // The Back button of a phone. false: nothing was open.
   back() {
-    const { app } = this, d = this.dialogs.at(-1); if (d?.fixed || (!d && !app.photo && !app.placement && !this.confirm && !this.drawer && !app.selection && (app.wheel?.on || !(app.following || app.riding)))) return false;
+    const { app } = this, d = this.dialogs.at(-1); if (this.tale && !d) { this.hush(); this.render(); return true; } if (d?.fixed || (!d && !app.photo && !app.placement && !this.confirm && !this.drawer && !app.selection && (app.wheel?.on || !(app.following || app.riding)))) return false;
     this.escape(); this.render(); return true;
   }
   placing(on) { document.body.classList.toggle('placing', on); if (on) { this.drawer = null; this.hover(null); } this.held = null; this.render(); if (on) this.$strip.focus({ preventScroll: true }); }
@@ -261,6 +262,7 @@ export class UI {
     if (was !== this.tall) { this.held = null; if (this.dialogs.length) this.drawDialog(); }
   }
   begin() {
+    fetchFaces();
     while (this.dialogs.length) this.dialogs.pop();
     this.held = null; this.notices.length = 0; this.drawer = null; this.openAlert = null; this.todayDue = false; document.body.classList.remove('titled'); this.drawDialog(true); this.dirty = true;
   }
@@ -359,19 +361,27 @@ export class UI {
     return [P?.canFull && !P.isFull && this.small && B('full', 'full', 'Full screen', () => P.full(true)), B('above', 'above', 'From above', () => app.above()), B('home', 'home', 'Whole harbor', () => { app.select(null); app.home(); })];
   }
   /* ---------- the beginning: who speaks, what to do, the wheel ---------- */
-  // The line on the screen: what somebody answered, the end of a trip, or the next line of the story.
-  scene() { return this.app.playing && !this.app.photo ? this.queue[0] || this.sim.sceneLine() : null; }
+  // The line on the screen: what somebody answered, the end of a trip, a chapter that is being told, or the next line of the beginning.
+  scene() { const t = this.tale; return this.app.playing && !this.app.photo ? this.queue[0] || (t ? t.lines[t.at] : this.sim.sceneLine()) : null; }
+  // Listens to a chapter, line by line. The clock stands still meanwhile, and the last line asks.
+  hear(id) {
+    const { app, sim } = this, c = sim.s.cards.find(c => c.id === id), lines = c ? C.linesOf(sim, c) : []; if (!lines.length || this.tale) return;
+    lines.at(-1).ask = id; this.tale = { id, who: c.ctx.who, title: c.title, lines, at: 0, told: false }; this.closeDrawer(false); app.select(null); app.hold(); this.held = null; this.dirty = true;
+  }
+  hush() { if (!this.tale) return; this.tale = null; this.queue.length = 0; this.app.unhold(); this.held = null; this.dirty = true; }
   sceneNext(i = 0) {
-    const { sim } = this; if (this.queue.length) this.queue.shift();
+    const { sim, tale: t } = this; if (this.queue.length) { this.queue.shift(); if (t?.told && !this.queue.length) this.hush(); }
+    else if (t) { if (!t.lines[t.at].ask) t.at++; else { if (sim.whyNotAnswer(t.id, i)) return; t.told = true; sim.answer(t.id, i); if (!this.queue.length) this.hush(); } }
     else { const L = sim.sceneLine(); if (!L) return; const said = sim.next(i); if (said) this.queue.push({ who: L.who, name: L.name, text: said }); }
     this.app.play('click'); this.held = null; this.dirty = true; this.render();
   }
-  sceneKey(code) { const L = this.scene(); if (!L) return; const n = L.options?.length || 0, i = code.startsWith('Digit') ? +code.slice(5) - 1 : 0; if (n > 1 ? code.startsWith('Digit') && i < n : !code.startsWith('Digit')) this.sceneNext(i); }
+  sceneKey(code) { const L = this.scene(); if (!L) return; const n = L.ask ? this.sim.cardOptions(this.sim.s.cards.find(c => c.id === L.ask)).length : L.options?.length || 0, i = code.startsWith('Digit') ? +code.slice(5) - 1 : 0; if (n > 1 ? code.startsWith('Digit') && i < n : !code.startsWith('Digit')) this.sceneNext(i); }
   speak(L) { const who = L.name || (L.who ? this.sim.faceName(L.who) : ''); this.say(`${who ? `${who}: ` : ''}${L.text}`); this.app.play(L.letter ? 'open' : L.who === 'vivian' || L.name === 'A voice on the radio' ? 'radio' : L.who ? 'word' : 'open'); }
   sceneView(L) {
-    const who = L.name || (L.who ? this.sim.faceName(L.who) : L.letter ? 'A letter' : L.title || ''), O = L.options;
-    return h('div', { class: `s-body${L.letter ? ' letter' : L.who ? '' : ' told'}`, key: L.text }, L.who && portrait(L.who), h('div', { class: 's-text' }, who && h('b', null, who), h('p', null, L.text), L.hearts !== undefined && this.hearts(L.hearts),
-      h('div', { class: 'row' }, O ? O.map((o, i) => this.btn([O.length > 1 && h('kbd', null, String(i + 1)), o[0]], () => this.sceneNext(i), { key: `o${i}`, cls: O.length === 1 ? 'main' : '' })) : this.btn('Go on', () => this.sceneNext(), { key: 'next', cls: 'main', title: 'Space' }))));
+    const { sim, tale: t } = this, who = L.name || (L.who ? sim.faceName(L.who) : L.letter ? 'A letter' : L.title || ''), O = L.options, face = L.who || (L.letter ? L.face : t?.who), c = L.ask && sim.s.cards.find(c => c.id === L.ask);
+    return h('div', { class: `s-body${L.letter ? ' letter' : L.who ? '' : ' told'}`, key: L.text }, face && portrait(face), h('div', { class: 's-text' }, who && h('b', null, who), h('p', null, L.text), L.hearts !== undefined && this.hearts(L.hearts),
+      c ? h('div', { class: 'asks' }, sim.cardOptions(c).map((o, i) => { const why = sim.whyNotAnswer(c.id, i); return h('div', { key: `o${i}` }, this.btn([h('b', null, o.label, o.cost ? `, ${usd(o.cost)}` : ''), o.note && h('span', null, o.note)], () => this.sceneNext(i), { why, cls: 'opt-b' }), this.why(why)); }), this.btn('Later', () => this.hush(), { key: 'later', cls: 'later', title: 'They come back another day' }))
+      : h('div', { class: 'row' }, O ? O.map((o, i) => this.btn([O.length > 1 && h('kbd', null, String(i + 1)), o[0]], () => this.sceneNext(i), { key: `o${i}`, cls: O.length === 1 ? 'main' : '' })) : this.btn('Go on', () => this.sceneNext(), { key: 'next', cls: 'main', title: 'Space' }))));
   }
   hearts(n) { return h('span', { class: 'hearts', role: 'img', 'aria-label': `${n} of 3 hearts` }, [0, 1, 2].map(i => h('i', { key: `h${i}`, class: i < n ? 'on' : '' }, '\u2665'))); }
   // What the boat waits for at the dock, with the time it ends.
@@ -457,7 +467,7 @@ export class UI {
       h('button', { class: 'a-head', 'aria-expanded': String(open), onclick: () => {
         if (!canOpen) { this.drawer = null; app.select(null); this.openAlert = c.id; } else this.openAlert = open ? '' : c.id;
         if (!open && c.at) this.goAt(c.at, false); this.dirty = true; } }, who && !open ? portrait(who, 'small') : icon(urgent ? 'warn' : 'ask'), h('b', null, c.title), h('span', null, hm(left))),
-      open && h('div', { class: 'a-body' }, h('p', { class: who ? 'says' : '' }, who && portrait(who), h('span', null, who && h('b', null, sim.faceName(who)), c.text)), sim.cardOptions(c).map((o, i) => {
+      open && h('div', { class: 'a-body' }, h('p', { class: who ? 'says' : '' }, who && portrait(who), h('span', null, who && h('b', null, sim.faceName(who)), c.text)), c.key === 'tale' ? this.btn('Hear them out', () => this.hear(c.id), { key: 'hear', cls: 'main' }) : sim.cardOptions(c).map((o, i) => {
         const why = sim.whyNotAnswer(c.id, i);
         return h('div', { key: `o${i}` }, this.btn([h('b', null, o.label, o.cost ? `, ${usd(o.cost)}` : ''), o.note && h('span', null, o.note)], () => { sim.answer(c.id, i); }, { why, cls: `opt-b${i === c.fallback ? ' fall' : ''}` }), this.why(why));
       }), h('p', { class: 'fine' }, urgent && app.autoSpeed > 0 && !sim.speed && 'The clock waits for your answer. ', c.key === 'tale' ? 'No hurry. Without an answer they come back another day.' : c.key === 'moment' || c.key === 'rare' ? 'If you do nothing, the moment passes.' : `If you do nothing: ${lower(c.options[c.fallback]?.label || 'nothing happens')}.`)),
@@ -877,11 +887,11 @@ export class UI {
     const { sim, app } = this, s = sim.s, sight = s.sight, all = Object.keys(C.CAST), tale = k => s.cards.find(c => c.key === 'tale' && c.ctx.who === k), told = k => s.people[k]?.picks.length || 0, ends = k => told(k) === C.CAST[k].tale.length;
     const met = all.filter(k => told(k) || tale(k)).sort((a, b) => !!tale(b) - !!tale(a) || ends(a) - ends(b)), hidden = all.length - met.length;
     return [this.wishCard(), sight && h('div', { class: 'spot', key: 'spot' }, h('i', { class: 'art', art: sight.kind }), h('p', null, C.SIGHTS[sight.kind].text), this.btn('Look', () => app.lookAt(), { cls: 'main' })),
-      h('h3', { key: 'ph' }, 'People ', h('small', null, 'Finish a story, and a friend helps your harbor for good.')), h('div', { class: 'people', key: 'people' }, met.map(k => {
-        const T = C.CAST[k], n = told(k), len = T.tale.length, card = tale(k);
+      h('h3', { key: 'ph' }, 'People ', h('small', null, 'Hear four chapters, and a friend helps your harbor for good.')), h('div', { class: 'people', key: 'people' }, met.map(k => {
+        const T = C.CAST[k], n = told(k), len = T.tale.length, card = tale(k), helps = ends(k) || n > 3;
         return h('div', { class: `card local${ends(k) ? ' done' : ''}`, key: k, title: ends(k) ? T.end : T.about }, portrait(k), h('div', null, h('b', null, T.name), h('p', { class: 'role' }, T.role),
           h('div', { class: 'pips', role: 'img', 'aria-label': `Chapter ${n} of ${len}` }, T.tale.map((_, i) => h('i', { class: i < n ? 'on' : '' })), h('span', null, ends(k) ? 'Friend of the harbor' : `${n} of ${len} chapters`)),
-          h('p', null, h('b', null, ends(k) ? 'Helps you: ' : 'As a friend: '), `${T.gives}.`), card && this.btn('Hear them out', () => { this.closeDrawer(false); app.select(null); this.openAlert = card.id; this.dirty = true; })));
+          h('p', null, h('b', null, helps ? 'Helps you: ' : 'As a friend: '), `${T.gives}.`), card && this.btn('Hear them out', () => this.hear(card.id))));
       }), hidden > 0 && h('div', { class: 'card local', key: 'hidden' }, portrait('?'), h('div', null, h('b', null, hidden === all.length ? 'Nobody yet' : `${hidden} more to meet`), h('p', null, 'People drop by as your harbor grows.'))))];
   }
   // Small pictures. A click on one tells its story in the line of its group.

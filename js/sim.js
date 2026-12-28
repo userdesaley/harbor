@@ -38,7 +38,7 @@ export class Sim {
     try { text = storage ? storage.getItem(SAVE_KEY) : null; } catch { /* storage blocked: start fresh */ }
     if (text) {
       const s = readSave(text);
-      if (s) { this.s = s; this.hasSave = true; }
+      if (s) { this.s = s; this.hasSave = true; this._freshWords(); }
       else { this.brokenSave = true; try { storage.setItem(BROKEN_KEY, text); } catch { /* cannot keep a copy */ } }
     }
     if (!this.s) this.newGame('standard', seed);
@@ -85,7 +85,7 @@ export class Sim {
     if (typeof text !== 'string' || !text.trim()) return 'Paste the saved text first.';
     const s = readSave(text.trim());
     if (!s) return 'This text is not a complete Harbor save.';
-    this.s = s; this.helm = null; this.words = []; this.speed = 0; this._fc = null; this.version++;
+    this.s = s; this.helm = null; this.words = []; this.speed = 0; this._fc = null; this.version++; this._freshWords();
     this.emit('reset', {}); this.emit('speed', { speed: 0 }); this.save();
     return '';
   }
@@ -264,7 +264,7 @@ export class Sim {
     return g;
   }
   // A person whose story is told is a friend of the harbor, and helps it for good.
-  friend(who) { return this.s.people[who]?.picks.length >= C.CAST[who].tale.length; }
+  friend(who) { return this.s.people[who]?.picks.length > 3; }                    // from the fourth chapter on; the fifth belongs to the old story
   // Guests in port who brought this present.
   gifts(kind) { let n = 0; for (const v of this.s.visitors) if (v.gift === kind && v.nav.st === 'berth') n++; return n; }
   seaMax(route) { return D.SEA.max * this.grows(route) + D.SEA.gift * this.gifts(route); }
@@ -1056,6 +1056,12 @@ export class Sim {
     const m = C.CARDS[key].make(this, ctx), now = this.s.now;
     return { id: this._id('q'), key, kind: m.kind || 'decision', title: m.title, text: m.text, options: m.options, fallback: m.options.length - 1, from: now, until: Math.max(now + 1, m.until || now + (m.minutes || 360)), at: m.at || null, ctx: m.ctx || {} };
   }
+  // Stories that lie open in a saved game are told in the words of today, also when the save is from an older version.
+  _freshWords() {
+    const s = this.s, rng = s.rng; for (const c of s.cards) if (['tale', 'moment', 'rare'].includes(c.key) && !C.CARDS[c.key].why?.(this, c)) {
+      const m = C.CARDS[c.key].make(this, c.ctx), n = m.options.length; if (c.key !== 'rare' || typeof C.RARE[c.ctx.what].text === 'string') { c.title = m.title; c.text = m.text; } if (n > 1 && n < 4) { c.options = m.options; c.fallback = n - 1; }
+    } s.rng = rng;
+  }
   _deal(key, ctx) { const card = this._card(key, ctx); this.s.cards.push(card); this.emit('card', { card }); return card; }
   // The answers as they stand now: some prices and counts change while a card is open.
   cardOptions(card) { const rule = C.CARDS[card.key]; return rule.live ? rule.live(this, card) : card.options; }
@@ -1636,7 +1642,7 @@ const CONTRACT = obj({ id: id('c'), kind: one('trips', 'catch'), client: str(), 
 const CTX = { shoal: ['boat'], rescue: ['boat'], wreck: ['boat'], breakdown: ['boat'], mechanic: ['boats'], tale: ['who'], moment: ['boat', 'skipper', 'what'], rare: ['what'] };
 const CARD = v => obj({ id: id('q'), key: key(C.CARDS), kind: one('urgent', 'decision'), title: str(), text: str(300), options: arr(obj({ label: str(), note: str(200), cost: range(0, 1e9) }), 3, 2), fallback: irange(0, 2), from: num, until: num, ctx: map(str(), () => true) })(v)
   && (v.at === null || map(str(), () => true)(v.at)) && v.fallback < v.options.length && (CTX[v.key] || []).every(k => k === 'boats' ? arr(str(20), 40)(v.ctx[k]) : str(20)(v.ctx[k]))
-  && (v.key !== 'tale' || (has(C.CAST, v.ctx.who) && irange(0, 3)(v.ctx.step))) && (v.key !== 'moment' || has(C.MOMENTS, v.ctx.what)) && (v.key !== 'rare' || has(C.RARE, v.ctx.what));
+  && (v.key !== 'tale' || (has(C.CAST, v.ctx.who) && !!C.CAST[v.ctx.who].tale[v.ctx.step])) && (v.key !== 'moment' || has(C.MOMENTS, v.ctx.what)) && (v.key !== 'rare' || has(C.RARE, v.ctx.what));
 const LEDGER = obj({ day: irange(1, 1e6), in: obj({ trips: num, fish: num, visitors: num, contracts: num, other: num }), out: obj({ fuel: num, repair: num, wages: num, upkeep: num, purchases: num, interest: num, other: num }) });
 const STATE = obj({
   v: one(2), seed: int, rng: int, difficulty: key(D.DIFFICULTY), now: range(0, 1e9), money: num, loan: range(0, 1e12), due: range(0, 1e12), earned: num, rep: range(0, 100), tier: irange(1, 5), nextId: irange(1, 1e9),
@@ -1648,7 +1654,7 @@ const STATE = obj({
   mods: arr(obj({ key: one('fuelprice', 'pay', 'guest', 'perk', 'thanks', 'sea'), route: nul(key(D.ROUTES)), value: range(0, 100), until: nul(num), uses: nul(irange(0, 1000)) }), 60), tally: byRoute(arr(num, 5, 1)),
   ledger: obj({ today: LEDGER, days: arr(LEDGER, 7) }), stats: obj({ trips: irange(0, 1e9), lots: range(0, 1e12), visitors: irange(0, 1e9), happy: irange(0, 1e9), big: irange(0, 1e9), turned: irange(0, 1e9), deals: irange(0, 1e9), incidents: irange(0, 1e9), contracts: irange(0, 1e9) }), guide: obj({ step: irange(0, 8), off: bool, fuel: bool, repair: bool }), service: obj({ fuel: nul(num), repair: nul(num), sea: nul(num) }),
   tips: arr(str(20), 40), lentAt: nul(num), lastEvent: num, ended: bool, log: arr(obj({ t: num, text: str(300), kind: one('info', 'good', 'bad') }), 40),
-  people: map(key(C.CAST), obj({ picks: arr(irange(0, 2), 4), next: num })), album: map(key(C.FINDS), num), sets: arr(key(C.SETS), 3), told: map(k => k === 'net' || has(C.RARE, k) || has(C.MOMENTS, k), num),
+  people: map(key(C.CAST), obj({ picks: arr(irange(0, 2), 5), next: num })), album: map(key(C.FINDS), num), sets: arr(key(C.SETS), 3), told: map(k => k === 'net' || has(C.RARE, k) || has(C.MOMENTS, k), num),
   sight: nul(obj({ kind: key(C.SIGHTS), from: num, until: num, seen: bool })), show: nul(num), lastTale: num, lastSight: num, lastRare: num,
   hands: nul(obj({ step: irange(0, 7), scene: nul(key(B0.SCENES)), line: irange(0, 9), picks: map(k => ['vivian', 'mia', 'nell'].includes(k), irange(0, 1)), trips: irange(0, 1e6), earned: num, due: num, late: bool, fueled: bool, mended: bool })), past: nul(obj({ vivian: irange(0, 1), mia: irange(0, 1), nell: irange(0, 1) })),
 });

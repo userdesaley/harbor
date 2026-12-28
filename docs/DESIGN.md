@@ -110,7 +110,7 @@ A new harbor starts with the first days, before anybody works for you (`js/begin
 
 ## People, sights and finds
 
-Tomas, Mia, Vivian and the others have stories told in cards. A finished story makes a friend who helps the harbor for good. Rare events and sights turn up on their own days. Fishing nets and sights fill a collection. All of it is in `js/people.js`, and Locals shows it.
+Tomas, Mia, Vivian and four others have stories in five chapters. A card says that somebody wants to talk; the chapter itself is a conversation with portraits, and the clock stands still meanwhile. After four chapters a friend helps the harbor for good. The fifth chapters belong together: they tell what happened on the night the lamp went out, and end with a letter from Aunt Marta. Rare events and sights turn up on their own days. Fishing nets and sights fill a collection. The stories are in `js/tales.js`, the rest in `js/people.js`, and Locals shows it. See [the people of Harbor](PEOPLE.md).
 
 A card with a red edge stops the clock until it is answered. All others can wait: without an answer the harmless last option is taken, or they come back another day.
 

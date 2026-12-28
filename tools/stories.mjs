@@ -2,6 +2,10 @@
 //   node tools/stories.mjs [seeds=4] [days=40]
 import { Sim, readSave } from '../js/sim.js';
 import * as C from '../js/content.js';
+import { existsSync } from 'node:fs';
+import { face } from '../js/faces.js';
+import { SCENES } from '../js/begin.js';
+const faces = who => { const f = /faces\/([\w-]+)\.webp/.exec(face(who))[1]; return f !== 'hidden' && existsSync(new URL(`../faces/${f}.webp`, import.meta.url)); };
 const bad = [], note = m => { if (!bad.includes(m)) bad.push(m); }, words = [];
 const fresh = (seed, tier = 5) => {
   const sim = new Sim({ seed }); sim.newGame('standard', seed); const s = sim.s; sim.skipGuide(); Object.assign(s, { tier, money: 1e6, rep: 50, cards: [] }); sim.buildDock('s2'); sim.advance(80); sim.buyBoat('fishing'); sim.hire(s.boats.at(-1).id, s.crew[0].id); sim.advance(500);
@@ -13,6 +17,7 @@ const play = (key, ctx, where, setup) => {
   for (let o = 0; o < 3; o++) for (const tier of [2, 5]) {
     const sim = fresh(o + 1, tier); if (ctx.boat) { const b = sim.s.boats[0]; Object.assign(ctx, { boat: b.id, skipper: b.skipper.id }); } setup?.(sim);
     const card = sim._deal(key, { ...ctx }); text(card.title, 80, where); text(card.text, 300, where); if (card.text.split(' ').length > 45) note(`${where}: long text, ${card.text.split(' ').length} words`);
+    if (key === 'tale') { const L = C.linesOf(sim, card); if (!L.length) note(`${where}: nobody speaks`); for (const l of L) { text(l.text, 300, `${where} line`); if (l.text.split(' ').length > 45) note(`${where}: long line, ${l.text.split(' ').length} words`); if (l.who && !faces(l.who)) note(`${where}: ${l.who} has no portrait`); } }
     for (const q of card.options) { text(q.label, 60, where); text(q.note, 100, where); }
     round(sim, where); if (o >= card.options.length) continue; const n = words.length, why = sim.whyNotAnswer(card.id, o); if (why) { note(`${where} answer ${o}: ${why}`); continue; }
     if (!sim.answer(card.id, o)) note(`${where} answer ${o} refused`); if (words.length !== n + 1) note(`${where} answer ${o}: no reply`); else text(words.at(-1).text, 300, `${where} reply`); round(sim, where + ' after');
@@ -28,6 +33,9 @@ for (const what in C.RARE) play('rare', { what }, `rare ${what}`);
 { const g = fresh(6), s = g.s; for (const k in C.SIGHTS) { s.sight = null; g.show(k); round(g, 'sight ' + k); if (!g.look()) note('look ' + k); } if (g.look() !== true || s.sets[0] !== 'sight') note('the sights must fill their set'); for (const k in C.FINDS) g.find(k); if (s.sets.length !== 3) note('all sets'); round(g, 'album'); s.sight = null; if (g.look()) note('look at nothing'); }
 // Saves from before the stories.
 { const g = JSON.parse(fresh(7).exportText()); for (const k of ['people', 'album', 'sets', 'told', 'sight', 'show', 'lastTale', 'lastSight', 'lastRare']) delete g[k]; const q = readSave(JSON.stringify(g)); if (!q || !q.people) note('an old save must load'); }
+// The beginning, and every skipper one can hire: somebody with a face.
+for (const [k, lines] of Object.entries(SCENES)) for (const l of lines) if (l.who && !faces(l.who)) note(`${k}: ${l.who} has no portrait`);
+for (const n of C.SKIPPER_NAMES) if (!faces('k:' + n)) note(`skipper ${n} has no portrait`);
 console.log(`${words.length} answers played. ${bad.length ? 'PROBLEMS\n' + bad.join('\n') : 'All texts, answers and saves are fine.'}`); if (bad.length) process.exitCode = 1;
 
 // Pacing with the ordinary bot.

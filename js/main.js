@@ -74,6 +74,7 @@ async function start() {
 
   // --- the picture
   let world, fleet, audio;
+  try { await (await import('./bodies.js')).loadBodies(); } catch (e) { console.error('Harbor: the people could not be loaded.', e); }      // without them nobody walks there, but the game works
   try { world = new W.World(scene, renderer); await world.init((k, text) => progress(0.1 + 0.65 * k, text || 'Building the harbor')); }
   catch (e) { console.error('Harbor: the scenery could not start.', e); broken.push('scenery'); world = noWorld(THREE, layout); plainScene(THREE, scene); }
   progress(0.78, 'Launching the boats');

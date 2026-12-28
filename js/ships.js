@@ -1,4 +1,5 @@
 // The eight vessel classes. Each is one baked geometry: bow at +z, waterline at y = 0, port side at +x.
+import { HUE, MAN, SHOW, WOMAN, bodies, pieces } from './bodies.js';
 import * as THREE from 'three';
 import { Baker, Quads, shared, unit } from './gfx.js';
 import { HULLS } from './layout.js';
@@ -125,13 +126,11 @@ function rail(b, pts, h = 0.95, { bars = 2, r = 0.035, color = WHITE, posts = tr
   });
 }
 const sides = f => { f(-1); f(1); };
-function person(b, x, y, z, shirt, seated) {
-  const h = y + (seated ? 0.06 : 0.86), SKIN = '#c08a68', o = { seg: 5 };
-  b.cyl(0.17, 0.13, 0.46, shirt, x, h + 0.04, z, { seg: 7, sz: 0.65 }); b.ball(0.17, shirt, x, h + 0.5, z, { seg: 7, rings: 4, sy: 0.4, sz: 0.65 }); b.cyl(0.05, 0.05, 0.14, SKIN, x, h + 0.52, z, o); b.ball(0.1, SKIN, x, h + 0.75, z + 0.01, { seg: 7, rings: 5, sy: 1.2 }); b.ball(0.106, '#3a2b20', x, h + 0.79, z - 0.02, { seg: 7, rings: 4 });
-  sides(s => {
-    b.rod(0.045, [x + s * 0.19, h + 0.5, z], [x + s * 0.24, h + 0.24, z + 0.1], shirt); b.rod(0.035, [x + s * 0.24, h + 0.24, z + 0.1], [x + s * 0.18, h + 0.2, z + 0.36], SKIN);
-    if (seated) { b.rod(0.075, [x + s * 0.09, h + 0.03, z], [x + s * 0.1, h + 0.03, z + 0.44], DARK); b.rod(0.055, [x + s * 0.1, h + 0.03, z + 0.44], [x + s * 0.1, h - 0.42, z + 0.5], DARK); } else b.cyl(0.085, 0.055, 0.88, DARK, x + s * 0.09, y, z, o);
-  });
+// Somebody on board, looking at the bow; y is the deck, or the seat. The figures are those that walk along the quay, see bodies.js.
+const LOOKS = [['#c08a68', '#3a2b20', '#26313d'], ['#8a5a3c', '#191310', '#2b2d30'], ['#d0a07e', '#7a5230', '#4a3b2a']];
+function person(b, x, y, z, shirt, seated, kind = MAN, look = 0) {
+  const B = bodies()[kind]; if (!B) return; const [skin, hair, legs] = LOOKS[look], color = { [HUE.SHIRT]: shirt, [HUE.SLEEVE]: shirt, [HUE.LEGS]: legs, [HUE.SKIN]: skin, [HUE.HAIR]: hair, [HUE.SHOE]: '#221d1a', [HUE.DARK]: '#120e0c', [HUE.WHITE]: '#d8d2c8', [HUE.LIPS]: '#94584a' };
+  for (const p of pieces(B, seated ? { sit: 0.46, legs: [1.42, 1.35], arms: [[0.55, 0.85], [0.75, 0.7]] } : { arms: [[0.42, 0.95], [0.5, 0.8]], legs: [[0.06, 0.02], [-0.05, 0.04]] }, kind === WOMAN ? [SHOW.ALWAYS, SHOW.LONG] : [SHOW.ALWAYS])) b.add(p.geo, color[p.hue] || shirt, x, seated ? y - 0.36 : y, z);
 }
 // Small gear: cleats for the mooring lines, whip aerials, a coil of rope, and an anchor in its place at both sides of the bow.
 const cleat = (b, x, y, z) => { b.box(0.1, 0.1, 0.12, DARK, x, y, z); b.box(0.09, 0.06, 0.36, DARK, x, y + 0.1, z); };
@@ -177,7 +176,7 @@ const BUILD = {
     b.add(new THREE.SphereGeometry(1, 10, 5, 0, Math.PI, 0, Math.PI / 2), WHITE, 0, 1.5, -1.95, { sx: 1.02, sy: 0.8, sz: 0.95, paint: 1 });
     sides(s => { b.box(0.2, 0.32, 2.7, WHITE, s * 1.12, 1.0, -3.45); b.box(0.5, 0.35, 2.4, TEAK, s * 0.8, 0.66, -3.4); });
     b.box(0.22, 0.8, 0.22, WHITE, 0, 0.7, -4.1); b.add(new THREE.TorusGeometry(0.42, 0.03, 4, 12), STEEL, 0, 1.55, -4.24);
-    person(b, 0.1, 0.72, -4.7, '#b0453a', false);
+    person(b, 0.1, 0.72, -4.7, '#b0453a', false, WOMAN, 2);
     // Mast, boom with the furled mainsail under its cover, furled jib on the forestay, standing rigging.
     b.cyl(0.07, 0.1, 12.4, OFF, 0, 1.4, 0.9, { seg: 6 }); sides(s => { b.rod(0.03, [0, 5.4, 0.9], [s * 1.0, 5.3, 0.8], OFF, { seg: 3 }); b.rod(0.03, [0, 9.2, 0.9], [s * 0.75, 9.1, 0.8], OFF, { seg: 3 });
       b.rod(0.014, [s * 1.55, 1.2, 0.7], [s * 1.0, 5.3, 0.8], STEEL, { seg: 3 }); b.rod(0.014, [s * 1.0, 5.3, 0.8], [s * 0.75, 9.1, 0.8], STEEL, { seg: 3 }); b.rod(0.014, [s * 0.75, 9.1, 0.8], [0, 13.5, 0.9], STEEL, { seg: 3 }); });
@@ -205,7 +204,7 @@ const BUILD = {
     b.box(2.0, 0.24, 1.0, '#3f8a72', 0, 0.86, -5.2, { ry: 0.1 }); b.ball(0.2, ORANGE, 0.6, 1.2, -5.1, { seg: 6, rings: 4 }); b.ball(0.2, ORANGE, -0.4, 1.2, -5.3, { seg: 6, rings: 4 });
     // Catch boxes, hatch, crewman.
     b.box(1.5, 0.35, 1.3, OFF, 0, 0.85, -1.5); for (const [x, z, k, c] of [[-1.4, -1.0, 0, '#3b7fa8'], [-1.4, -1.0, 1, ORANGE], [-1.35, -2.0, 0, '#3b7fa8'], [1.4, -0.7, 0, ORANGE], [1.4, -1.5, 0, '#3b7fa8'], [1.4, -1.5, 1, '#3b7fa8']]) b.box(0.78, 0.34, 0.62, c, x, 0.86 + k * 0.36, z);
-    person(b, 0.95, 0.86, -2.35, YELLOW, false);
+    person(b, 0.95, 0.86, -2.35, YELLOW, false, MAN, 1);
     sides(s => { for (const z of [-3.6, 0.6]) b.add(new THREE.TorusGeometry(0.3, 0.12, 5, 8), RUBBER, s * 2.24, 0.75, z, { ry: Math.PI / 2 }); });
     rail(b, [[1.2, 2.1, 4.1], [0.75, 2.4, 5.5], [0, 2.65, 6.3], [-0.75, 2.4, 5.5], [-1.2, 2.1, 4.1]], 0.55, { bars: 1, r: 0.03 });
     b.box(0.3, 0.2, 0.16, '#fff6dc', 0, 3.75, -5.62, { glow: 1.6 });

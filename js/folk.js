@@ -1,84 +1,83 @@
-// The people of the harbor: they stroll, sit on the benches, talk and fish. One instanced mesh; the shader bends the joints and picks the clothes.
+// The people of the harbor: they stroll, sit on the benches, talk and fish. One instanced mesh for the men, one for the women and one for the children; the shader bends the joints and picks the clothes.
 import * as THREE from 'three';
+import { CHILD, HUE, MAN, SHOW, WOMAN, bodies, posed } from './bodies.js';
 import { DOCKS, PIER_Y, QUAY } from './layout.js';
-import { unit } from './gfx.js';
 import { clamp, landMaterial, seeded, smooth } from './sky.js';
-import { Kit } from './terrain.js';
 
 const PI = Math.PI, PEOPLE = 60, HOLES = [[186, 198], [-267, -257]];             // the crane and the boat on its stand
 const EARLY = [.02, .02, .03, .05, .07, .1, .13, .17];                            // how many people walk there in the beginning, by step
 const FISHING = [-24, 29, -106, 101, 186];
-const SHIRTS = ['#c8503c', '#3f7fa6', '#e6ded0', '#d9a63a', '#4d8a62', '#8b5a86', '#2f4a63', '#e08a5b', '#9fc0cc', '#7c8a94', '#efe9dc', '#39424a'];
+const SHIRTS = ['#b0483a', '#3a6f92', '#d8cfbd', '#c08f34', '#4a7a5a', '#7a5276', '#2f4a63', '#b8714c', '#8aa9b6', '#6c7a84', '#e2dbcb', '#39424a'];
+const NEAR = 42;                                                                    // from this far on the light figures do
+const SEAT = .52;                                                                  // how high the hips are when somebody sits
+const ROD = { upper: .73, lower: .98 };                                             // the arms of somebody who fishes
 
-// aMask of a part: paint 1 = shirt, glow = kind of colour (LEGS, SKIN ..), rust = joint. The colours of LEGS, SKIN and HAIR come from aLook.
-const LEGS = .1, SKIN = .2, HAIR = .3, SLEEVE = .4, SKIRT = .5, HAT = .9, GOWN = 1, LONG = 1.1, ROD = 1.2;
+// aBody of a vertex: HUE, SHOW * 16 + limb, and how far it follows the upper and the lower joint, 0..255.
 const POSE = `
-attribute vec4 aPose, aLook;                                                      // aPose: step, how much she walks, sits, gesture (1 holds a rod, 2 talks); aLook: four random numbers
-bool gown(){ return aLook.y > 0.72 && aPose.z < 0.5; }
-void turn(inout vec3 p, inout vec3 n, float y, float a){ float c = cos(a), s = sin(a); mat2 m = mat2(c, -s, s, c); p.yz = m * (p.yz - vec2(y, 0.0)) + vec2(y, 0.0); n.yz = m * n.yz; }
+attribute vec4 aBody, aPose, aLook; uniform vec4 uLeg, uArm; uniform float uKind;    // aPose: step, how much she walks, sits, gesture (1 holds a rod, 2 talks); aLook: four random numbers; uLeg, uArm: y and z of the upper and the lower joint
+bool gown(){ return aLook.y > (uKind == 1.0 ? 0.62 : 2.0) && aPose.z < 0.5; }
+void turn(inout vec3 p, inout vec3 n, vec2 at, float a){ float c = cos(a), s = sin(a); mat2 m = mat2(c, -s, s, c); p.yz = m * (p.yz - at) + at; n.yz = m * n.yz; }
 void pose(inout vec3 p, inout vec3 n){
-  int part = int(aMask.z * 10.0 + 0.5); float walk = aPose.y, sit = aPose.z, act = aPose.w, side = part % 2 == 1 ? 1.0 : -1.0, foot = aPose.x + (side > 0.0 ? 0.0 : 3.1416);
-  if (part == 9 && aLook.x > 0.28 || part == 10 && !gown() || part == 11 && aLook.y < 0.5 || part == 12 && abs(act - 1.0) > 0.1) { p = vec3(0.0, 1.2, 0.0); return; }
-  if (part >= 1 && part <= 4) {
-    if (part > 2) turn(p, n, 0.48, -mix(walk * (0.10 + 0.85 * max(0.0, cos(foot))), 1.5, sit));
-    turn(p, n, 0.90, mix(walk * (0.06 + 0.44 * sin(foot)), 1.5, sit));
-  } else if (part >= 5 && part <= 8) {
-    float talk = step(1.5, act), fish = step(0.5, act) - talk, lift = part % 2 == 1 ? 0.5 + 0.35 * sin(uTime * 1.9 + aPose.x) : 0.15;
-    if (part > 6) turn(p, n, 1.14, 0.18 + 0.30 * walk + 0.55 * sit + fish * 0.8 + talk * lift * 2.0);
-    turn(p, n, 1.43, 0.03 - walk * 0.42 * sin(foot) + 0.35 * sit + fish * 0.7 + talk * lift * 0.5);
+  int what = int(aBody.y + 0.5), show = what / 16, limb = what - show * 16; float walk = aPose.y, sit = aPose.z, act = aPose.w, side = limb % 2 == 0 ? 1.0 : -1.0, foot = aPose.x + (side > 0.0 ? 0.0 : 3.1416), w = aBody.z / 255.0, v = aBody.w / 255.0;
+  if (show == ${SHOW.HAT} && aLook.x > 0.24 || show == ${SHOW.GOWN} && !gown() || show == ${SHOW.LONG} && aLook.y < (uKind == 0.0 ? 2.0 : 0.34) || show == ${SHOW.ROD} && abs(act - 1.0) > 0.1) { p = vec3(0.0, 1.1, 0.0); return; }
+  if (gown() && aBody.x > 0.5 && aBody.x < 1.5) p -= n * 0.02;                       // bare legs are thinner than trousers
+  if (limb == 1 || limb == 2) {
+    turn(p, n, uLeg.zw, -v * mix(walk * (0.10 + 0.85 * max(0.0, cos(foot))), 1.5, sit));
+    turn(p, n, uLeg.xy, w * mix(walk * (0.06 + 0.44 * sin(foot)), 1.5, sit));
+  } else if (limb > 2) {
+    float talk = step(1.5, act), fish = step(0.5, act) - talk, lift = side > 0.0 ? 0.5 + 0.35 * sin(uTime * 1.9 + aPose.x) : 0.15;
+    turn(p, n, uArm.zw, v * (0.18 + 0.30 * walk + 0.75 * sit + fish * 0.8 + talk * lift * 2.0));
+    turn(p, n, uArm.xy, w * (0.03 - walk * 0.42 * sin(foot) + 0.42 * sit + fish * 0.7 + talk * lift * 0.5));
   }
-  p.y += walk * 0.018 * cos(2.0 * aPose.x) - sit * 0.38;
+  float up = smoothstep(uLeg.x, uArm.x, p.y), a = walk * 0.08 * sin(aPose.x) * up + act * 0.03 * sin(uTime * 0.7 + aPose.x) * up; mat2 m = mat2(cos(a), -sin(a), sin(a), cos(a)); p.xz = m * p.xz; n.xz = m * n.xz;      // the shoulders swing against the legs
+  p.y += walk * 0.018 * cos(2.0 * aPose.x) - sit * (uLeg.x - ${SEAT.toFixed(2)});
 }`;
 const COLORS = `
-  const vec3 LEG[5] = vec3[5](vec3(0.035, 0.06, 0.11), vec3(0.03, 0.035, 0.04), vec3(0.28, 0.20, 0.11), vec3(0.09, 0.055, 0.035), vec3(0.20, 0.25, 0.30));
-  const vec3 LOCK[5] = vec3[5](vec3(0.02, 0.014, 0.01), vec3(0.05, 0.028, 0.015), vec3(0.24, 0.14, 0.055), vec3(0.36, 0.34, 0.31), vec3(0.14, 0.045, 0.015));
-  int hue = int(aMask.y * 10.0 + 0.5); vec3 skin = mix(vec3(0.66, 0.40, 0.27), vec3(0.12, 0.055, 0.03), aLook.z * aLook.z * aLook.z);
-  if (hue == 1) vColor.rgb = gown() ? skin : LEG[int(aLook.w * 4.99)]; else if (hue == 2 || hue == 4 && fract(aLook.x * 7.0) > 0.45) vColor.rgb = skin;
-  else if (hue == 3) vColor.rgb = LOCK[int(fract(aLook.w * 13.0) * 4.99)]; else if (hue == 5) vColor.rgb = LEG[int(aLook.w * 4.99)] * 1.3;`;
+  const vec3 LEG[5] = vec3[5](vec3(0.035, 0.06, 0.11), vec3(0.03, 0.035, 0.04), vec3(0.24, 0.17, 0.10), vec3(0.09, 0.055, 0.035), vec3(0.16, 0.20, 0.24));
+  const vec3 LOCK[5] = vec3[5](vec3(0.02, 0.014, 0.01), vec3(0.05, 0.028, 0.015), vec3(0.22, 0.13, 0.055), vec3(0.34, 0.32, 0.29), vec3(0.13, 0.042, 0.015));
+  int hue = int(aBody.x + 0.5); vec3 skin = mix(vec3(0.60, 0.34, 0.22), vec3(0.12, 0.055, 0.03), aLook.z * aLook.z * aLook.z), leg = LEG[int(aLook.w * 4.99)];
+  if (hue == ${HUE.LEGS}) vColor.rgb = gown() ? skin : leg; else if (hue == ${HUE.SKIN} || hue == ${HUE.SLEEVE} && fract(aLook.x * 7.0) > 0.55) vColor.rgb = skin; else if (hue == ${HUE.HAIR}) vColor.rgb = LOCK[int(fract(aLook.w * 13.0) * 4.99)];
+  else if (hue == ${HUE.SKIRT}) vColor.rgb = leg * 1.4; else if (hue == ${HUE.SHOE}) vColor.rgb = vec3(0.022, 0.018, 0.016); else if (hue == ${HUE.DARK}) vColor.rgb = vec3(0.012, 0.009, 0.008); else if (hue == ${HUE.WHITE}) vColor.rgb = vec3(0.62, 0.58, 0.54);
+  else if (hue == ${HUE.HAT}) vColor.rgb = vec3(0.68, 0.56, 0.32); else if (hue == ${HUE.LIPS}) vColor.rgb = skin * vec3(0.72, 0.40, 0.38); else if (hue == ${HUE.ROD}) vColor.rgb = vec3(0.10, 0.07, 0.035);`;
 
-// A limb from rings [y, half width, half depth, x, z], listed from the bottom up.
-function limb(k, rings, color, seg, o) {
-  const p = [], n = [], ix = [], m = rings.length;
-  rings.forEach(([y, rx, rz = rx, x = 0, z = 0], j) => {
-    const a = rings[Math.max(0, j - 1)], b = rings[Math.min(m - 1, j + 1)], lean = (a[1] - b[1]) / Math.max(b[0] - a[0], .01);
-    for (let i = 0; i < seg; i++) { const t = (i + .5) / seg * PI * 2, c = Math.cos(t), s = Math.sin(t); p.push(x + c * rx, y, z + s * rz); n.push(...unit(c, lean, s)); if (!j) continue; const A = (j - 1) * seg + i, B = (j - 1) * seg + (i + 1) % seg; if (rings[j - 1][1]) ix.push(A, A + seg, B); if (rx) ix.push(B, A + seg, B + seg); }
-  });
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(n, 3)); g.setIndex(ix); k.add(g, color, 0, 0, 0, o);
+// Rings one above the other: [y, half width, half depth, z].
+function rings(list, seg, hue, show, out) {
+  const { pos, nor, body, index } = out, k = pos.length / 3; list.forEach(([y, rx, rz, z = 0], j) => { for (let i = 0; i < seg; i++) { const t = i / seg * PI * 2, c = Math.cos(t), s = Math.sin(t); pos.push(c * rx, y, z + s * rz); nor.push(c * .9, .43, s * .9); body.push(hue, show * 16, 0, 0); if (!j) continue; const a = k + (j - 1) * seg + i, b = k + (j - 1) * seg + (i + 1) % seg; index.push(a, a + seg, b, b, a + seg, b + seg); } });
 }
-// 1.8 m tall, looks along +z.
-function body() {
-  const k = new Kit(), W = '#ffffff';
-  for (const s of [-1, 1]) {
-    const q = s > 0 ? 0 : .1, x = s * .095, a = s * .235;
-    limb(k, [[.46, .058, .062, x], [.88, .085, .095, x * .95]], W, 5, { glow: LEGS, rust: .1 + q }); limb(k, [[.07, .045, .05, x, -.01], [.50, .058, .062, x]], W, 5, { glow: LEGS, rust: .3 + q }); k.box(.095, .08, .26, '#2a2522', x, 0, .04, { rust: .3 + q });
-    limb(k, [[1.13, .040, .045, a], [1.42, .052, .058, s * .205], [1.475, 0, 0, s * .18]], W, 4, { paint: 1, rust: .5 + q }); limb(k, [[.90, .028, .03, s * .24], [1.15, .040, .043, a]], W, 4, { paint: 1, glow: SLEEVE, rust: .7 + q }); limb(k, [[.79, 0, 0, s * .235, .015], [.91, .036, .032, s * .24]], W, 4, { glow: SKIN, rust: .7 + q });
-  }
-  limb(k, [[.82, .13, .10], [1, .145, .108]], W, 6, { glow: LEGS }); limb(k, [[.96, .152, .114], [1.30, .186, .122], [1.44, .172, .095], [1.50, .06, .055]], W, 6, { paint: 1 });
-  limb(k, [[1.46, .048, .05], [1.56, .050, .056, 0, .01], [1.63, .080, .093, 0, .015], [1.73, .083, .096, 0, .01]], W, 6, { glow: SKIN }); limb(k, [[1.60, .068, .058, 0, -.045], [1.70, .096, .100, 0, -.018], [1.78, .078, .088, 0, -.004], [1.815, 0]], W, 6, { glow: HAIR });
-  limb(k, [[1.42, .075, .04, 0, -.075], [1.64, .098, .07, 0, -.048]], W, 5, { glow: HAIR, rust: LONG }); limb(k, [[1.735, .17, .18, 0, .01], [1.75, .10, .11], [1.85, .083, .092], [1.86, 0]], '#d8c79a', 7, { rust: HAT }); limb(k, [[.48, .215, .19], [.80, .168, .13], [1.0, .146, .11]], W, 7, { glow: SKIRT, rust: GOWN });
-  k.rod(.013, [.24, 1.16, .34], [.2, 2.6, 3.1], '#5a4a36', { seg: 3, rust: ROD }); return k.bake();
+// The mesh of one kind, with the hat and the rod that some of them carry.
+function geometry(B) {
+  const out = { pos: [...B.pos], nor: [...B.nor], body: [...B.body], index: [...B.index] }, T = B.height, z = .02;
+  rings([[T - .108, .182, .202, z], [T - .088, .094, .117, z], [T - .008, .087, .108, z], [T + .016, .058, .074, z], [T + .019, .001, .001, z]], 12, HUE.HAT, SHOW.HAT, out);
+  const f = posed(B, { arms: [ROD.upper, ROD.lower] }).pos, h = [0, 0, 0]; let n = 0; for (let i = 0; i < B.n; i++) if ((B.body[i * 4 + 1] & 15) === 4 && B.body[i * 4] === HUE.SKIN) { for (let k = 0; k < 3; k++) h[k] += f[i * 3 + k]; n++; }
+  const c = h.map(q => q / n), a = [c[0] + .01, c[1] - .16, c[2] - .16], b = [c[0] - .05, c[1] + 1.42, c[2] + 2.75], k = out.pos.length / 3; for (const [q, r] of [[a, .014], [b, .005]]) for (let i = 0; i < 3; i++) { const t = i / 3 * PI * 2; out.pos.push(q[0] + Math.cos(t) * r, q[1] + Math.sin(t) * r, q[2]); out.nor.push(Math.cos(t), Math.sin(t), 0); out.body.push(HUE.ROD, SHOW.ROD * 16, 0, 0); } for (let i = 0; i < 3; i++) { const j = (i + 1) % 3; out.index.push(k + i, k + 3 + i, k + j, k + j, k + 3 + i, k + 3 + j); }
+  const g = new THREE.BufferGeometry(), N = out.pos.length / 3, mask = new Float32Array(N * 3); for (let i = 0; i < N; i++) mask[i * 3] = out.body[i * 4] === HUE.SHIRT || out.body[i * 4] === HUE.SLEEVE ? 1 : 0;
+  g.setAttribute('position', new THREE.Float32BufferAttribute(out.pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(out.nor, 3)); g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(N * 3).fill(1), 3)); g.setAttribute('aMask', new THREE.BufferAttribute(mask, 3)); g.setAttribute('aBody', new THREE.BufferAttribute(new Uint8Array(out.body), 4)); g.setIndex(out.index); return g;
 }
-function cloth() {
+const joints = (B, kind) => ({ uLeg: { value: new THREE.Vector4(...B.hip, ...B.knee) }, uArm: { value: new THREE.Vector4(...B.shoulder, ...B.elbow) }, uKind: { value: kind } });
+function cloth(J) {
   const m = landMaterial({ tint: true }), base = m.onBeforeCompile;
-  m.onBeforeCompile = s => { base(s); s.vertexShader = s.vertexShader.replace('varying vec3 vMask,', `${POSE.trim()}\nvarying vec3 vMask,`).replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\nvec3 posed = position; pose(posed, objectNormal);')
+  m.onBeforeCompile = s => { base(s); Object.assign(s.uniforms, J); s.vertexShader = s.vertexShader.replace('varying vec3 vMask,', `${POSE.trim()}\nvarying vec3 vMask,`).replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\nvec3 posed = position; pose(posed, objectNormal);')
     .replace('#include <begin_vertex>', '#include <begin_vertex>\ntransformed = posed;').replace('#include <project_vertex>', `#include <project_vertex>\nvMask.yz = vec2(0.0); ${COLORS}`); };
   m.customProgramCacheKey = () => 'harbor-folk'; return m;
 }
-function shade() {
+function shade(J) {
   const m = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking });
-  m.onBeforeCompile = s => { s.uniforms.uTime = { value: 0 }; s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nattribute vec3 aMask; uniform float uTime;${POSE}`).replace('#include <begin_vertex>', '#include <begin_vertex>\nvec3 aside = vec3(0.0); pose(transformed, aside);'); };
+  m.onBeforeCompile = s => { s.uniforms.uTime = { value: 0 }; Object.assign(s.uniforms, J); s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nuniform float uTime;${POSE}`).replace('#include <begin_vertex>', '#include <begin_vertex>\nvec3 aside = vec3(0.0); pose(transformed, aside);'); };
   return m;
 }
 
 export class Folk {
   // seats: { x, y, z, yaw } of the benches.
   constructor(scene, seats) {
-    const r = seeded(61), g = body(), look = new Float32Array(PEOPLE * 4).map(r), c = new THREE.Color(); this.seats = seats; this.o = new THREE.Object3D(); this.q = 2;
-    this.pose = new THREE.InstancedBufferAttribute(new Float32Array(PEOPLE * 4), 4).setUsage(THREE.DynamicDrawUsage); g.setAttribute('aPose', this.pose); g.setAttribute('aLook', new THREE.InstancedBufferAttribute(look, 4));
-    const m = this.mesh = new THREE.InstancedMesh(g, cloth(), PEOPLE); m.customDepthMaterial = shade(); m.frustumCulled = false; m.receiveShadow = true; scene.add(m);
-    this.all = Array.from({ length: PEOPLE }, (_, i) => { m.setColorAt(i, c.set(SHIRTS[r() * SHIRTS.length | 0])); return { x: 0, y: 0, z: 0, yaw: 0, act: 0, path: null, len: 1, d: r() * 200, sp: .95 + r() * .5, size: 0, h: r() < .08 ? .62 + r() * .1 : .93 + r() * .12 }; });
+    const r = seeded(61), c = new THREE.Color(); this.seats = seats; this.o = new THREE.Object3D(); this.q = 2;
+    this.all = Array.from({ length: PEOPLE }, (_, i) => ({ x: 0, y: 0, z: 0, yaw: 0, act: 0, path: null, len: 1, d: r() * 200, sp: .95 + r() * .5, size: 0, h: .95 + r() * .1, kind: r() < .1 ? CHILD : i % 2 ? WOMAN : MAN }));
+    const list = bodies(); this.mesh = list.slice(0, 3).map((B, kind) => {
+      const g = geometry(B), low = list[kind + 3] ? geometry(list[kind + 3]) : g, mine = this.all.filter(w => w.kind === kind), J = joints(B, kind), pose = new THREE.InstancedBufferAttribute(new Float32Array(PEOPLE * 4), 4).setUsage(THREE.DynamicDrawUsage), look = new Float32Array(PEOPLE * 4); mine.forEach((w, i) => { for (let k = 0; k < 4; k++) look[i * 4 + k] = r(); });
+      const looks = new THREE.InstancedBufferAttribute(look, 4); for (const q of [g, low]) { q.setAttribute('aPose', pose); q.setAttribute('aLook', looks); }
+      const m = new THREE.InstancedMesh(low, cloth(J), PEOPLE); m.close = g; m.far = low; m.customDepthMaterial = shade(J); m.frustumCulled = false; m.receiveShadow = true; m.pose = pose; mine.forEach((w, i) => { w.at = i; m.setColorAt(i, c.set(SHIRTS[r() * SHIRTS.length | 0])); }); scene.add(m); return m;
+    });
   }
-  setQuality(q) { this.q = q; this.mesh.castShadow = q > 1; }
+  setQuality(q) { this.q = q; for (const m of this.mesh) m.castShadow = q > 1; }
 
   // Gives everyone something to do near the open docks: a third of them on the docks, the rest on the promenade.
   assign(open) {
@@ -97,19 +96,20 @@ export class Folk {
     });
   }
 
-  update(dt, env, s) {
-    const o = this.o, P = this.pose.array, share = s.hands ? EARLY[s.hands.step] : clamp(s.rep / 100, .12, 1), hurry = 1 + env.rain * .7;
-    const want = Math.round(share * PEOPLE * [.4, .75, 1][this.q] * (.35 + .65 * (1 - env.night)) * (1 - .55 * env.rain) * (env.look === 'storm' ? .3 : 1)); let n = 0;
+  // eye: where the camera is.
+  update(dt, env, s, eye) {
+    const o = this.o, share = s.hands ? EARLY[s.hands.step] : clamp(s.rep / 100, .12, 1), hurry = 1 + env.rain * .7;
+    const want = Math.round(share * PEOPLE * [.4, .75, 1][this.q] * (.35 + .65 * (1 - env.night)) * (1 - .55 * env.rain) * (env.look === 'storm' ? .3 : 1)), n = this.mesh.map(() => 0), near = n.map(() => 1e9); if (!n.length) return;
     for (let i = 0; i < PEOPLE; i++) {
-      const w = this.all[i], here = i < want && (w.path || env.rain < .3); w.size = clamp(w.size + (here ? dt : -dt) * .8 + (dt === 0 && here ? 1 : 0)); if (w.size > 0) n = i + 1;
+      const w = this.all[i], here = i < want && (w.path || env.rain < .3); w.size = clamp(w.size + (here ? dt : -dt) * .8 + (dt === 0 && here ? 1 : 0)); const m = this.mesh[w.kind], P = m.pose.array, k = w.at; if (w.size > 0) { n[w.kind] = k + 1; if (eye) near[w.kind] = Math.min(near[w.kind], Math.hypot(eye.x - w.x, eye.y - w.y, eye.z - w.z)); }
       let going = 0, foot = i;
       if (w.path) {
         w.d += dt * w.sp * hurry; const [ax, az, bx, bz] = w.path, u = w.d % (w.len * 2), back = u > w.len, at = back ? 2 * w.len - u : u, end = Math.min(at, w.len - at), round = (1 - smooth(0, .5, end)) * (at < w.len / 2 === back ? 1 : -1);          // she turns round on the last half metre
-        w.x = ax + (bx - ax) * at / w.len; w.z = az + (bz - az) * at / w.len; w.yaw = Math.atan2(bx - ax, bz - az) + (back ? PI : 0) + round * PI / 2; going = Math.min(1, .5 + end) * Math.min(1, w.sp * hurry * .75); foot = w.d * 4.2 / w.h;
+        w.x = ax + (bx - ax) * at / w.len; w.z = az + (bz - az) * at / w.len; w.yaw = Math.atan2(bx - ax, bz - az) + (back ? PI : 0) + round * PI / 2; going = Math.min(1, .5 + end) * Math.min(1, w.sp * hurry * .75); foot = w.d * 4.2 / w.h / (w.kind === CHILD ? .7 : 1);
       }
-      P[i * 4] = foot % (PI * 2); P[i * 4 + 1] = going; P[i * 4 + 2] = w.act === 3 ? 1 : 0; P[i * 4 + 3] = w.act % 3;
-      o.position.set(w.x, w.y, w.z); o.rotation.set(0, w.yaw, 0); o.scale.setScalar(w.h * w.size); o.updateMatrix(); this.mesh.setMatrixAt(i, o.matrix);
+      P[k * 4] = foot % (PI * 2); P[k * 4 + 1] = going; P[k * 4 + 2] = w.act === 3 ? 1 : 0; P[k * 4 + 3] = w.act % 3;
+      o.position.set(w.x, w.y, w.z); o.rotation.set(0, w.yaw, 0); o.scale.setScalar(w.h * w.size); o.updateMatrix(); m.setMatrixAt(k, o.matrix);
     }
-    this.mesh.count = n; this.mesh.visible = n > 0; this.mesh.instanceMatrix.needsUpdate = this.pose.needsUpdate = true;
+    this.mesh.forEach((m, i) => { m.geometry = near[i] < NEAR ? m.close : m.far; m.count = n[i]; m.visible = n[i] > 0; m.instanceMatrix.needsUpdate = m.pose.needsUpdate = true; });
   }
 }

@@ -9,11 +9,14 @@ Three.js and plain ES modules. There is no build step: change a file, reload the
 | `js/data.js` | All prices, pay, limits and tier goals |
 | `js/content.js` | Events, contracts, guide, texts, weather and traits |
 | `js/begin.js`, `js/wheel.js` | "From nothing": the first days, and you at the wheel |
-| `js/people.js` | The locals and their stories, rare events, sights, the collection |
-| `js/faces.js`, `js/sights.js` | Portraits and pictures; whale, balloon, fireworks and other sights in 3D |
+| `js/tales.js` | The people of the harbor and their stories, see [`docs/PEOPLE.md`](PEOPLE.md) |
+| `js/people.js` | How stories are dealt and answered; small moments, rare events, sights, the collection |
+| `js/faces.js`, `faces/` | Portraits, and the drawings of the collection |
+| `js/bodies.js`, `js/folk.js`, `models/people.bin` | The figures: people on the quay, on the docks and on board |
+| `js/sights.js` | Whale, balloon, fireworks and other sights in 3D |
 | `js/sim.js` | The rules and the save. Runs without a browser |
 | `js/layout.js`, `js/nav.js` | Where everything is, boat paths and harbor control |
-| `js/world.js` with `sky`, `water`, `terrain`, `country`, `plants`, `buildings`, `buoys`, `life`, `folk` | The world |
+| `js/world.js` with `sky`, `water`, `terrain`, `country`, `plants`, `buildings`, `buoys`, `life` | The world |
 | `js/fleet.js` with `ships`, `effects` | Vessels, wakes and smoke |
 | `js/today.js`, `today.css` | The page of the morning |
 | `js/phone.js`, `phone.css` | Everything for small and touch screens: levers, full screen, Back button, panels in both directions |
@@ -22,6 +25,7 @@ Three.js and plain ES modules. There is no build step: change a file, reload the
 | `js/gfx.js`, `js/waves.js` | Shared drawing helpers and the shape of the waves |
 | [`docs/DESIGN.md`](DESIGN.md) | How the game works, and why |
 | [`docs/RULES.md`](RULES.md) | All rules and numbers |
+| [`docs/PEOPLE.md`](PEOPLE.md) | The stories, the portraits and the figures, and how to make new ones |
 
 `window.harbor` holds `sim`, `world`, `fleet`, `cam` and `app` for the browser console.
 

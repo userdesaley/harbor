@@ -27,13 +27,15 @@ Your aunt left you her harbor, and also her debt. At first you pump out the boat
 - 🏗️ **Build with a plan.** A building helps the dock it stands in front of, so the place matters.
 - 🖤 **Vivian Black wants your best places.** Stand guard, let her have one, or make a deal.
 - ⛈️ **Weather that matters.** A storm costs money when it catches a boat at sea.
-- 👋 **People with stories.** Tomas, Mia, Rosa and others. Finish a story, and a friend helps your harbor for good.
+- 👋 **People with stories.** Tomas, Mia, Rosa and others. Listen to them, and a friend helps your harbor for good. And each of them knows a piece of what happened on the night the lamp went out.
 
 | | |
 |---|---|
 | ![The broken dock at the start](media/dock.jpg) | ![Vivian Black makes an offer](media/vivian.jpg) |
 | ![The page of the morning](media/today.jpg) | ![The map with the good trips](media/map.jpg) |
 | ![A storm over the harbor](media/storm.jpg) | ![The harbor in the evening](media/evening.jpg) |
+
+![The people of the harbor: Tomas, Mia, Ingrid, Henry and Odette, Bruno, Vivian, Rosa and Aunt Marta](media/people.jpg)
 
 ## Controls
 
@@ -90,7 +92,7 @@ Harbor saves by itself in your browser. To take your harbor to another device, u
 - **ויויאן בלאק** רוצה את המקומות הכי טובים שלכם. אפשר לעמוד על המשמר, לוותר לה או לעשות איתה עסקה.
 - **סערה** שתופסת סירה בים עולה ביוקר. כדאי להסתכל על התחזית.
 - **אורחים** שמקבלים את המקום שהם רוצים משלמים יותר.
-- **לאנשים יש סיפורים.** כשמסיימים סיפור, החבר החדש עוזר לנמל לתמיד.
+- **לאנשים יש סיפורים.** מי שמקשיב להם מרוויח חבר, והחבר עוזר לנמל לתמיד. וכל אחד מהם יודע חלק ממה שקרה בלילה שבו המנורה כבתה.
 
 ### מקשים חשובים
 
@@ -118,4 +120,4 @@ python -m http.server 8000
 
 Then open http://localhost:8000/. Opening `index.html` directly does not work, because browsers load game modules only from a web server.
 
-Made with [Three.js](https://threejs.org/), without a build step. For the code see [Working on Harbor](docs/DEVELOPING.md), for all rules and numbers see [the rules](docs/RULES.md).
+Made with [Three.js](https://threejs.org/), without a build step. For the code see [Working on Harbor](docs/DEVELOPING.md), for all rules and numbers see [the rules](docs/RULES.md), for the stories, portraits and figures see [the people of Harbor](docs/PEOPLE.md). The people are made from the free body of [MakeHuman](https://static.makehumancommunity.org/) (CC0).

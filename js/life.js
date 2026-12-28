@@ -126,7 +126,7 @@ export class Life {
   update(dt, env, sim, camera, renderer) {
     const s = sim.s, o = this.o, t = env.time;
     const key = s.docks.length * 16 + s.closed.length; if (key !== this.walkKey) { this.walkKey = key; this.openDocks = s.docks.filter(d => !s.closed.includes(d)); this.folk.assign(this.openDocks); this.jib.visible = this.openDocks.some(d => d[0] === 'q') || s.tier >= 3; }
-    this.folk.update(dt, env, s);
+    this.folk.update(dt, env, s, camera.position);
     // gulls
     const birds = Math.round(GULLS * (this.reduced ? .35 : 1) * [.4, .8, 1][this.q] * (1 - env.night) * (1 - .8 * env.rain)); this.flock.count = birds; this.flock.visible = birds > 0;
     for (let i = 0; i < birds; i++) { const b = this.bird[i], a = b.ph + t * b.sp, r = b.r * (1 + .3 * Math.sin(t * .07 + b.ph)); o.position.set(b.x + Math.cos(a) * r, b.y + Math.sin(t * .23 + b.ph * 2) * 4, b.z + Math.sin(a) * r); o.rotation.set(0, b.sp > 0 ? -a : PI - a, b.sp > 0 ? -.3 : .3); o.scale.setScalar(b.s * .7); o.updateMatrix(); this.flock.setMatrixAt(i, o.matrix); }

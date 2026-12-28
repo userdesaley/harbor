@@ -121,6 +121,7 @@ export class Input {
     // With the keyboard focus inside a panel the arrows scroll it and Space presses its buttons.
     const inPanel = this.byKeyboard && t !== document.body && !!t.closest?.('.ui');
     if (inPanel && code.startsWith('Arrow')) return;
+    if (ui.tale && code === 'Escape') { e.preventDefault(); ui.hush(); return; }
     if (ui.scene() && (code === 'Space' || code === 'Enter' || code.startsWith('Digit')) && !t.closest?.('button')) { e.preventDefault(); if (!e.repeat) ui.sceneKey(code); return; }
     if (code === 'Space') { if (inPanel && t.closest('button, input, select')) return; e.preventDefault(); if (!e.repeat) app.togglePause(); return; }
     this.keys.add(code); this.move();
