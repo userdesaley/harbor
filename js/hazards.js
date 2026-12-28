@@ -14,7 +14,7 @@ function lay() {
   }
 }
 // Distance to the side of the nearest hull that ever passes here, up to about two cells.
-function room(x, z) {
+export function room(x, z) {
   if (!lanes) lay(); let best = CELL; const a = Math.floor(x / CELL), b = Math.floor(z / CELL);
   for (let i = -1; i < 2; i++) for (let j = -1; j < 2; j++) { const L = lanes.get(`${a + i},${b + j}`); if (L) for (let k = 0; k < L.length; k += 3) best = Math.min(best, Math.hypot(L[k] - x, L[k + 1] - z) - L[k + 2]); }
   for (const D of Object.values(DESTS)) if (!D.off) for (const s of D.slots) best = Math.min(best, Math.hypot(s[0] - x, s[1] - z) - D.r - 7);

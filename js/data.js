@@ -117,7 +117,8 @@ export const HELM = { hearts: [-0.3, -0.2, -0.1, 0.1], storm: 0.5 };
 // Towing: a share of the price of the boat, at least so much, and how much dearer it is with an empty tank.
 export const TOW = { share: 0.04, least: 250, dry: 1.5 };
 // Service contracts: the crew refuels or repairs your boats by itself for some days, then the contract runs out. You still pay for fuel and repairs. share = of what the harbor earns in as many days, fleet = at least so much of the price of your boats, time = how long the work takes compared with doing it yourself, needs = the building that does the work.
-export const SERVICE = { tier: 2, days: 7, share: 0.035, fleet: 0.08, least: 1500, time: 0.5, needs: { fuel: 'fuel', repair: 'workshop' } };
+// The cleaning contract is a company with boats of its own: it needs no building and costs so much for each of your boats, at least cleanLeast.
+export const SERVICE = { tier: 2, days: 7, share: 0.035, fleet: 0.08, least: 1500, time: 0.5, needs: { fuel: 'fuel', repair: 'workshop', sea: null }, clean: 250, cleanLeast: 800 };
 export const LOAN = { offer: [0, 5000, 15000, 60000, 200000, 400000], cost: 1.2, parts: 10 };   // one at a time: get the offer, pay it back x cost in equal parts, one every morning
 export const SKILL = { pay: 0.03, pace: 0.02, risk: 0.9 };                 // what every skipper level above the first adds to the pay of a trip and to her speed, and the breakdowns that are left
 export const FINALE = { label: 'The Grand Harbor', stage: 300000, stages: 4, contracts: 5, minutes: 360 };

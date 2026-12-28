@@ -1,5 +1,6 @@
 // All panels, cards, tags and dialogs. Panels are described as small trees and patched into the page in place,
 // so buttons keep their focus and are never rebuilt under the pointer. Text always goes in as text, never as HTML.
+import { CLEANERS } from './cleaners.js';
 import * as D from './data.js';
 import * as L from './layout.js';
 import * as C from './content.js';
@@ -526,7 +527,7 @@ export class UI {
   send(id, route) { if (this.sim.send(id, route)) { this.app.showPath(null); this.say(`${this.sim.boat(id).name}: ${D.ROUTES[route].label}.`); } }
   skipperView(b) {
     const { sim } = this, seen = c => portrait(`k:${c.name}`, 'left'), k = b.skipper, next = [0, 0, 6, 15, 30, 50][k.level + 1], sides = c => h('ul', { class: 'sides' }, c.trait && h('li', { class: 'good', key: 'plus' }, h('b', null, `+ ${C.TRAITS[c.trait].label}`), h('span', null, C.TRAITS[c.trait].text)), c.flaw && h('li', { class: 'bad', key: 'minus' }, h('b', null, `− ${C.FLAWS[c.flaw].label}`), h('span', null, C.FLAWS[c.flaw].text)));
-    const far = D.BOATS[b.type].routes.filter(r => D.ROUTES[r].tier <= sim.s.tier).at(-1) || D.BOATS[b.type].routes[0], hits = c => h('p', { key: 'hits' }, `Hits something at sea on about ${pct(D.HIT.chance[c.level] * (D.ROUTES[far].far ? D.HIT.far : 1))} of the trips. Experience helps.`);
+    const far = D.BOATS[b.type].routes.filter(r => D.ROUTES[r].tier <= sim.s.tier).at(-1) || D.BOATS[b.type].routes[0], hits = c => h('p', { key: 'hits' }, sim.clean() ? 'Hits nothing at sea while the cleaning contract runs.' : `Hits something at sea on about ${pct(D.HIT.chance[c.level] * (D.ROUTES[far].far ? D.HIT.far : 1))} of the trips. Experience helps.`);
     return [b.mine ? h('p', { key: 'none' }, sim.steers(b) ? 'You steer her yourself. A skipper sails for you and learns with every trip.' : 'She is too big to steer alone. Hire somebody to sail her.') : [h('p', { class: 'says' }, seen(k), h('span', null, `Wage ${usd(sim.wage(b.id))} a day.`)), sides(k), hits(k)], b.mine ? null : next ? h('p', null, `Experience ${k.xp.toFixed(1)} of ${next} for level ${k.level + 1}. Each level earns ${pct(D.SKILL.pay)} more a trip.`) : h('p', null, 'Highest level reached.'),
       h('h4', null, 'For hire today'), sim.s.crew.length ? null : h('p', null, 'Nobody. New candidates come at 06:00.'),
       sim.s.crew.map(c => {
@@ -1134,10 +1135,10 @@ export class UI {
   // Which boats get a tag: trouble, the selected one, idle ones, then the nearest. Runs at most five times a second.
   chooseTags() {
     const { app, sim } = this, list = [], taken = [], size = app.settings.scale / 100;
-    if (app.playing && !app.photo && !app.placement) for (const m of sim.movers()) {
+    if (app.playing && !app.photo && !app.placement) for (const m of sim.clean() ? [...sim.movers(), ...CLEANERS] : sim.movers()) {
       const p = app.fleet.pose(m.id); if (!p || !p.vis) continue;
       const own = !!sim.boat(m.id), st = own ? sim.status(m.id) : null, on = app.selectedBoat === m.id, far = Math.hypot(p.x - app.camera.position.x, p.z - app.camera.position.z, p.y - app.camera.position.y), rank = st?.key === 'trouble' ? 0 : on ? 1 : st?.key === 'idle' ? 2 : 3;
-      if (on && app.riding) continue; if (rank === 3 && (far > 420 || (!own && far > 220))) continue; if (rank === 2 && far > 900) continue;
+      if (on && app.riding) continue; if (rank === 3 && (far > 420 || (!own && m.clean === undefined && far > 220))) continue; if (rank === 2 && far > 900) continue;
       if (!this.project(p, 1)) continue;
       const text = rank === 0 ? `${m.name}: ${lower(st.text)}` : own && !on && st.left && ['fuel', 'repair', 'turn'].includes(st.key) ? `${m.name}: ${lower(st.text)}, ${hm(st.left)}` : on ? `${m.name}${st ? `: ${lower(st.text)}` : ''}` : rank === 2 ? `${m.name}: ${st.text === 'At the dock' ? 'idle' : lower(st.text)}` : m.name;
       list.push({ id: m.id, text: tr(text), cls: rank === 0 ? 'help' : on ? 'on' : rank === 2 ? 'idle' : own ? '' : 'guest', rank, far, x: this.sx, y: this.sy, w: (text.length * 7.2 + 18) * size, h: 24 * size });

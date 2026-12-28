@@ -63,7 +63,7 @@ export class Sim {
       tally: {},                                           // income per route, today first, at most 5 days (Vivian reads it)
       marks: [noMarks(), noMarks()],                       // the best and the worst thing of today and of yesterday
       ledger: { today: emptyLedger(1), days: [] }, stats: { trips: 0, lots: 0, visitors: 0, happy: 0, big: 0, turned: 0, deals: 0, incidents: 0, contracts: 0 },
-      guide: { step: 0, off: false, fuel: false, repair: false }, service: { fuel: null, repair: null }, tips: [], lentAt: null, lastEvent: 0, ended: false, log: [],
+      guide: { step: 0, off: false, fuel: false, repair: false }, service: { fuel: null, repair: null, sea: null }, tips: [], lentAt: null, lastEvent: 0, ended: false, log: [],
       people: {}, album: {}, sets: [], told: {}, sight: null, show: null, lastTale: 0, lastSight: 0, lastRare: 0, hands: null, past: null,
     };
     const b = this._makeBoat('motorboat', 's1.0', true); b.name = 'Sandpiper'; b.condition = 80; b.livery = 0; b.nav = { st: 'berth' };
@@ -333,8 +333,10 @@ export class Sim {
   short(b, routeId) { return b.fuel < this._fuelUse(b, routeId) - 0.01; }
   towCost(b, dry = false) { return round10(Math.max(D.TOW.least, D.TOW.share * D.BOATS[b.type].price) * (dry ? D.TOW.dry : 1)); }
   // How likely she hits something out there. Good skippers see it in time.
-  hitChance(b, routeId, state = this.wx().state) { return D.HIT.chance[b.skipper.level] * (D.ROUTES[routeId].far ? D.HIT.far : 1) * (['rough', 'fog', 'storm'].includes(state) ? D.HIT.rough : 1); }
-  hazards() { const s = this.s, H = s.hands, day = this.day(), key = `${s.seed}|${day}|${H ? H.step : 9}`; if (this._hz?.key !== key) this._hz = { key, list: H && H.step < 4 ? [] : hazards(s.seed, day, H ? 3 : 8, H ? 1 : 3) }; return this._hz.list; }
+  hitChance(b, routeId, state = this.wx().state) { return this.clean() ? 0 : D.HIT.chance[b.skipper.level] * (D.ROUTES[routeId].far ? D.HIT.far : 1) * (['rough', 'fog', 'storm'].includes(state) ? D.HIT.rough : 1); }
+  // The cleaning boats are at work. A trip at the wheel that began in clean water ends in clean water.
+  clean() { return this.serviceOn('sea') || !!this.helm?.clean; }
+  hazards() { const s = this.s, H = s.hands, day = this.day(), clean = this.clean(), key = `${s.seed}|${day}|${H ? H.step : 9}|${clean}`; if (this._hz?.key !== key) this._hz = { key, list: clean || (H && H.step < 4) ? [] : hazards(s.seed, day, H ? 3 : 8, H ? 1 : 3) }; return this._hz.list; }
   _paxOpen() { const h = this.s.now / HOUR % 24; return h >= D.PAX_HOURS[0] && h < D.PAX_HOURS[1]; }
   _immune(b) { return b.refit === 'hull' || b.skipper.trait === 'stormhand' || this.level('lighttower') > 0; }
   // When she would tie up again, with the usual wait at the entrance.
@@ -713,15 +715,15 @@ export class Sim {
   }
   /* service contracts, see SERVICE in data.js */
   serviceOn(kind) { const u = this.s.service[kind]; return u !== null && this.s.now < u; }
-  servicePrice(kind) { const S = D.SERVICE; return Math.max(S.least, round10(Math.max(this.s.boats.reduce((n, b) => n + D.BOATS[b.type].price, 0) * S.fleet, this.weekly() * S.share))); }
+  servicePrice(kind) { const S = D.SERVICE; if (kind === 'sea') return Math.max(S.cleanLeast, this.s.boats.length * S.clean); return Math.max(S.least, round10(Math.max(this.s.boats.reduce((n, b) => n + D.BOATS[b.type].price, 0) * S.fleet, this.weekly() * S.share))); }
   // What the harbor earns in as many days as a contract runs, from the last full days.
   weekly() { const L = this.s.ledger.days.slice(0, 7); return L.length ? L.reduce((n, l) => n + Math.max(0, this._result(l)), 0) / L.length * D.SERVICE.days : 0; }
   whyNotBuyService(kind) {
-    if (!has(D.SERVICE.needs, kind)) return 'Choose fuel or repair.'; if (this.s.hands) return 'First the dock. The rest comes later.'; const B = D.SERVICE.needs[kind];
-    return this._needTier(D.SERVICE.tier) || (this.level(B) ? '' : `Build a ${lower(D.BUILDINGS[B].label)} first.`) || (this.serviceOn(kind) && this.s.service[kind] - this.s.now > DAY ? 'You can renew it on its last day.' : '') || this._needMoney(this.servicePrice(kind));
+    if (!has(D.SERVICE.needs, kind)) return 'Choose a contract.'; if (this.s.hands) return 'First the dock. The rest comes later.'; const B = D.SERVICE.needs[kind];
+    return this._needTier(D.SERVICE.tier) || (!B || this.level(B) ? '' : `Build a ${lower(D.BUILDINGS[B].label)} first.`) || (this.serviceOn(kind) && this.s.service[kind] - this.s.now > DAY ? 'You can renew it on its last day.' : '') || this._needMoney(this.servicePrice(kind));
   }
   buyService(kind) {
-    if (this.whyNotBuyService(kind)) return false; const s = this.s, cost = this.servicePrice(kind); this.spend(kind, cost, C.SERVICES[kind].label); s.service[kind] = Math.max(s.now, s.service[kind] ?? 0) + D.SERVICE.days * DAY;
+    if (this.whyNotBuyService(kind)) return false; const s = this.s, cost = this.servicePrice(kind); this.spend(kind === 'sea' ? 'other' : kind, cost, C.SERVICES[kind].label); s.service[kind] = Math.max(s.now, s.service[kind] ?? 0) + D.SERVICE.days * DAY;
     this._log(`${C.SERVICES[kind].label}: it runs for ${D.SERVICE.days} days.`, 'good'); return this._done();
   }
   _serviceEnds(now) {
@@ -1310,7 +1312,7 @@ export class Sim {
   steer(boatId, routeId) {
     if (this.whyNotSteer(boatId, routeId)) return false; const s = this.s, b = this.boat(boatId), took = s.sea[routeId] > 0; if (this.resting(routeId)) s.wish.broke = true;
     const t = { ...this._trip(routeId), demand: this.demand(routeId, b), bonus: this._takeBonus(routeId) }; if (took) s.sea[routeId]--; b.since = null;
-    this.helm = { job: B0.ROUTE_JOB[routeId], route: routeId, boat: b.id, trip: t, took }; this.emit('sail', { job: this.helm.job, id: b.id }); return this._done();
+    this.helm = { job: B0.ROUTE_JOB[routeId], route: routeId, boat: b.id, trip: t, took, clean: this.serviceOn('sea') }; this.emit('sail', { job: this.helm.job, id: b.id }); return this._done();
   }
   // result: { hearts: 0..3, towed, reached: she got to her place, used: litres }.
   _landOwn({ hearts = 0, towed = false, reached = false, used = 0 }) {
@@ -1621,7 +1623,7 @@ const STATE = obj({
   contracts: obj({ offers: arr(CONTRACT, 12), active: arr(CONTRACT, 12), done: irange(0, 1e9), failed: irange(0, 1e9) }), cards: arr(CARD, 60), rescue: one(...RESCUE), crew: arr(SKIPPER, 3),
   busy: nul(obj({ route: key(D.ROUTES), from: num, to: num })), wish: nul(obj({ list: arr(obj({ kind: key(C.TOWN), need: irange(1, 1e6), last: nul(irange(0, 1e6)) }), 3), pick: nul(key(C.TOWN)), have: range(0, 1e6), until: num, done: bool, place: nul(key(D.ROUTES)), cash: num, broke: bool })), week: arr(obj({ fish: range(0, 1e6), tours: irange(0, 1e6), salvage: irange(0, 1e6), happy: irange(0, 1e6) }), 8, 1), rival: nul(obj({ strength: range(0, 100), next: num, gone: bool })), invest: obj({ gull: nul(one('resort', 'fishery')), verran: nul(one('freight', 'cruise')) }), finale: obj({ stage: irange(0, 4), left: range(0, 1e4), contracts: irange(0, 1e9) }),
   mods: arr(obj({ key: one('fuelprice', 'pay', 'guest', 'perk', 'thanks', 'sea'), route: nul(key(D.ROUTES)), value: range(0, 100), until: nul(num), uses: nul(irange(0, 1000)) }), 60), tally: byRoute(arr(num, 5, 1)),
-  ledger: obj({ today: LEDGER, days: arr(LEDGER, 7) }), stats: obj({ trips: irange(0, 1e9), lots: range(0, 1e12), visitors: irange(0, 1e9), happy: irange(0, 1e9), big: irange(0, 1e9), turned: irange(0, 1e9), deals: irange(0, 1e9), incidents: irange(0, 1e9), contracts: irange(0, 1e9) }), guide: obj({ step: irange(0, 8), off: bool, fuel: bool, repair: bool }), service: obj({ fuel: nul(num), repair: nul(num) }),
+  ledger: obj({ today: LEDGER, days: arr(LEDGER, 7) }), stats: obj({ trips: irange(0, 1e9), lots: range(0, 1e12), visitors: irange(0, 1e9), happy: irange(0, 1e9), big: irange(0, 1e9), turned: irange(0, 1e9), deals: irange(0, 1e9), incidents: irange(0, 1e9), contracts: irange(0, 1e9) }), guide: obj({ step: irange(0, 8), off: bool, fuel: bool, repair: bool }), service: obj({ fuel: nul(num), repair: nul(num), sea: nul(num) }),
   tips: arr(str(20), 40), lentAt: nul(num), lastEvent: num, ended: bool, log: arr(obj({ t: num, text: str(300), kind: one('info', 'good', 'bad') }), 40),
   people: map(key(C.CAST), obj({ picks: arr(irange(0, 2), 4), next: num })), album: map(key(C.FINDS), num), sets: arr(key(C.SETS), 3), told: map(k => k === 'net' || has(C.RARE, k) || has(C.MOMENTS, k), num),
   sight: nul(obj({ kind: key(C.SIGHTS), from: num, until: num, seen: bool })), show: nul(num), lastTale: num, lastSight: num, lastRare: num,
@@ -1655,8 +1657,9 @@ function fits(s) {
 }
 // Fields that saves from before they existed do not have.
 function older(s) {
+  if (s.service && typeof s.service === 'object') s.service.sea ??= null;       // from before the cleaning contract
   if (!s.service) {                                                   // from before service contracts: a few days to get used to doing it yourself, and an equal place in the guide
-    const u = s.tier >= D.SERVICE.tier ? s.now + 3 * DAY : null; s.service = { fuel: u, repair: u }; s.guide.fuel = s.guide.repair = s.guide.step > 2; if (s.guide.step > 2 && s.guide.step < 7) s.guide.step++;
+    const u = s.tier >= D.SERVICE.tier ? s.now + 3 * DAY : null; s.service = { fuel: u, repair: u, sea: null }; s.guide.fuel = s.guide.repair = s.guide.step > 2; if (s.guide.step > 2 && s.guide.step < 7) s.guide.step++;
     const K = Object.keys(C.FLAWS); for (const k of [...s.boats.filter(b => !b.mine).map(b => b.skipper), ...s.crew]) { const n = +k.id.slice(1) || 0; k.trait ??= ['steady', 'thrifty', 'mechanic'][n % 3]; if (k.flaw === undefined) { const F = K.filter(x => !C.CLASH[k.trait]?.includes(x)); k.flaw = F[n % F.length]; } }
     for (const b of s.boats) if (b.mine) b.skipper.flaw ??= null; if (s.hands) { s.hands.fueled ??= false; s.hands.mended ??= false; }
   }

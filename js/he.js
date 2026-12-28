@@ -2459,4 +2459,11 @@ export const HE = {
   "Her tank is empty. Refuel her before the next trip.": "המיכל שלה ריק. תדלקו אותה לפני ההפלגה הבאה.",
   "She is too worn to sail. Repair her before the next trip.": "היא שחוקה מדי להפלגה. תקנו אותה לפני ההפלגה הבאה.",
   "{}: done! {} thanks you. For a week: {}.": "{}: בוצע! תודה מ{}. למשך שבוע: {}.",
+  "Sea cleaning contract": "חוזה ניקוי הים",
+  "A company sends its cleaning boats. They clear away all rocks, logs and lost crates, so nobody hits anything at sea, neither your skippers nor you.": "חברה שולחת את ספינות הניקוי שלה. הן מפנות את כל הסלעים, הבולים והארגזים, כך שאף אחד לא נתקל בכלום בים, לא הסקיפרים ולא אתם.",
+  "The cleaning boats have left, and the rocks, logs and crates are back.": "ספינות הניקוי עזבו, והסלעים, הבולים והארגזים חזרו.",
+  "Choose a contract.": "בחרו חוזה.",
+  "Cleaning boat": "ספינת ניקוי",
+  "Hits nothing at sea while the cleaning contract runs.": "לא נתקל בכלום בים כל עוד חוזה הניקוי בתוקף.",
+  "Sea cleaning contract: it has run out. The cleaning boats have left, and the rocks, logs and crates are back.": "חוזה ניקוי הים נגמר. ספינות הניקוי עזבו, והסלעים, הבולים והארגזים חזרו.",
 };

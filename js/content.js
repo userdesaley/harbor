@@ -36,6 +36,7 @@ export const CLASH = { steady: ['careless', 'roughhand'], thrifty: ['thirsty'], 
 export const SERVICES = {
   fuel:   { label: 'Fuel contract',   text: 'Boats on Repeat refuel by themselves, in half the time. You pay for the fuel as usual.', over: 'Refuel your boats yourself again.' },
   repair: { label: 'Repair contract', text: 'Boats on Repeat go to repair by themselves, in half the time. You pay for the repairs as usual.', over: 'Repair your boats yourself again.' },
+  sea:    { label: 'Sea cleaning contract', text: 'A company sends its cleaning boats. They clear away all rocks, logs and lost crates, so nobody hits anything at sea, neither your skippers nor you.', over: 'The cleaning boats have left, and the rocks, logs and crates are back.' },
 };
 export const REFITS = {
   engine:  { label: 'Engine',  text: 'Trips take 15% less time.' },

@@ -61,7 +61,7 @@ function inner(text, depth = 0) {
   if (score && budget <= 0) memo.delete(t); else memo.set(t, best); return put(best);
 }
 // Prefix letters join a word and take a hyphen before a number; numbers with a sign keep their order from left to right.
-const tidy = t => t.replace(/(\d) m(?![A-Za-z])/g, '$1 מ׳').replace(/(\$[\d,.]*\d)k(?![A-Za-z])/g, '$1 אלף').replace(/(^|[\s(״])([ובלמהכש]{1,2})-(?=[\u05d0-\u05ea])/g, '$1$2').replace(/(^|[\s(״])([ובלמהכש]{1,2})(?=[$\d+])/g, '$1$2-').replace(/[+\u2212-]?\$[\d,.]*\d[kM]?|(?<![\d\u05d0-\u05ea])[+\u2212-]\d(?:[\d,.]*\d)?%?/g, '\u2066$&\u2069');
+const tidy = t => t.replace(/(\d) m(?![A-Za-z])/g, '$1 מ׳').replace(/(\$[\d,.]*\d)k(?![A-Za-z])/g, '$1 אלף').replace(/(^|[\s(״])([ובלמהכש]{1,2})-(?=[\u05d0-\u05ea])/g, '$1$2').replace(/(^|[\s(״])([ובלמהכש]{1,2})(?=[$\d+])/g, '$1$2-').replace(/(?:[+\u2212]|(?<![\u05d0-\u05ea])-)?\$[\d,.]*\d[kM]?|(?<![\d\u05d0-\u05ea])[+\u2212-]\d(?:[\d,.]*\d)?%?/g, '\u2066$&\u2069');
 export function tr(v) {
   if (lang === 'en' || typeof v !== 'string' || !v) return v;
   let r = cache.get(v); if (r !== undefined) return r;
