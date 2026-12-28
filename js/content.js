@@ -94,9 +94,9 @@ export const GOALS = {
 
 /* ---------- guided start ---------- */
 export const GUIDE = [
-  { id: 'send',     text: 'Click Sandpiper, then send her on a bay tour.' },
+  { id: 'send',     text: 'Click Sandpiper, then send her on a bay tour. Each yellow dot there is one trip at full pay.' },
   { id: 'fuel',     text: 'While she is out, build a fuel station from the Build menu.' },
-  { id: 'income',   text: 'Watch her come home. Trips pay when the boat is back at the dock.' },
+  { id: 'income',   text: 'Watch her come home. Trips pay when the boat is back at the dock. When all yellow dots are used up, a trip pays only half.' },
   { id: 'care',     text: 'Boats need care. Open Sandpiper, then refuel and repair her.' },
   { id: 'guest',    text: 'A sailboat asks for a berth. Answer on the card at the left.' },
   { id: 'contract', text: 'Open Contracts and take one job.' },
@@ -120,7 +120,7 @@ export const TIPS = {
 
 // One spoken line when something new turns up. who: a name from the cast. Each is said once, in at most two sentences.
 export const INTROS = {
-  sea:    { who: 'tomas', text: 'Every place out there has a few good trips a day. Leave one for tomorrow, and more come back. Take them all, and hardly any do.' },
+  sea:    { who: 'tomas', text: 'The yellow dots are good trips, and every trip uses one up. Leave the ringed one and more come back tomorrow, take it too and only one does.' },
   storm:  { who: 'tomas', text: sim => `A storm comes at ${sim.at(sim.stormAhead().from)}. Whoever is still at sea brings home only ${Math.round(STORM.pay * 100)}% of the money and a bent hull.` },
   guests: { who: 'tomas', text: 'Boats have started to ask for a berth, and we may take one a day. Look at what she wants, and at what she brings.' },
   name:   { who: 'tomas', text: `People speak well of us. Every ${GUESTS.fame} points of reputation bring one more boat that asks for a berth.` },

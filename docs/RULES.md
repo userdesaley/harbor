@@ -105,7 +105,7 @@ Big trips are private charters, island crossings and freight runs.
 - Each place holds a number of good trips, shown as yellow dots and as yellow buoys at sea. Each trip uses one.
 - When none is left, a trip pays **half**.
 - Every morning the daily number comes back, up to twice that number. If the place was emptied, only **1** comes back.
-- Boats on Repeat therefore leave the last good trip. "Take all today" lets them take it as well: more money today, less tomorrow.
+- Boats on Repeat therefore leave the last good trip. It is drawn with a ring. "Take all" lets them take it as well for this day: the ring goes, more money today, less tomorrow. The switch is only shown where a boat repeats trips.
 - Trips that a contract asks for always pay in full.
 
 **Fish:** a lot sells for about $90. The price moves daily between $63 and $117. Without a warehouse, fish is sold at once.

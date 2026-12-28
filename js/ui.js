@@ -436,7 +436,7 @@ export class UI {
   // Good trips waiting at a place: a full dot is there to take, an empty one grows back.
   dots(q) {
     if (q.black) return h('span', { class: 'dots' }, h('i', { class: 'flag' }));
-    const n = Math.min(q.free, 12), t = `${many(q.free, 'trip')} at full pay left`; return h('span', { class: 'dots', role: 'img', 'aria-label': t, title: t }, Array.from({ length: Math.min(12, Math.max(q.max, n)) }, (_, i) => h('i', { class: i < n ? 'on' : '' })));
+    const n = Math.min(q.free, 12), t = `${many(q.free, 'trip')} at full pay left`; return h('span', { class: 'dots', role: 'img', 'aria-label': t, title: t }, Array.from({ length: Math.min(12, Math.max(q.max, n)) }, (_, i) => h('i', { class: i >= n ? '' : i === n - 1 && !q.strip ? 'on keep' : 'on' })));
   }
   // What the morning brings when all of today's good trips but one are taken, or all of them.
   grown(q) { return Math.max(0, Math.min(q.max - (q.strip ? 0 : 1), (q.strip ? D.SEA.empty : q.grow) + D.SEA.gift * q.gifts)); }
@@ -595,7 +595,7 @@ export class UI {
         h('div', { class: 'r-line' }, this.dots(q), h('span', null, q.black ? `Vivian is here until ${sim.at(q.black)}` : `+${this.grown(q)} tomorrow`)),
         q.busy && h('p', null, h('b', { class: 'busy' }, q.busy.text), ` ${q.busy.why}.`),
         flag?.route === k && !flag.deal && !q.black && h('p', { class: 'warn' }, h('i', { class: 'flag' }), `Vivian comes at noon ${flag.at - s.now > 720 ? 'tomorrow' : 'today'}, with ${many(flag.n, 'boat')}.`),
-        h('p', null, q.black ? 'Trips here pay half until she leaves.' : `Each dot is a trip at full pay. ${q.strip ? `Your boats take them all today, so only ${D.SEA.empty} comes back.` : 'Leave one, and the others grow back.'}`),
+        h('p', null, q.black ? 'Trips here pay half until she leaves.' : `Each dot is a trip at full pay. ${q.strip ? `Your boats take them all today, so only ${D.SEA.empty} comes back.` : 'Leave the ringed one, and more come back.'}`),
         !q.black && h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: q.strip, disabled: !!w, onchange: e => { sim.setStrip(k, e.target.checked); app.play('click'); this.dirty = true; } }), h('span', null, 'Take all today', h('small', null, 'Boats on Repeat take the last one too. Good before a storm, a deadline or Vivian.')))],
         !boats.length && h('p', null, `Needs a ${Object.values(D.BOATS).filter(b => b.routes.includes(k)).map(b => lower(b.label)).join(' or ')}.`),
         boats.map(b => { const own = sim.steers(b), w = own ? sim.whyNotSteer(b.id, k) : sim.whyNotSend(b.id, k); return h('div', { class: 'pair', key: b.id }, this.btn([h('b', null, b.name), h('span', null, sim.status(b.id).text), sim.short(b, k) && b.nav.st === 'berth' && h('span', { class: 'neg', key: 'low' }, 'Fuel low')], () => app.visit({ kind: 'boat', id: b.id }), { cls: 'line' }), this.btn(own ? 'Take the wheel' : 'Send', () => own ? this.app.wheel?.take(b.id, k) : this.send(b.id, k), { why: w, label: own ? `Take the wheel of ${b.name}: ${r.label}` : `Send ${b.name}: ${r.label}` })); }));
