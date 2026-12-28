@@ -10,18 +10,19 @@ export const DIFFICULTY = {
 };
 
 // repair = $ per condition point, wage = factor on skipper wages, turn = minutes alongside between trips, eq = size in small-boat units.
+// tank = litres: the longest trip takes about two thirds of it, and with the thirstiest skipper never more than 80% (checked in tools/bots.mjs).
 export const BOATS = {
-  motorboat: { label: 'Motorboat',    size: 'S', tier: 1, price: 4500,   upkeep: 40,   repair: 12,  tank: 100, wage: 1, turn: 30, routes: ['bay', 'isle'],
+  motorboat: { label: 'Motorboat',    size: 'S', tier: 1, price: 4500,   upkeep: 40,   repair: 12,  tank: 120, wage: 1, turn: 30, routes: ['bay', 'isle'],
                blurb: 'Cheap and quick. Takes visitors around the bay.' },
-  fishing:   { label: 'Fishing boat', size: 'S', tier: 1, price: 8000,   upkeep: 60,   repair: 16,  tank: 160, wage: 1, turn: 30, routes: ['shoal', 'deep'],
+  fishing:   { label: 'Fishing boat', size: 'S', tier: 1, price: 8000,   upkeep: 60,   repair: 16,  tank: 230, wage: 1, turn: 30, routes: ['shoal', 'deep'],
                blurb: 'Works day and night. The catch varies with luck and price.' },
   tug:       { label: 'Service tug',  size: 'M', tier: 3, price: 26000,  upkeep: 180,  repair: 30,  tank: 300, wage: 2, turn: 30, routes: ['salvage'],
                blurb: 'Salvage, free help for your boats, and she counts for two when you stand guard.' },
   yacht:     { label: 'Yacht',        size: 'M', tier: 3, price: 42000,  upkeep: 240,  repair: 45,  tank: 400, wage: 2, turn: 60, routes: ['cove'],
                blurb: 'Private charters for guests who pay well.' },
-  ferry:     { label: 'Ferry',        size: 'L', tier: 3, price: 75000,  upkeep: 800,  repair: 90,  tank: 900, wage: 3, turn: 90, routes: ['gull'], needs: 'terminal',
+  ferry:     { label: 'Ferry',        size: 'L', tier: 3, price: 75000,  upkeep: 800,  repair: 90,  tank: 1000, wage: 3, turn: 90, routes: ['gull'], needs: 'terminal',
                blurb: 'Carries passengers to Gull Island. Needs a passenger terminal.' },
-  cargo:     { label: 'Cargo ship',   size: 'L', tier: 4, price: 115000, upkeep: 1200, repair: 150, tank: 3000, wage: 3, turn: 90, routes: ['coast', 'ocean'],
+  cargo:     { label: 'Cargo ship',   size: 'L', tier: 4, price: 115000, upkeep: 1200, repair: 150, tank: 4400, wage: 3, turn: 90, routes: ['coast', 'ocean'],
                blurb: 'Slow, expensive and very profitable freight.' },
 };
 export const NAMES = {

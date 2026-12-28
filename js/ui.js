@@ -473,7 +473,7 @@ export class UI {
     const hour = sim.s.now / 60 % 24, night = R.pax && (hour < D.PAX_HOURS[0] || hour >= D.PAX_HOURS[1]);
     return h('div', { class: `route${no && !away ? ' off' : ''}${now ? ' now' : ''}`, key: q.route, onpointerenter: () => app.showPath(id, q.route), onfocusin: () => app.showPath(id, q.route) },
       h('div', { class: 'r-top' }, h('b', null, q.label), h('b', { class: !now && q.net[1] < 0 ? 'neg' : '' }, now ? 'Under way' : out && q.storm?.sure ? '' : range(q.net))),
-      h('div', { class: 'r-line' }, this.dots(S), h('span', null, away ? `About ${hm(q.minutes)}` : night ? 'Leaves at 06:00' : `Home at ${sim.at(q.home)}`)),
+      h('div', { class: 'r-line' }, this.dots(S), h('span', null, away ? `About ${hm(q.minutes)}` : night ? 'Leaves at 06:00' : `Home at ${sim.at(q.home)}`), !away && h('span', { class: `r-fuel${q.short ? ' neg' : ''}` }, `Fuel ${Math.round(sim._fuelUse(b, q.route))} L${q.short ? ' (low)' : ''}`)),
       !now && h('ul', { class: 'notes' }, [...bad, ...rest].slice(0, 3).map(t => h('li', { key: t, class: BAD.test(t) ? 'bad' : GOOD.test(t) ? 'good' : '' }, t))),
       h('div', { class: 'row' }, !away && this.btn(own ? 'Take the wheel' : 'Send', () => own ? app.wheel?.take(id, q.route) : this.send(id, q.route), { key: 'send', why: no, cls: own ? 'main' : '', ...(!own && { label: C.SEND_LABEL[q.route] }) }), !b.mine && this.repeatBtn(b, q.route, on)), !away && !(b.mine && !own) && !dry && b.condition >= 15 && this.why(no));
   }
@@ -719,7 +719,7 @@ export class UI {
 
   fleetDrawer() {
     const { sim, app } = this, s = sim.s, day = b => (b.earned - b.spent) / Math.max(1, (s.now - b.boughtAt) / 1440);
-    const care = b => b.condition < 60 || b.fuel < D.BOATS[b.type].tank * 0.25 || !!b.trip?.trouble, test = { all: () => true, idle: b => sim.status(b.id).key === 'idle', sea: b => b.nav.st !== 'berth', care }[this.filter];
+    const care = b => b.condition < 60 || sim.fuelLow(b) || !!b.trip?.trouble, test = { all: () => true, idle: b => sim.status(b.id).key === 'idle', sea: b => b.nav.st !== 'berth', care }[this.filter];
     const dry = sim.forecast().find(w => w.state === 'storm'); let list = s.boats.filter(test);
     // Rows under the pointer stay where they are even when a boat no longer fits the filter.
     if (this.$drawer.matches(':hover') && this.fleetShown.length) { const keep = this.fleetShown.map(i => sim.boat(i)).filter(Boolean); list = [...keep, ...list.filter(b => !keep.includes(b))]; }

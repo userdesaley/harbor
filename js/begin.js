@@ -173,7 +173,7 @@ function finish(sim) {
 }
 // The ordinary start, for players who know the beginning.
 export function skip(sim, money) {
-  const s = sim.s, b = s.boats[0]; sim.helm = null; s.hands = null; s.past = null; s.money = Math.max(s.money, money); s.rep = Math.max(s.rep, 20); b.mine = false; b.condition = Math.max(80, b.condition); b.fuel = 100; b.busy = null; b.skipper = sim.newSkipper(1, b.type);
+  const s = sim.s, b = s.boats[0]; sim.helm = null; s.hands = null; s.past = null; s.money = Math.max(s.money, money); s.rep = Math.max(s.rep, 20); b.mine = false; b.condition = Math.max(80, b.condition); b.fuel = 120; b.busy = null; b.skipper = sim.newSkipper(1, b.type);
   if (!s.contracts.offers.length) { sim._easyOffers(); sim._renewOffers(); } sim.emit('handsDone', { skipped: true });
 }
 

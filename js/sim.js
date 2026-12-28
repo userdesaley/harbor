@@ -51,7 +51,7 @@ export class Sim {
     const first = seed === null || !Number.isFinite(+seed) ? Math.floor(Math.random() * 2147483647) : Math.trunc(+seed) | 0;
     const now = D.START.minute;
     const s = this.s = {
-      v: 2, seed: first, rng: first, difficulty: has(D.DIFFICULTY, difficulty) ? difficulty : 'standard',
+      v: 2, tanks: 2, seed: first, rng: first, difficulty: has(D.DIFFICULTY, difficulty) ? difficulty : 'standard',
       now, money: D.START.money, loan: 0, due: 0, earned: 0, rep: D.START.rep, tier: 1, nextId: 1,
       boats: [], visitors: [], docks: ['s1'], dockWork: {}, closed: [],
       plots: PLOTS.map(() => null), weather: [],
@@ -329,7 +329,11 @@ export class Sim {
     return clamp(p, 0, 1);
   }
   // A trip she may start although the tank is too low to finish it. Then a tug has to fetch her.
-  fuelLow(b) { return b.fuel < D.BOATS[b.type].tank * 0.25 || this._able(b).some(r => this.short(b, r)); }
+  // Low means: not enough for what she is doing or does next. At sea that is the rest of this trip; in port the trips she repeats, or else the shortest one she knows.
+  fuelLow(b) {
+    const t = b.trip; if (t && !t.helps && !t.guard && b.nav.st !== 'berth') return b.fuel < this._fuelUse(b, t.route) * (b.nav.st === 'out' ? t.recalled ? 0.9 : 1 : b.nav.st === 'work' ? 0.5 : 0.05) - 0.01 || !!t.trouble?.dry;
+    const able = this._able(b); return b.order.repeat && b.order.route && this.mayRepeat() ? this._orderRoutes(b).some(r => this.short(b, r)) : able.length ? able.every(r => this.short(b, r)) : b.fuel < D.BOATS[b.type].tank * 0.25;
+  }
   short(b, routeId) { return b.fuel < this._fuelUse(b, routeId) - 0.01; }
   towCost(b, dry = false) { return round10(Math.max(D.TOW.least, D.TOW.share * D.BOATS[b.type].price) * (dry ? D.TOW.dry : 1)); }
   // How likely she hits something out there. Good skippers see it in time.
@@ -1655,8 +1659,10 @@ function fits(s) {
   for (let i = 0; i < W.length; i++) if (W[i].to <= W[i].from || (i && W[i].from !== W[i - 1].to)) return false;
   return s.plots.every(p => !p || (p.level <= D.BUILDINGS[p.type].cost.length && (p.level > 0 || p.work) && (!p.work || p.work.to <= D.BUILDINGS[p.type].cost.length))) && s.ledger.today.day === Math.floor(s.now / DAY) + 1;
 }
+const OLD_TANKS = { motorboat: 100, fishing: 160, ferry: 900, cargo: 3000 };
 // Fields that saves from before they existed do not have.
 function older(s) {
+  if (s.tanks !== 2) { for (const b of s.boats) if (!s.hands) b.fuel *= D.BOATS[b.type].tank / (OLD_TANKS[b.type] || D.BOATS[b.type].tank); s.tanks = 2; }      // from before the bigger tanks: as full as they were
   if (s.service && typeof s.service === 'object') s.service.sea ??= null;       // from before the cleaning contract
   if (!s.service) {                                                   // from before service contracts: a few days to get used to doing it yourself, and an equal place in the guide
     const u = s.tier >= D.SERVICE.tier ? s.now + 3 * DAY : null; s.service = { fuel: u, repair: u, sea: null }; s.guide.fuel = s.guide.repair = s.guide.step > 2; if (s.guide.step > 2 && s.guide.step < 7) s.guide.step++;

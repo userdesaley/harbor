@@ -238,3 +238,5 @@ body.small { --bar: 4.4rem; --nav: 5rem; } .small .opt { display: none !importan
 .noskipper { background: var(--paper-2); border-radius: var(--r); padding: 1rem 1.2rem; }
 .steering #toast { bottom: auto; top: 8rem; }
 .g-stars .stars { color: #c9bc99; } .g-stars .stars .on { color: #c98a00; }
+.r-line .r-fuel.neg { color: var(--red, #b0352a); }
+.route .r-line { flex-wrap: wrap; gap: 0.1rem 1rem; } .route .r-line > span { white-space: nowrap; flex: none; } .route .r-line > .dots { max-width: 100%; }
