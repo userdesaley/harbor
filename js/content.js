@@ -296,7 +296,7 @@ export const CARDS = {
     apply(sim, c, o) {
       const b = boatOf(sim, c); if (!b || !b.trip || !b.trip.trouble) return;
       if (o === 0) sim.sendRescue(this.tug(sim), b);
-      else if (o === 1 || c.ctx.dry) { b.trip.trouble = { state: 'hired', until: sim.s.now + 60, tug: null }; if (c.ctx.dry) sim._spill(); }
+      else if (o === 1 || c.ctx.dry) { b.trip.trouble = { state: 'hired', until: sim.s.now + 60, tug: null, ...(c.ctx.dry && { dry: true }) }; if (c.ctx.dry) sim._spill(); }
       else {
         b.trip.trouble = { state: 'limping', until: null, tug: null }; b.trip.workEnd = sim.s.now;
         if (b.trip.pay !== null) b.trip.pay *= 0.5; if (b.trip.lots !== null) b.trip.lots *= 0.5;

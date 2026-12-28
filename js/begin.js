@@ -94,7 +94,7 @@ export const NOTES = {
   free: 'She is yours. W or the up arrow to go, A and D to turn.',
   bump: ['Tomas: "That was there before you."', 'Tomas: "She has survived worse. Your aunt, for example."', 'Tomas: "Paint is cheap. Go slower."', 'Tomas: "Again? Now it is personal."'],
   hit: { rock: 'You scraped a rock.', log: 'You hit a floating log.', crate: 'You hit a lost crate.' },
-  dry: 'The tank is empty. Only a tug can bring you home now.', low: 'The fuel is just enough for the way home. Turn back now.',
+  dry: 'The tank is empty. Only a tug can bring you home now.',
 };
 
 export function begin(sim) {

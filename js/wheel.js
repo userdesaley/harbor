@@ -29,7 +29,7 @@ export class Wheel {
   // The piers as they stand now, with the short ones between the berths.
   piers() { const s = this.app.sim.s; return DOCKS.filter(d => s.docks.includes(d.id)).map(d => ({ x: d.x, hw: d.w / 2, len: d.len, finger: d.size === 'L' || s.closed.includes(d.id) ? null : { half: d.w / 2 + (d.size === 'M' ? 8 : 5.5), z: (d.slots[0] + d.slots[1]) / 2 } })); }
   go(b, job, route) {
-    const { app } = this, { sim } = app, own = !!route; this.own = own; this.low = false;
+    const { app } = this, { sim } = app, own = !!route; this.own = own;
     this.H = new Helm(job, b.berth, berthPose(b.berth, b.type), groundHeight, (sim.s.hands?.step ?? 8) > 5, own ? { type: b.type, piers: this.piers(), fuel: b.fuel, use: sim._fuelUse(b, route) } : {}); if (own) this.label = ROUTES[route].label;
     sim.helm.pose = { x: this.H.x, z: this.H.z, h: this.H.h, v: 0 }; this.keys.go = this.keys.turn = this.pads.go = this.pads.turn = 0; this.bump = -1;
     app.select(null); app.ui.closeDrawer(false); app.setSpeed(1); app.cam.stop(); this.pose = { x: 0, y: 0, z: 0, h: this.H.h, top: 4 };
@@ -59,7 +59,6 @@ export class Wheel {
     if (ev === 'full') app.ui.toast('The net is full. Bring her home.'); else if (ev === 'free') app.ui.toast(NOTES.free); else if (ev === 'dry') { app.play('error'); app.ui.toast(NOTES.dry, true); }
     else if (ev === 'bump') { app.play('error'); this.bump = (this.bump + 1) % NOTES.bump.length; app.ui.toast(H.struck ? `${NOTES.hit[H.struck]}${this.own ? ' You will be paid less for this trip.' : ''}` : NOTES.bump[this.bump], true); }
     else if (ev === 'moored') app.play('horn');
-    if (this.own && !this.low && H.phase === 'sail' && !H.reached && H.left < H.need * 1.1) { this.low = true; app.play('error'); app.ui.toast(NOTES.low, true); }
     if (ev) app.ui.dirty = true;
     if (ev === 'done') { const { hearts, reached, used } = H; this.stop(); sim.land({ hearts, reached, used }); return; }
     this.draw();

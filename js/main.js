@@ -180,7 +180,7 @@ async function start() {
       if (b.mine && !sim.s.hands) { const r = data.BOATS[b.type].routes.find(k => data.ROUTES[k].dest === dest); return r ? this.wheel.take(b.id, r) : this.ui.refuse(`${b.name} has no trips to ${label}.`); }
       const list = sim.quotes(b.id).filter(q => data.ROUTES[q.route].dest === dest);
       if (!list.length) return this.ui.refuse(`${b.name} has no trips to ${label}.`);
-      const best = list.find(q => !q.why && !q.short); if (!best) return this.ui.refuse(list[0].why || 'Not enough fuel. Refuel her, or send her from her panel anyway.');
+      const best = list.find(q => !q.why); if (!best) return this.ui.refuse(list[0].why);
       if (sim.send(b.id, best.route)) { this.play('click'); this.ui.toast(`${b.name}: ${best.label}.`); }
     },
     showPath(boatId, routeId) {

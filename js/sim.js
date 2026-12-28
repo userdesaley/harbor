@@ -325,6 +325,7 @@ export class Sim {
     return clamp(p, 0, 1);
   }
   // A trip she may start although the tank is too low to finish it. Then a tug has to fetch her.
+  fuelLow(b) { return b.fuel < D.BOATS[b.type].tank * 0.25 || this._able(b).some(r => this.short(b, r)); }
   short(b, routeId) { return b.fuel < this._fuelUse(b, routeId) - 0.01; }
   towCost(b, dry = false) { return round10(Math.max(D.TOW.least, D.TOW.share * D.BOATS[b.type].price) * (dry ? D.TOW.dry : 1)); }
   // How likely she hits something out there. Good skippers see it in time.
@@ -353,7 +354,6 @@ export class Sim {
     const net = [pay[0] - fuelCost - wearCost, pay[1] - fuelCost - wearCost], risk = this._risk(b, state), notes = [], pct = v => `${Math.round(v * 100)}%`;
     if (this._guards(b) && home > this._guardStart(b)) notes.push('She will not be back for the guard');
     if (this._crowds(b, routeId)) notes.push('She takes the place of your guard there');
-    if (this.short(b, routeId)) notes.push('Not enough fuel: a tug will have to bring her home');
     if (storm) notes.push(storm.from <= this.s.now ? r.pax ? 'No passengers in a storm' : 'She sails into the storm' : storm.sure ? `The storm at ${this.at(storm.from)} catches her` : `A storm may come at ${this.at(storm.from)}`);
     if (demand < 1) notes.push(s.black[routeId] ? 'Vivian is there: half pay' : 'No good trip left: half pay');
     else if (free === 1) { const n = this._regrow(routeId, 0); notes.push(`Last one: only ${n} ${n === 1 ? 'comes' : 'come'} back tomorrow`); }
@@ -408,7 +408,7 @@ export class Sim {
       if (b.mine) return R('idle', this.steers(b) || this.s.hands ? 'No skipper' : 'Needs a skipper');
       const need = this.needs(b); return this._onDuty(b) ? R('waiting', 'Preparing') : R('idle', need === 'fuel' ? 'Needs fuel' : need === 'repair' ? 'Needs a repair' : 'At the dock');
     }
-    if (t && t.trouble && t.trouble.state !== 'limping') return R(t.trouble.state === 'waiting' ? 'trouble' : 'helped', t.trouble.state === 'waiting' ? 'Needs help' : 'Tug on the way', t.trouble.until === null ? null : t.trouble.until - now);
+    if (t && t.trouble && t.trouble.state !== 'limping') return R(t.trouble.state === 'waiting' ? 'trouble' : 'helped', t.trouble.dry ? t.trouble.state === 'waiting' ? 'Out of fuel' : 'Out of fuel, tug on the way' : t.trouble.state === 'waiting' ? 'Broken down' : 'Broken down, tug on the way', t.trouble.until === null ? null : t.trouble.until - now);
     if (t && t.trouble) return n.st === 'back' ? { ...this._legStatus(b, R), text: 'Limping home' } : R('waitback', 'Limping home');
     if (n.st !== 'work') return this._legStatus(b, R);
     if (!t) return R('back', 'Coming home'); if (t.guard && t.workEnd > now) return R('work', 'Standing guard', t.workEnd - now, 1 - (t.workEnd - now) / (t.workEnd - n.t0 || 1));
@@ -586,7 +586,7 @@ export class Sim {
   }
   // Standing order for breakdowns: the answer is given at once, without a card.
   _ownRescue(b, dry = false) {
-    b.trip.trouble = { state: 'waiting', until: this.s.now, tug: null };
+    b.trip.trouble = { state: 'waiting', until: this.s.now, tug: null, ...(dry && { dry: true }) };
     const rule = C.CARDS.breakdown, card = this._card('breakdown', { boat: b.id, dry }), hire = card.options[1].cost;
     this._mark(-hire, dry ? `${b.name} ran out of fuel ${this.placeName(b)}.` : `${b.name} broke down ${this.placeName(b)}.`);
     const pick = dry ? (this.s.rescue !== 'limp' && rule.tug(this) ? 0 : 1) : this.s.rescue === 'limp' ? 2 : rule.tug(this) ? 0 : this._needMoney(hire) ? 2 : 1; if (pick === 1) this.spend('other', hire, card.title, { boat: b.id });
@@ -594,7 +594,7 @@ export class Sim {
     this.say(`${card.title}. ${['Your tug is on the way.', `A hired tug is coming for ${usd(hire)}.`, 'She limps home.'][pick]}`, 'bad', { boat: b.id });
   }
   sendRescue(tug, b) {
-    b.trip.trouble = { state: 'tug', until: null, tug: tug.id };
+    b.trip.trouble = { state: 'tug', until: null, tug: tug.id, ...(b.trip.trouble?.dry && { dry: true }) };
     tug.trip = { ...this._trip('salvage'), helps: b.id }; tug.since = null;
   }
   _moor(b, end) {
@@ -760,8 +760,8 @@ export class Sim {
     for (const c of [...s.cards]) if (now >= c.until && s.cards.includes(c)) this._close(c, c.fallback, true);
     for (const b of s.boats) {
       const t = b.trip && b.trip.trouble; if (!t) continue;
-      if (t.dry && s.cards.some(c => c.ctx.boat === b.id)) continue;
-      if (t.dry) { t.state = 'hired'; t.until = now + 60; delete t.dry; continue; }                     // the answer was given or lost: a tug is on the way
+      if (t.dry && t.state === 'waiting' && s.cards.some(c => c.ctx.boat === b.id)) continue;
+      if (t.dry && t.state === 'waiting') { t.state = 'hired'; t.until = now + 60; continue; }                     // the answer was given or lost: a tug is on the way
       if (t.state === 'waiting' && (t.until === null || now >= t.until)) { t.state = 'limping'; t.until = null; b.trip.workEnd = now; if (b.trip.pay !== null) b.trip.pay *= 0.5; if (b.trip.lots !== null) b.trip.lots *= 0.5; }
       else if (t.state === 'tug' && t.until === null && this.boat(t.tug)?.trip?.helps !== b.id) { t.state = 'hired'; t.until = now + 60; t.tug = null; }
       else if ((t.state === 'hired' || t.state === 'tug') && t.until !== null && now >= t.until) { b.trip.trouble = null; b.trip.workEnd = t.until; this.version++; }
