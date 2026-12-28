@@ -255,7 +255,7 @@ Every 7 days, at 06:00, three people of the town have a wish. You choose one und
 - Wages, upkeep and staff are paid at 06:00.
 - **Loan:** one at a time. $5,000 / 15,000 / 60,000 / 200,000 / 400,000 by stage. You pay back 120% in 10 daily parts.
 - **You cannot lose.** There is an overdraft of one day's costs plus $500, and costs beyond it become debt. If you have no boat and cannot afford one, the harbor authority lends you a motorboat for 5 days, at a cost of 5 reputation.
-- **Reputation** runs from 5 to 100. It rises through trips, contracts, guests and stories. Above 50 it grows more slowly and fades by 5% of the excess each day.
+- **Reputation** runs from 5 to 100. It rises through trips, contracts, guests and stories. Above 50 it grows more slowly and fades by 5% of the excess each day. It is shown as stars. Tomas explains them after the first finished contract, a message says when and why reputation is lost, and Goals lists what raises and lowers it.
 
 ## 15. People and surprises
 

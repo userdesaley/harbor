@@ -206,7 +206,7 @@ body.small { --bar: 4.4rem; --nav: 5rem; } .small .opt { display: none !importan
 .dlg-settings .check { justify-content: space-between; min-height: 4rem; } .astext { display: grid; gap: 0.8rem; } .ask { display: grid; gap: 0.8rem; padding: 0.9rem; border-inline-start: 4px solid var(--red); background: var(--paper-2); } .set-body .quiet { justify-self: start; }
 .set-body .danger { justify-self: start; }
 /* goals: what it brings, then the goals in two columns */
-.brings { background: var(--paper-2); border-radius: var(--r); padding: 0.8rem 1.2rem; font-size: 1.3rem; } .brings ul { margin: 0.3rem 0 0; padding-inline-start: 1.6rem; columns: 2; column-gap: 2.4rem; } .brings li { break-inside: avoid; } .g-top, .g-far { display: grid; gap: 0.4rem; }
+.brings { background: var(--paper-2); border-radius: var(--r); padding: 0.8rem 1.2rem; font-size: 1.3rem; } .brings ul { margin: 0.3rem 0 0; padding-inline-start: 1.6rem; columns: 2; column-gap: 2.4rem; } .brings li { break-inside: avoid; } .g-top, .g-far, .g-stars { display: grid; gap: 0.4rem; } .updown { display: grid; grid-template-columns: 1fr 1fr; gap: 0.4rem 2rem; font-size: 1.3rem; } .updown ul { margin: 0.2rem 0 0; padding-inline-start: 1.6rem; }
 .g-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0.8rem; } .g-grid .goal { height: auto; min-height: 5.6rem; align-items: flex-start; justify-content: flex-start; text-align: start; white-space: normal; padding: 0.7rem 1rem; font-weight: 400; } .g-grid .goal p { margin: 0; }
 /* build: short cards and lines for what must wait */
 .cards.short { align-items: start; } .d-build h3 { margin: 1.4rem 0 0.6rem; } .d-build > h3:first-child { margin-top: 0; } .notyet { list-style: none; margin: 0; padding: 0; } .notyet li { display: flex; flex-wrap: wrap; align-items: center; gap: 0.2rem 1.2rem; min-height: 3.2rem; padding: 0.3rem 0; border-bottom: 1px solid var(--line); font-size: 1.3rem; color: var(--ink-2); } .notyet p { width: 100%; margin: 0; } .f-go small { align-self: center; color: var(--ink-2); font-size: 1.3rem; white-space: nowrap; }
@@ -237,3 +237,4 @@ body.small { --bar: 4.4rem; --nav: 5rem; } .small .opt { display: none !importan
 .ready .ic svg { width: 2.6rem; height: 2.6rem; }
 .noskipper { background: var(--paper-2); border-radius: var(--r); padding: 1rem 1.2rem; }
 .steering #toast { bottom: auto; top: 8rem; }
+.g-stars .stars { color: #c9bc99; } .g-stars .stars .on { color: #c98a00; }

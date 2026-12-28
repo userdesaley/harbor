@@ -137,7 +137,7 @@ export class Sim {
   }
   _intros(now) {
     const s = this.s, h = now / HOUR % 24; if (h < 6 || h > 20) return;
-    const due = { flag: s.flag && !s.flag.let, sea: !s.past || h === 6, storm: s.boats.length > 0 && this.stormAhead(), goals: s.tier >= 2, jobs: s.contracts.offers.some(c => c.aim), guests: s.asks.length > 0,
+    const due = { flag: s.flag && !s.flag.let, stars: s.contracts.done > 0, sea: !s.past || h === 6, storm: s.boats.length > 0 && this.stormAhead(), goals: s.tier >= 2, jobs: s.contracts.offers.some(c => c.aim), guests: s.asks.length > 0,
       name: s.tier >= 2 && s.rep >= 2 * D.GUESTS.fame, front: s.asks.some(a => has(D.BUILDINGS, a.wish)) || s.plots.filter(p => p && p.level > 0).length >= 2 };
     for (const k of Object.keys(due)) if (due[k] && this._intro(k)) return;       // one an hour is enough
   }
@@ -578,7 +578,7 @@ export class Sim {
     const loss = D.HIT.loss[0] + this.rand() * (D.HIT.loss[1] - D.HIT.loss[0]), what = this.pickOne(['a rock', 'a floating log', 'a lost crate']), pct = `${Math.round(loss * 100)}%`, worth = (t.lots !== null ? t.lots * this.fishPrice() : t.pay) * loss;
     if (t.lots !== null) t.lots *= 1 - loss; else t.pay *= 1 - loss; this.wearBoat(b, D.HIT.wear); if (r.pax) this.addRep(-D.HIT.rep); s.stats.hits = (s.stats.hits || 0) + 1;
     this._mark(-worth, `${b.name} hit ${what} and lost ${usd(worth)}.`); this.emit('hit', { id: b.id });
-    this.say(`${b.name} hit ${what}. ${r.pax ? `The passengers are not happy and pay ${pct} less.` : `${pct} of the ${r.lots ? 'catch' : 'freight'} went overboard.`}`, 'bad', { boat: b.id });
+    this.say(`${b.name} hit ${what}. ${r.pax ? `The passengers are not happy and pay ${pct} less. Reputation -${D.HIT.rep}.` : `${pct} of the ${r.lots ? 'catch' : 'freight'} went overboard.`}`, 'bad', { boat: b.id });
   }
   // The tank is empty: she lies where she is until a tug comes.
   _dry(b) {
@@ -1024,8 +1024,8 @@ export class Sim {
     }
   }
   _failContract(c, text) {
-    const A = this.s.contracts; const cost = this._paidCost(c); A.active.splice(A.active.indexOf(c), 1); A.failed++; if (cost) { this._bill('other', cost, 'Contract penalty'); this.addRep(-D.JOBS.rep); } this._log(text, 'bad'); this._mark(-c.reward, text);
-    this.emit('contract', { id: c.id, state: 'failed', reward: c.reward, title: c.title }); this._taunt('failed');
+    const A = this.s.contracts, was = this.s.rep; const cost = this._paidCost(c); A.active.splice(A.active.indexOf(c), 1); A.failed++; if (cost) { this._bill('other', cost, 'Contract penalty'); this.addRep(-D.JOBS.rep); } this._log(text, 'bad'); this._mark(-c.reward, text);
+    this.emit('contract', { id: c.id, state: 'failed', reward: c.reward, title: c.title, cost, rep: was - this.s.rep }); this._taunt('failed');
   }
 
   /* ---------- cards and random events ---------- */
@@ -1233,7 +1233,7 @@ export class Sim {
     if (s.lentAt !== null && now - s.lentAt < 15 * DAY && s.money + (this.whyNotLoan() ? 0 : this.loanOffer().get) >= price) return;   // the bank can still help
     let berth = this.freeBerth('S'); if (!berth) { const b = BERTHS.find(x => x.size === 'S' && this._berthOpen(x.id) && !this._visitorAt(x.id)); if (!b) return; berth = b.id; }
     const b = this._makeBoat('motorboat', berth, true); b.condition = 75; b.lentUntil = now + 5 * DAY; b.nav = { st: 'berth' }; s.boats.push(b); s.lentAt = now; this.addRep(-5);
-    this.say(`The harbor authority lends you ${b.name} for five days.`, 'info', { boat: b.id });
+    this.say(`The harbor authority lends you ${b.name} for five days. That costs 5 reputation.`, 'info', { boat: b.id });
   }
   _dropCards(boatId) { for (const c of [...this.s.cards]) if (c.ctx.boat === boatId) this._close(c, c.fallback, true); }
   // crewed: with a skipper. A boat you buy has none.
@@ -1324,7 +1324,7 @@ export class Sim {
       const f = this._payFactor(b, h.route, t.wx) * t.demand * t.bonus * (0.95 + this.rand() * 0.1) * (1 + D.HELM.hearts[hearts]) * (storm ? D.HELM.storm : 1), was = b.earned;
       if (r.lots) t.lots = (r.lots[0] + this.rand() * (r.lots[1] - r.lots[0])) * f; else t.pay = r.pay * f; this._settle(b, t); worth = Math.round(b.earned - was); if (r.pax && hearts < 2) this.addRep(-D.HIT.rep);
     } else if (h.took) s.sea[h.route]++;
-    this.emit('landed', { job: h.job, id: b.id, route: h.route, pay: worth, hearts, towed, cost, reached, storm: storm && reached });
+    this.emit('landed', { job: h.job, id: b.id, route: h.route, pay: worth, hearts, towed, cost, reached, storm: storm && reached, rep: reached && r.pax && hearts < 2 ? D.HIT.rep : 0 });
   }
   send(boatId, routeId) { if (this.whyNotSend(boatId, routeId)) return false; this.startTrip(this.boat(boatId), routeId); return this._done(); }
   whyNotRecall(boatId) {

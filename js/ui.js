@@ -144,7 +144,7 @@ export class UI {
       if (e.state === 'done') this.notice({ kind: 'good', text: `Contract done: ${e.title}. ${plus(e.reward)}${e.guest ? ', and one more guest next morning' : ''}`, go: () => this.openDrawer('contracts') });
       else if (e.state === 'progress') { const c = this.sim.s.contracts.active.find(x => x.id === e.id); if (c) this.notice({ key: `job-${c.id}`, kind: 'good', text: `${c.title}: ${Math.floor(c.have)} of ${c.need} done.`, go: () => this.openDrawer('contracts') }); }
       else if (e.state === 'accepted') this.openDrawer('contracts');
-      else if (e.state === 'failed') this.notice({ kind: 'bad', text: `Contract failed: ${e.title}.`, go: () => this.openDrawer('contracts') });
+      else if (e.state === 'failed') this.notice({ kind: 'bad', long: true, text: `Contract failed: ${e.title}. ${e.cost ? `You pay ${usd(e.cost)}${e.rep >= 0.05 ? ` and lose ${+e.rep.toFixed(1)} reputation` : ''}.` : 'It costs nothing yet, because you are new. After three finished contracts it costs money and reputation.'}`, go: () => this.openDrawer('contracts') });
     });
     on('morning', () => { if (this.stored('harbor-today') !== 'ask') { this.todayDue = true; this.morning(); } });
     on('weather', e => {
@@ -170,7 +170,7 @@ export class UI {
     on('landed', e => {
       if (e.route) {
         const n = this.sim.boat(e.id)?.name || 'She', how = !e.reached ? `${n} is back without having been there, so nobody pays.` : `${n} is home. ${['A rough trip, and people noticed.', 'Some of the pay is lost.', 'A few scratches cost you a little.', 'Not a scratch, and a little extra for it.'][e.hearts]} ${usd(e.pay)} for the trip.`;
-        this.notice({ kind: e.reached && e.hearts > 1 && !e.towed ? 'good' : 'bad', text: `${how}${e.storm ? ' The storm cost you half.' : ''}${e.towed ? e.cost ? ` The tug cost ${usd(e.cost)}.` : ' Your own tug brought you in.' : ''}`, long: true }); app.visit({ kind: 'boat', id: e.id }); this.dirty = true; return;
+        this.notice({ kind: e.reached && e.hearts > 1 && !e.towed ? 'good' : 'bad', text: `${how}${e.storm ? ' The storm cost you half.' : ''}${e.towed ? e.cost ? ` The tug cost ${usd(e.cost)}.` : ' Your own tug brought you in.' : ''}${e.rep ? ` Reputation -${e.rep}.` : ''}`, long: true }); app.visit({ kind: 'boat', id: e.id }); this.dirty = true; return;
       }
       const text = e.towed ? `Tomas pulls you home. "Everybody needs a rope once." ${usd(e.pay)} for the trip.` : e.job === 'mia' ? 'Mia jumps ashore and pays in coins. Four dollars and a button.' : `${['She is home, more or less.', 'Home, with a few new scratches.', 'Well sailed.', 'Not a scratch. Even Walt looked up.'][e.hearts]} ${usd(e.pay)}${e.tip ? `, with ${usd(e.tip)} on top for good sailing` : ''}.`;
       this.queue.push({ title: 'Back at the dock', text, hearts: e.hearts }); app.dockView?.(); this.dirty = true;
@@ -302,8 +302,8 @@ export class UI {
     const W = k => C.WEATHER[k]?.label || k;
     return [
       this.btn([h('b', { class: s.money < 0 ? 'neg' : '' }, usd(s.money)), h('span', { class: 'opt' }, `${plus(net)}${s.ledger.days.length ? '/day' : ' today'}`)], () => this.toggleDrawer('money'), { cls: 'money', key: 'money', title: 'Money' }),
-      this.btn([h('span', { class: 'stars', style: `--p:${clamp(s.rep, 0, 100)}%` }, h('span', null, '\u2605\u2605\u2605\u2605\u2605'), h('span', { class: 'on' }, '\u2605\u2605\u2605\u2605\u2605'))], () => this.toggleDrawer('goals'),
-        { cls: 'rep opt', key: 'rep', label: `Reputation ${Math.round(s.rep)} of 100. Open goals.`, title: `Reputation ${Math.round(s.rep)} of 100. It brings more guests, who pay more` }),
+      this.btn([h('span', { class: 'stars', style: `--p:${clamp(s.rep, 0, 100)}%` }, h('span', null, '\u2605\u2605\u2605\u2605\u2605'), h('span', { class: 'on' }, '\u2605\u2605\u2605\u2605\u2605'))], () => { this.toggleDrawer('goals'); if (this.drawer === 'goals') this.$drawer.querySelector('.g-stars')?.scrollIntoView({ block: 'center' }); },
+        { cls: 'rep opt', key: 'rep', label: `Reputation ${Math.round(s.rep)} of 100. What it does.`, title: `Reputation ${Math.round(s.rep)} of 100. It brings more guests, who pay more` }),
       h('span', { class: 'when', key: 'when' }, `Day ${sim.day()} `, h('b', null, sim.clock())),
       this.btn([icon(now.look === 'cloudy' ? 'cloudy' : now.state), h('span', null, W(now.state)), next && h('span', { class: 'opt then' }, `then ${next.sure === false ? 'maybe ' : ''}${lower(W(next.state))} ${dayOf(next.from) > sim.day() ? 'tomorrow ' : ''}${at(next.from)}`)], () => this.weather(), { cls: 'wx', key: 'wx', title: 'Weather. Opens the Today page' }),
       h('div', { class: 'speeds', role: 'group', 'aria-label': 'Speed', key: 'speeds' }, D.SPEEDS.map(v => this.btn(v ? `${v}x` : '', () => app.setSpeed(v), { key: `s${v}`, pressed: (app.holds ? app.resume : sim.speed) === v, icon: v ? null : 'pause', label: v ? `Speed ${v}` : 'Pause', title: v ? `Speed ${v}x` : 'Pause (Space)' }))),
@@ -810,7 +810,11 @@ export class UI {
     return [h('div', { class: 'g-top', key: 'top' }, h('h3', null, g ? `Next: ${g.name}` : 'All goals reached'), h('p', null, !g ? 'The harbor is yours. Play on as long as you like.' : pick ? `Reach any ${g.need} of these ${g.items.length}. ${items.filter(i => i.done).length} done.${items.some(i => !i.done && near.includes(i)) ? ' A star marks the nearest.' : ''}` : 'You need all of these.')),
       brings && h('div', { class: 'brings', key: 'brings' }, h('b', null, 'What it brings'), h('ul', null, brings.map(t => h('li', { key: t }, t)))),
       g && h('div', { class: 'g-grid', key: 'goals' }, items.map(i => h('button', { type: 'button', key: i.key, class: `goal${i.done ? ' done' : near.includes(i) && pick ? ' near' : ''}`, title: `Open ${go[i.key][0]}`, onclick: go[i.key][1] }, icon(i.done ? 'good' : 'star'), h('div', null, this.meter(i.label, i.done ? 'Done' : this.amount(i), i.done ? 1 : part(i)), !i.done && C.GOALS[i.key] && g.tier < 6 && h('p', null, C.GOALS[i.key][1]))))),
-      h('div', { class: 'g-far', key: 'far' }, h('h3', null, 'So far'), h('p', null, `${D.TIERS[s.tier].name}, reputation ${Math.round(s.rep)} of 100. ${many(s.stats.trips, 'trip')}, ${many(s.stats.visitors, 'guest')}, ${many(s.stats.contracts, 'contract')}, ${many(s.stats.incidents, 'breakdown')}. Earned ${usd(s.earned)}.`), h('p', null, `A good name pays: guests give more, and every ${D.GUESTS.fame} points of reputation bring one more boat that asks for a berth.`))];
+      h('div', { class: 'g-stars', key: 'stars' }, h('h3', null, 'Your stars: the reputation of the harbor'), h('p', null, h('span', { class: 'stars', style: `--p:${clamp(s.rep, 0, 100)}%`, 'aria-hidden': 'true' }, h('span', null, '\u2605\u2605\u2605\u2605\u2605'), h('span', { class: 'on' }, '\u2605\u2605\u2605\u2605\u2605')), ' ', h('b', null, `${Math.round(s.rep)} of 100`)),
+        h('p', null, `Every ${D.GUESTS.fame} points bring one more boat that asks for a berth, and guests pay more.`),
+        h('div', { class: 'updown' }, h('div', null, h('b', { class: 'pos' }, 'Goes up'), h('ul', null, ['Contracts done in time', 'Guests at the end of their stay', 'Trips, most of all with passengers', 'Finds for your collection'].map(t => h('li', { key: t }, t)))),
+          h('div', null, h('b', { class: 'neg' }, 'Goes down'), h('ul', null, [s.contracts.done < 3 ? `Late or dropped contracts: -${D.JOBS.rep}, once you have finished three` : `Late or dropped contracts: -${D.JOBS.rep}`, 'Limping home after a breakdown: -2', `Hitting something with passengers on board: -${D.HIT.rep}`, s.rep > D.REP.easy ? `Above ${D.REP.easy} it fades a little every day` : null].filter(Boolean).map(t => h('li', { key: t }, t)))))),
+      h('div', { class: 'g-far', key: 'far' }, h('h3', null, 'So far'), h('p', null, `${D.TIERS[s.tier].name}, reputation ${Math.round(s.rep)} of 100. ${many(s.stats.trips, 'trip')}, ${many(s.stats.visitors, 'guest')}, ${many(s.stats.contracts, 'contract')}, ${many(s.stats.incidents, 'breakdown')}. Earned ${usd(s.earned)}.`)  )];
   }
   // The wishes of the town: three to choose from, or the chosen one and how it goes.
   wishCard() {

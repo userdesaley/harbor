@@ -124,6 +124,7 @@ export const INTROS = {
   storm:  { who: 'tomas', text: sim => `A storm comes at ${sim.at(sim.stormAhead().from)}. Whoever is still at sea brings home only ${Math.round(STORM.pay * 100)}% of the money and a bent hull.` },
   guests: { who: 'tomas', text: 'Boats have started to ask for a berth, and we may take one a day. Look at what she wants, and at what she brings.' },
   name:   { who: 'tomas', text: `People speak well of us. Every ${GUESTS.fame} points of reputation bring one more boat that asks for a berth.` },
+  stars:  { who: 'tomas', text: 'A contract done in time gives us a better name, those are the stars. One that is late costs stars, and with fewer stars fewer guests come and they pay less.' },
   front:  { who: 'tomas', text: 'A building helps the dock right in front of it. Think about who lies there before you build.' },
   flag:   { who: 'vivian', text: sim => `Tomorrow at noon I take ${sim.flag().place}, darling. Meet me there with ${sim.flag().n === 1 ? 'a boat' : `${sim.flag().n} boats`}, let me have it and take one of my guests, or make a deal.` },
   jobs:   { who: 'tomas', text: 'Clients ask us every morning now, and we can take only one of them. One pays more. Another brings us one more guest the next morning. That is good when a berth is free.' },
