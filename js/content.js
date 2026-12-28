@@ -287,7 +287,7 @@ export const CARDS = {
       return { kind: 'urgent', title: `${b.name} has broken down`, text: `Her engine has stopped ${sim.placeName(b)}. What should she do?`, at: { boat: id }, ctx: { boat: id, scripted: !!scripted },
         options: [opt('Send your tug', 'Free, full pay'), opt('Hire a tug', 'She leaves in an hour, full pay', cost), opt('Limp home', scripted ? 'Slow, half pay' : 'Slow, half pay, reputation -2')] };
     },
-    tug: sim => own(sim).find(b => b.type === 'tug' && !b.mine && b.fuel > 0 && inPort(b) && b.condition >= 15),
+    tug: sim => own(sim).find(b => b.type === 'tug' && !b.mine && !sim.tows(b) && b.fuel > 0 && inPort(b) && b.condition >= 15),
     why(sim, c, o) {
       if (o !== 0 || this.tug(sim)) return '';
       if (c.ctx.dry) return own(sim).some(b => b.type === 'tug') ? 'Your tug is busy. Hire one.' : 'You have no tug yet. Hire one.';

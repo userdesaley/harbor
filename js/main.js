@@ -91,7 +91,7 @@ async function start() {
     lastSpeed: 1, night: 0, awake: -1, holds: 0, resume: 0, autoSpeed: 0, frameMs: 0, fps: 0,
 
     // --- time
-    setSpeed(v) { if (this.wheel?.on && v > 1) v = 1; this.autoSpeed = 0; this.skipping = false; if (v) this.lastSpeed = v; if (this.holds) this.resume = v; else sim.setSpeed(v); this.ui.dirty = true; },
+    setSpeed(v) { if (this.wheel?.on && !this.wheel.T && v > 1) v = 1; this.autoSpeed = 0; this.skipping = false; if (v) this.lastSpeed = v; if (this.holds) this.resume = v; else sim.setSpeed(v); this.ui.dirty = true; },
     togglePause() { this.setSpeed(sim.speed ? 0 : this.lastSpeed); },
     hold() { this.endNight(); if (!this.holds++) { this.resume = sim.speed; sim.setSpeed(0); } },
     // Runs the clock fast while every boat waits for the morning or the end of a storm. It stops as soon as one may leave or a card comes.

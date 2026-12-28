@@ -5,6 +5,7 @@ import { berthPose } from './nav.js';
 import { groundHeight } from './terrain.js';
 import { Helm, JOBS, NOTES } from './begin.js';
 import { ROUTES } from './data.js';
+import { Tow } from './tow.js';
 
 const GOLD = new THREE.Color('#ffd24a'), GREEN = new THREE.Color('#5fe08a');
 
@@ -39,15 +40,23 @@ export class Wheel {
   ride() { const { app } = this; if (!this.H) return; app.cam.stop(); app.following = false; app.riding = true; app.cam.ride(() => this.H && this.eye()); app.cam.look.dist = 2.3; app.ui.dirty = true; }
   // The camera turns a little later than the boat, and stands still while she backs out.
   eye() { const p = this.app.fleet.pose(this.app.sim.helm?.boat); if (!p) return null; const o = this.pose; o.x = p.x; o.z = p.z; o.y = 0; return o; }
-  stop() { this.H = null; this.group.visible = false; this.app.stopFollow(); }
+  stop() { this.H = this.T = null; this.group.visible = false; this.app.stopFollow(); }
+  // A tug comes, takes her on a rope and brings her in. skip: straight to the dock.
   tow() {
-    const { app } = this; if (!this.H) return; const calm = this.H.hearts; const { reached, used } = this.H; this.stop(); app.sim.land({ hearts: calm, towed: true, reached, used });
+    const { app } = this, H = this.H; if (!H || this.T || H.phase === 'done') return; const b = app.sim.boat(app.sim.helm.boat); app.sim.callTug(); H.phase = 'tow'; H.v = 0; this.T = new Tow(b.type, b.berth, H.x, H.z, H.h); app.sim.helm.pose.tow = this.T.tug; app.play('horn'); this.ride(); app.ui.dirty = true;
+  }
+  skip() {
+    const { app } = this; if (!this.H) return; app.setSpeed(1); const calm = this.H.hearts; const { reached, used } = this.H; this.stop(); app.sim.land({ hearts: calm, towed: true, reached, used });
   }
 
   update(dt) {
     const { app } = this, { sim } = app; this.time += dt;
     if (!this.H) return; if (!sim.helm) return this.stop();                          // another harbor was loaded
     if (!sim.speed || app.ui.dialogOpen()) return;
+    if (this.T) {
+      const T = this.T, H = this.H, q = sim.helm.pose, o = this.pose, was = T.t < 0; this.group.visible = false; T.step(dt * sim.speed); q.x = H.x = T.x; q.z = H.z = T.z; q.h = H.h = T.h; q.v = H.v = T.t < 0 ? 0 : T.v; if (was && T.t >= 0) app.ui.dirty = true;
+      o.h += Math.atan2(Math.sin(H.h - o.h), Math.cos(H.h - o.h)) * (1 - Math.exp(-dt * 2)); if (T.done) this.skip(); return;
+    }
     const H = this.H, k = this.now, others = this.others; k.go = this.keys.go || this.pads.go; k.turn = this.keys.turn || this.pads.turn; others.length = 0;
     for (const v of sim.s.visitors) { const p = app.fleet.pose(v.id); if (p && p.vis) others.push({ x: p.x, z: p.z, h: p.h, len: HULLS[v.type].len, beam: HULLS[v.type].beam }); }
     for (const b of sim.s.boats) if (b.id !== sim.helm.boat) { const p = app.fleet.pose(b.id); if (p && p.vis) others.push({ x: p.x, z: p.z, h: p.h, len: HULLS[b.type].len, beam: HULLS[b.type].beam }); }
@@ -72,7 +81,7 @@ export class Wheel {
   // What the panel shows.
   info() {
     const H = this.H, T = H.target(), J = JOBS[H.job], d = Math.hypot(T.x - H.x, T.z - H.z);
-    const text = H.phase === 'dry' ? 'Out of fuel. Call a tug.' : H.phase === 'launch' ? this.own ? 'She backs out of her berth' : 'Tomas pushes you off' : H.phase !== 'sail' ? 'Home' : T.berth ? (d < 40 ? 'Slowly now. Touch the green ring to dock' : 'Back to the dock') : T.hold ? (d < T.r ? (Math.abs(H.v) < 3 ? 'The net is filling' : 'Slow down and stop here') : 'To the fishing spot') : H.i + 1 === H.pts.length ? 'Back through the harbor entrance' : H.i ? J.text : 'Out through the harbor entrance';
-    return { label: J.label, text, left: Math.max(0, Math.round((d - T.r) / 5) * 5), hearts: H.hearts, speed: Math.round(Math.abs(H.v) * 1.94), hold: T.hold ? H.hold / T.hold : null, fuel: this.own ? Math.round(H.left) : null, low: this.own && H.left < H.need * 1.3, dry: H.phase === 'dry' };
+    const text = this.T ? this.T.t < 0 ? 'The tug is on its way to you' : 'The tug pulls you home' : H.phase === 'dry' ? 'Out of fuel. Call a tug.' : H.phase === 'launch' ? this.own ? 'She backs out of her berth' : 'Tomas pushes you off' : H.phase !== 'sail' ? 'Home' : T.berth ? (d < 40 ? 'Slowly now. Touch the green ring to dock' : 'Back to the dock') : T.hold ? (d < T.r ? (Math.abs(H.v) < 3 ? 'The net is filling' : 'Slow down and stop here') : 'To the fishing spot') : H.i + 1 === H.pts.length ? 'Back through the harbor entrance' : H.i ? J.text : 'Out through the harbor entrance';
+    return { label: J.label, text, left: Math.max(0, Math.round((d - T.r) / 5) * 5), hearts: H.hearts, speed: Math.round(Math.abs(H.v) * 1.94), hold: T.hold ? H.hold / T.hold : null, fuel: this.own ? Math.round(H.left) : null, low: this.own && H.left < H.need * 1.3, dry: H.phase === 'dry', towed: !!this.T };
   }
 }

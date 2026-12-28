@@ -6,6 +6,7 @@ import { shelter, waveHeight } from './waves.js';
 import { CONTAINER, CONTAINER_COLORS, CONTAINER_SPOTS, LIVERIES, SAIL_Y, SHIP_TYPES, buildSails, buildShip, containerMaterial, shipMaterial } from './ships.js';
 import { MIRRORED } from './gfx.js';
 import { Effects } from './effects.js';
+import { tugAt } from './tow.js';
 
 const MAX = 32, MAX_BOXES = 8 * CONTAINER_SPOTS.length;
 const FUNNEL = { fishing: 2.2, tug: 3.5, ferry: 5, liner: 5, cargo: 6 };      // smoke puffs per second under way
@@ -14,6 +15,7 @@ const clamp = (x, a, b) => Math.min(b, Math.max(a, x)), wrap = a => Math.atan2(M
 // A mooring line from x = 0 to 1 that hangs through; y is in units of its sag.
 const rope = () => { const g = new THREE.BufferGeometry(), p = [], ix = []; for (const flat of [0, 1]) for (let i = 0; i <= 6; i++) { const t = i / 6, y = -4 * t * (1 - t), k = p.length / 3; p.push(t, y - (flat ? 0 : .09), flat ? -1 : 0, t, y + (flat ? 0 : .09), flat ? 1 : 0); if (i) ix.push(k - 2, k - 1, k, k - 1, k + 1, k); } g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(p.map((_, i) => i % 3 === 1 ? 1 : 0), 3)); g.setIndex(ix); return g; };
 const M = new THREE.Matrix4(), R = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(0, 0, 0, 'YXZ'), P = new THREE.Vector3(), ONE = new THREE.Vector3(1, 1, 1), A = new THREE.Vector3(), B = new THREE.Vector3();
+const TUG = {};
 const hashId = id => { let h = 7; for (let i = 0; i < id.length; i++) h = (h * 31 + id.charCodeAt(i)) | 0; return Math.abs(h); };
 
 export class Fleet {
@@ -60,7 +62,8 @@ export class Fleet {
 
   // Exact path position plus a leftover error that dies away, so a correction never shows as a jump.
   place(v, m, now, gdt, dt, fresh) {
-    const r = v.raw, was = v.seen, W = this.helm; if (W && W.boat === m.id) { const q = W.pose; r.x = q.x; r.z = q.z; r.h = q.h; r.v = q.v; r.vis = true; r.fade = 1; r.st = 'out'; } else poseAt(m, now, r);      // the helm is the player's
+    const r = v.raw, was = v.seen, W = this.helm, E = m.tow || m.trip?.helps ? this.escort(m, now) : null; if (E) { r.x = E.x; r.z = E.z; r.h = E.h; r.v = E.v; r.vis = E.vis; r.fade = E.fade; r.st = 'back'; }
+    else if (W && W.boat === m.id) { const q = W.pose; r.x = q.x; r.z = q.z; r.h = q.h; r.v = q.v; r.vis = true; r.fade = 1; r.st = 'out'; } else poseAt(m, now, r);      // the helm is the player's
     v.seen = r.vis;
     if (!r.vis) { v.trail.n = 0; return; }
     const dx = r.x - v.rx, dz = r.z - v.rz, d = Math.hypot(dx, dz), dh = wrap(r.h - v.rh);
@@ -75,12 +78,24 @@ export class Fleet {
     const k = Math.exp(-dt * 2.2); v.ox *= k; v.oz *= k; v.oh *= k; v.appear = Math.min(1, v.appear + dt * 1.6);
   }
 
+  // Where a tug is while it fetches or tows somebody: a hired one, or your own.
+  escort(m, now) {
+    if (m.tow) return m.tow === 'helm' ? this.helm.pose.tow : tugAt(m.tow, now, TUG); const o = this.sim.boat(m.trip.helps); return o?.trip && (o.trip.tow === m.id || o.trip.trouble?.tug === m.id) ? tugAt(o, now, TUG) : null;
+  }
+  // Hired tugs belong to nobody, so they are not in the list of the harbor.
+  tugs(list, s, now) {
+    if (this.helm?.pose.tow) list = [...list.filter(m => m.id !== this.helm.tug), { id: 'tow:helm', type: 'tug', berth: null, livery: s.boats.find(b => b.id === this.helm.tug)?.livery ?? 3, tow: 'helm', nav: { st: 'back' } }];
+    for (const b of s.boats) { const t = b.trip; if (t && (t.tow === 'hired' || (t.tow && !s.boats.some(x => x.id === t.tow && x.trip?.helps === b.id)) || t.trouble?.state === 'hired') && tugAt(b, now, TUG)) list = [...list, { id: `tow:${b.id}`, type: 'tug', berth: null, livery: 3, tow: b, nav: { st: 'back' } }]; }
+    return list;
+  }
+
   update(dt, sim, env, camera, selectedId) {
     if (!this.ready) return;
-    const fx = this.fx, s = sim.s, now = s.now, movers = sim.movers(), jump = this.now === null || now < this.now - 0.01 || now - this.now > 240;
+    this.sim = sim; this.helm = sim.helm && sim.helm.pose ? sim.helm : null;
+    const fx = this.fx, s = sim.s, now = s.now, movers = this.tugs(sim.movers(), s, now), jump = this.now === null || now < this.now - 0.01 || now - this.now > 240;
     const gdt = jump ? 0 : Math.max(0, now - this.now) / MIN_PER_SEC, stamp = ++this.frame; this.now = now;
     const night = clamp((env.night - 0.12) * 2.2, 0, 1), cx = camera.position.x, cy = camera.position.y, cz = camera.position.z, calm = this.reduced ? 0.35 : 1;
-    fx.begin(env, dt); this.helm = sim.helm && sim.helm.pose ? sim.helm : null; const full = s.hands && s.hands.step === 0 ? 1 : 0;       // full of water
+    fx.begin(env, dt); const full = s.hands && s.hands.step === 0 ? 1 : 0;       // full of water
     let boxes = 0, key = 17, ring = false; this.lines = 0; const bm = this.boxes.instanceMatrix.array;
 
     for (const m of movers) {
@@ -105,6 +120,8 @@ export class Fleet {
       let lights = idle ? 0.45 : 1; if (trouble && trouble.state !== 'limping') lights = Math.sin(t * 7 + v.seed) > -0.4 ? 0.7 : 0.15;
       v.lights += (lights - v.lights) * Math.min(1, dt * 4);
       this.put(ship, M, LIVERY[(m.livery | 0) % LIVERY.length], m.condition === undefined ? v.seed % 6 * 0.05 : 1 - m.condition / 100, v.lights, fade); if (r.st === 'berth' && fade > 0.9 && dist < 500) this.moor(ship, H, BERTH[m.berth]);
+      const T = !m.trip || m.trip.helps ? this.helm?.boat === m.id ? this.helm.pose.tow : null : m.trip.tow ? tugAt(m, now, TUG) : null;      // the rope to the tug that pulls her
+      if (T?.rope && T.vis) { const X = T.x - Math.sin(T.h) * 7, Z = T.z - Math.cos(T.h) * 7; this.line(0, ship.moor[0], H.len * 0.46, X, waveHeight(X, Z, t, amp) + 1.7, Z, 0.09); }
 
       if (v.type === 'sailboat') {                                                // sails go up outside the breakwater
         const up = r.st !== 'berth' && z > 225 && env.look !== 'storm' && !trouble; v.hoist = clamp(v.hoist + (up ? 0.35 : -0.45) * dt, 0, 1);
@@ -188,7 +205,7 @@ export class Fleet {
   pick(ray, camera) {
     const px = 2 * Math.tan(camera.fov * Math.PI / 360) / (typeof innerHeight === 'number' && innerHeight || 768) / (camera.zoom || 1); let best = null, score = 1, near = Infinity;
     for (const v of this.views.values()) {
-      const p = v.pose, H = v.H; if (!p.vis) continue;
+      const p = v.pose, H = v.H; if (!p.vis || v.id.startsWith('tow:')) continue;
       const big = H.size === 'L', l = (H.len - H.beam) / 2, sx = Math.sin(p.h) * l, sz = Math.cos(p.h) * l, y = p.y + (big ? p.top * 0.32 : H.len * 0.09), solid = Math.max(H.beam * 0.6 + 0.4, big ? p.top * 0.32 : 0);
       const d = Math.sqrt(ray.distanceSqToSegment(A.set(p.x - sx, y, p.z - sz), B.set(p.x + sx, y, p.z + sz), P)), far = P.sub(ray.origin).length();
       if (P.dot(ray.direction) <= 0) continue;

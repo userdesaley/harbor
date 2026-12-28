@@ -184,12 +184,16 @@ export class Sim {
   _free(b) { return this._berthOpen(b.id) && !this._boatAt(b.id) && !this._visitorAt(b.id); }
   freeBerths(size) { return BERTHS.filter(b => b.size === size && this._free(b)).map(b => b.id); }
   freeBerth(size) { return this.freeBerths(size)[0] ?? null; }
-  _idle(b) { return b.nav.st === 'berth' && !b.trip && !b.busy; }
+  _idle(b) { return b.nav.st === 'berth' && !b.trip && !b.busy && !this.tows(b); }
+  // Your own tug while she fetches the boat that you steer.
+  tows(b) { return !!this.helm?.tug && this.helm.tug === b.id; }
+  // The tug is called: which one comes is settled now, and so is the price.
+  callTug() { if (!this.helm || this.s.hands || this.helm.tug !== undefined) return; this.helm.tug = C.CARDS.breakdown.tug(this)?.id ?? null; this.version++; }
   _whyBusy(b) {
     if (!b) return 'That boat is not in your harbor.';
     if (b.mine && this.s.hands) return 'You sail her yourself.'; if (this.helm?.boat === b.id) return 'You are at the wheel.';
     if (b.trip) return b.trip.helps ? 'She is helping another boat.' : 'She is already on a trip.';
-    if (b.nav.st !== 'berth') return 'She is still on her way in.';
+    if (b.nav.st !== 'berth') return 'She is still on her way in.'; if (this.tows(b)) return 'She is helping another boat.';
     return b.busy ? BUSY_WHY[b.busy.kind] : '';
   }
 
@@ -395,7 +399,7 @@ export class Sim {
       if (v.nav.st === 'berth') return R('idle', 'At the dock', v.leaveAt === null ? null : v.leaveAt - now, v.leaveAt === null ? null : 1 - (v.leaveAt - now) / v.stay);
       return v.nav.st === 'work' ? R('waitback', 'Waiting to come in') : this._legStatus(v, R);
     }
-    const t = b.trip, n = b.nav;
+    const t = b.trip, n = b.nav; if (this.tows(b)) return R('back', 'Towing a boat home');
     if (n.st === 'berth') {
       const held = this.held(b); if (held) return R('waiting', HELD[held]);
       if (t) return R('waiting', 'Waiting to leave');
@@ -405,11 +409,14 @@ export class Sim {
         if (k.kind === 'repair') return k.waiting ? R('workshopwait', 'Waiting for the workshop') : R('repair', 'In repair', k.left, part);
         return k.kind === 'refit' ? R('refit', 'Being refitted', k.left, part) : R('turn', 'Preparing', k.left, part);
       }
+      if (!this.s.hands && b.fuel < 1) return R('idle', 'Needs fuel'); if (!this.s.hands && b.condition < 15) return R('idle', 'Needs a repair');
       if (b.mine) return R('idle', this.steers(b) || this.s.hands ? 'No skipper' : 'Needs a skipper');
       const need = this.needs(b); return this._onDuty(b) ? R('waiting', 'Preparing') : R('idle', need === 'fuel' ? 'Needs fuel' : need === 'repair' ? 'Needs a repair' : 'At the dock');
     }
     if (t && t.trouble && t.trouble.state !== 'limping') return R(t.trouble.state === 'waiting' ? 'trouble' : 'helped', t.trouble.dry ? t.trouble.state === 'waiting' ? 'Out of fuel' : 'Out of fuel, tug on the way' : t.trouble.state === 'waiting' ? 'Broken down' : 'Broken down, tug on the way', t.trouble.until === null ? null : t.trouble.until - now);
     if (t && t.trouble) return n.st === 'back' ? { ...this._legStatus(b, R), text: 'Limping home' } : R('waitback', 'Limping home');
+    if (t && t.tow) return n.st === 'back' ? { ...this._legStatus(b, R), text: 'Towed home' } : R('waitback', 'Towed home');
+    if (t && t.helps && this.boat(t.helps)?.trip?.tow === b.id) return R('back', 'Towing a boat home');
     if (n.st !== 'work') return this._legStatus(b, R);
     if (!t) return R('back', 'Coming home'); if (t.guard && t.workEnd > now) return R('work', 'Standing guard', t.workEnd - now, 1 - (t.workEnd - now) / (t.workEnd - n.t0 || 1));
     if (t.workEnd !== null && t.workEnd <= now) return R('waitback', 'Coming home');
@@ -643,6 +650,9 @@ export class Sim {
       } else if (n.st === 'work') {
         if (!t && n.dest === 'edge' && n.slot < 0) { const i = slot('edge'); if (i < 0) continue; n.slot = i; }   // bought while the approach was full
         if (t && (t.workEnd === null || t.workEnd > now || (t.trouble && t.trouble.state !== 'limping'))) continue;
+        if (t?.helps) {                                                             // your own tug stays with the boat it tows and is home when she is
+          const o = this.boat(t.helps); if (o?.trip?.tow === b.id && (o.nav.st === 'work' || (o.nav.st === 'back' && now + N.legMinutes(b.type, b.berth, n.dest, n.slot, 'back', this._pace(b)) < N.legEnd(o)))) continue;
+        }
         ask(b, () => this._homeward(b, now));
       }
     }
@@ -654,7 +664,7 @@ export class Sim {
   }
   // The way home at today's pace. The circle already sailed keeps its phase, so the boat does not jump.
   _homeward(b, now) {
-    const n = b.nav, pace = b.trip ? this._pace(b) * (b.trip.trouble ? 0.6 : 1) : 1;
+    const n = b.nav, pace = b.trip ? this._pace(b) * (b.trip.trouble ? 0.6 : b.trip.tow ? 0.65 : 1) : 1;
     return N.backNav({ type: b.type, berth: b.berth, nav: { ...n, pace, t0: now - (now - n.t0) * n.pace / pace } }, now);
   }
   _cleared(m, nav, now) {
@@ -764,7 +774,7 @@ export class Sim {
       if (t.dry && t.state === 'waiting') { t.state = 'hired'; t.until = now + 60; continue; }                     // the answer was given or lost: a tug is on the way
       if (t.state === 'waiting' && (t.until === null || now >= t.until)) { t.state = 'limping'; t.until = null; b.trip.workEnd = now; if (b.trip.pay !== null) b.trip.pay *= 0.5; if (b.trip.lots !== null) b.trip.lots *= 0.5; }
       else if (t.state === 'tug' && t.until === null && this.boat(t.tug)?.trip?.helps !== b.id) { t.state = 'hired'; t.until = now + 60; t.tug = null; }
-      else if ((t.state === 'hired' || t.state === 'tug') && t.until !== null && now >= t.until) { b.trip.trouble = null; b.trip.workEnd = t.until; this.version++; }
+      else if ((t.state === 'hired' || t.state === 'tug') && t.until !== null && now >= t.until) { b.trip.tow = t.tug || 'hired'; b.trip.trouble = null; b.trip.workEnd = t.until; this.version++; }
     }
     for (const c of [...s.contracts.active]) {
       if (c.due !== null && now >= c.due && (now >= c.due + 16 * HOUR || !this._outOn(c).length)) this._failContract(c, `Out of time: "${c.title}".`);      // the client waits for boats that are still out
@@ -1307,7 +1317,7 @@ export class Sim {
     const h = this.helm, s = this.s, b = this.boat(h.boat), r = D.ROUTES[h.route], t = h.trip; this.helm = null; if (!b) return; hearts = clamp(Math.floor(hearts) || 0, 0, 3); t.wx = this.wx().state;
     b.fuel = Math.max(0, b.fuel - Math.max(0, num(used) ? used : 0)); const storm = t.wx === 'storm' && !this._immune(b); this.wearBoat(b, this._wearUse(b, h.route, t.wx) * (reached ? 1 : 0.5) + (3 - hearts) * 2 + (storm ? D.STORM.wear / 2 : 0));
     b.busy = { kind: 'turn', left: D.BOATS[b.type].turn, total: D.BOATS[b.type].turn, waiting: false }; let cost = 0, worth = 0;
-    if (towed && !C.CARDS.breakdown.tug(this)) { cost = this.towCost(b, b.fuel < 1); this.spend('other', cost, 'Tug', { boat: b.id }); b.spent += cost; this._spill(); }
+    if (towed && !(h.tug === undefined ? C.CARDS.breakdown.tug(this) : h.tug)) { cost = this.towCost(b, b.fuel < 1); this.spend('other', cost, 'Tug', { boat: b.id }); b.spent += cost; this._spill(); }
     if (reached) {
       const f = this._payFactor(b, h.route, t.wx) * t.demand * t.bonus * (0.95 + this.rand() * 0.1) * (1 + D.HELM.hearts[hearts]) * (storm ? D.HELM.storm : 1), was = b.earned;
       if (r.lots) t.lots = (r.lots[0] + this.rand() * (r.lots[1] - r.lots[0])) * f; else t.pay = r.pay * f; this._settle(b, t); worth = Math.round(b.earned - was); if (r.pax && hearts < 2) this.addRep(-D.HIT.rep);

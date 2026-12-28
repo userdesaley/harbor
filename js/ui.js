@@ -40,7 +40,7 @@ const WAITS = { storm: 'Storm: in port', night: 'Waits for 06:00', last: 'Leaves
 const BRIEF = { 'Waiting for the workshop': 'Waits for repair', 'Waiting to come in': 'Waits outside', 'Waiting to leave': 'Waits to leave', 'You are at the wheel': 'You steer her' };
 const SHORT = { bay: 'Bay', isle: 'Lighthouse', shoal: 'Inshore', deep: 'Deep sea', cove: 'Charter', gull: 'Island', coast: 'Coast', ocean: 'Ocean', salvage: 'Salvage' };
 const LATER = /^\+|^For your|^Promised|free trip/;                              // notes that still hold for the next trip of a boat that is out
-const GOOD = /^\+|^For your|^Counts|^Home before/, BAD = /catches|half pay|not be back|breakdown|place of your guard|: [1-9]0%/;
+const GOOD = /^\+|^For your|^Counts|^Home before/, BAD = /^She needs|catches|half pay|not be back|breakdown|place of your guard|: [1-9]0%/;
 const $ = id => document.getElementById(id);
 const MAX_TAGS = 12, FLOATS = 4;
 
@@ -356,8 +356,8 @@ export class UI {
   wheelView() {
     const { app } = this, W = app.wheel, I = W.info(), pad = (key, v, label, sign) => h('button', { key: label, class: 'pad', 'aria-label': label, onpointerdown: e => { e.currentTarget.setPointerCapture?.(e.pointerId); W.pads[key] = v; }, onpointerup: () => { W.pads[key] = 0; }, onpointercancel: () => { W.pads[key] = 0; }, oncontextmenu: e => e.preventDefault() }, sign);
     return [h('div', { class: 'w-info', key: 'info' }, h('b', null, I.text), I.hold !== null ? h('i', { class: 'hold', key: 'hold' }, h('i', { style: `width:${Math.round(I.hold * 100)}%` })) : null,
-      h('div', { class: 'row' }, this.hearts(I.hearts), h('span', null, `${I.left} m`), h('span', null, `${I.speed} knots`), I.fuel !== null && h('span', { key: 'fuel', class: I.low ? 'neg' : '' }, `Fuel ${I.fuel} L${I.low ? ' (low)' : ''}`), h('span', { class: 'sub keys' }, 'W go, S back, A and D turn'), !app.riding && this.btn([icon('eye'), 'Back to the boat'], () => W.ride(), { key: 'back', cls: 'main small', title: 'Puts the view behind the boat again (V)' }), I.fuel === null ? this.btn('Call for a tow', () => W.tow(), { key: 'tow', cls: 'quiet small', title: 'Tomas pulls you home. Half the pay.' }) : this.towBtn(W, I))),
-      h('div', { class: 'pads', key: 'pads' }, h('div', null, pad('turn', -1, 'Left', '\u25c0'), pad('turn', 1, 'Right', '\u25b6')), h('div', null, pad('go', -1, 'Back', '\u25bc'), pad('go', 1, 'Go', '\u25b2')))];
+      h('div', { class: 'row' }, this.hearts(I.hearts), h('span', null, `${I.left} m`), h('span', null, `${I.speed} knots`), I.fuel !== null && h('span', { key: 'fuel', class: I.low ? 'neg' : '' }, `Fuel ${I.fuel} L${I.low ? ' (low)' : ''}`), !I.towed && h('span', { class: 'sub keys', key: 'keys' }, 'W go, S back, A and D turn'), !app.riding && this.btn([icon('eye'), 'Back to the boat'], () => W.ride(), { key: 'back', cls: 'main small', title: 'Puts the view behind the boat again (V)' }), I.towed ? this.btn('Skip to the dock', () => W.skip(), { key: 'skip', cls: 'main small' }) : I.fuel === null ? this.btn('Call for a tow', () => W.tow(), { key: 'tow', cls: 'quiet small', title: 'Tomas pulls you home. Half the pay.' }) : this.towBtn(W, I))),
+      !I.towed && h('div', { class: 'pads', key: 'pads' }, h('div', null, pad('turn', -1, 'Left', '\u25c0'), pad('turn', 1, 'Right', '\u25b6')), h('div', null, pad('go', -1, 'Back', '\u25bc'), pad('go', 1, 'Go', '\u25b2')))];
   }
   towBtn(W, I) {
     const { sim } = this, b = sim.boat(sim.helm?.boat); if (!b) return null; const own = C.CARDS.breakdown.tug(sim);
@@ -458,6 +458,7 @@ export class UI {
   // Why she lies at the dock, and what ends it.
   waitText(b) {
     const { sim } = this, s = sim.s, O = b.order, k = sim.held(b), route = b.trip?.route || (D.ROUTES[O.route] ? O.route : D.BOATS[b.type].routes[0]), q = sim.sea(route), storm = sim.forecast().find(w => w.state === 'storm'), hand = 'Press Send to';
+    if (!s.hands && !b.trip && !b.busy && b.nav.st === 'berth' && (b.fuel < 1 || b.condition < 15)) return b.fuel < 1 ? 'Her tank is empty. Refuel her before the next trip.' : 'She is too worn to sail. Repair her before the next trip.';
     if (b.mine && !s.hands) return b.nav.st !== 'berth' || b.busy ? '' : sim.steers(b) ? 'She has no skipper. Take the wheel yourself, or hire one who sails for you.' : 'She stays in port until you hire a skipper.';
     if (!k) return sim.status(b.id).key !== 'idle' ? '' : sim.needs(b) === 'repair' ? `Below ${O.repairAt}% she waits until you repair her. A repair contract does it for you.` : sim.needs(b) ? 'Her tank is too empty for the next trip. Refuel her. A fuel contract does it for you.' : !sim.mayRepeat() ? 'She has no orders. Press Send at one of her trips.' : O.repeat ? `Repeat is on, but ${b.condition < 15 ? 'she is too worn' : 'her tank is empty'} and there is no money for it.` : 'She has no orders. Send her once, or turn on Repeat.';
     return { storm: storm && storm.from <= s.now ? `${D.ROUTES[route].pax ? 'Passenger boats stay' : 'Boats on Repeat wait'} in port in a storm. It is over at ${sim.at(storm.to)}.` : `The storm at ${storm ? sim.at(storm.from) : 'sea'} would catch her on the way. She waits until it is over.${this.shorter(b)}`,
@@ -467,13 +468,13 @@ export class UI {
   tripCard(b, q) {
     const { sim, app } = this, id = b.id, R = D.ROUTES[q.route], S = sim.sea(q.route), on = this.repeats(b) === q.route, now = b.trip && !b.trip.helps && !b.trip.guard && b.trip.route === q.route, out = !!b.trip || b.nav.st !== 'berth', away = out || !!b.busy, own = sim.steers(b), no = own ? sim.whyNotSteer(id, q.route) : q.why;
     if (R.tier > sim.s.tier) return h('div', { class: 'route off', key: q.route }, h('div', { class: 'r-top' }, h('b', null, R.label), h('span', null, `Opens at ${D.TIERS[R.tier].name}`)));
-    const job = R.lots && sim.s.contracts.active.some(c => c.kind === 'catch'), list = out ? q.notes.filter(t => LATER.test(t)) : q.notes, bad = list.filter(t => BAD.test(t)), rest = list.filter(t => !BAD.test(t)).map(t => t.replace(/^Home at .*, before/, 'Home before')); if (q.risk >= 0.15 && !out) bad.push('High risk of a breakdown'); if (job) rest.unshift('Counts for your contract');
+    const job = R.lots && sim.s.contracts.active.some(c => c.kind === 'catch'), list = out ? q.notes.filter(t => LATER.test(t)) : q.notes, bad = list.filter(t => BAD.test(t)), rest = list.filter(t => !BAD.test(t)).map(t => t.replace(/^Home at .*, before/, 'Home before')); const dry = b.fuel < 1, worn = b.condition < 15, care = away ? '' : dry && worn ? 'She needs fuel and a repair' : dry ? 'She needs fuel' : worn ? 'She needs a repair' : ''; if (care) bad.unshift(care); if (job) rest.unshift('Counts for your contract');
     const hour = sim.s.now / 60 % 24, night = R.pax && (hour < D.PAX_HOURS[0] || hour >= D.PAX_HOURS[1]);
     return h('div', { class: `route${no && !away ? ' off' : ''}${now ? ' now' : ''}`, key: q.route, onpointerenter: () => app.showPath(id, q.route), onfocusin: () => app.showPath(id, q.route) },
       h('div', { class: 'r-top' }, h('b', null, q.label), h('b', { class: !now && q.net[1] < 0 ? 'neg' : '' }, now ? 'Under way' : out && q.storm?.sure ? '' : range(q.net))),
       h('div', { class: 'r-line' }, this.dots(S), h('span', null, away ? `About ${hm(q.minutes)}` : night ? 'Leaves at 06:00' : `Home at ${sim.at(q.home)}`)),
       !now && h('ul', { class: 'notes' }, [...bad, ...rest].slice(0, 3).map(t => h('li', { key: t, class: BAD.test(t) ? 'bad' : GOOD.test(t) ? 'good' : '' }, t))),
-      h('div', { class: 'row' }, !away && this.btn(own ? 'Take the wheel' : 'Send', () => own ? app.wheel?.take(id, q.route) : this.send(id, q.route), { key: 'send', why: no, cls: own ? 'main' : '', ...(!own && { label: C.SEND_LABEL[q.route] }) }), !b.mine && this.repeatBtn(b, q.route, on)), !away && this.why(no));
+      h('div', { class: 'row' }, !away && this.btn(own ? 'Take the wheel' : 'Send', () => own ? app.wheel?.take(id, q.route) : this.send(id, q.route), { key: 'send', why: no, cls: own ? 'main' : '', ...(!own && { label: C.SEND_LABEL[q.route] }) }), !b.mine && this.repeatBtn(b, q.route, on)), !away && !(b.mine && !own) && !dry && b.condition >= 15 && this.why(no));
   }
   // What she repeats, or ''. 'either' means her one trip when she has only one.
   repeats(b) { const able = D.BOATS[b.type].routes.filter(r => D.ROUTES[r].tier <= this.sim.s.tier), o = b.order; return !o.repeat || !this.sim.mayRepeat() ? '' : o.route === 'either' && able.length < 2 ? able[0] : o.route; }

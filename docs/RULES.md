@@ -128,6 +128,8 @@ Big trips are private charters, island crossings and freight runs.
 
 - Breakdown risk per trip is 1% in calm weather, 5% in fog and 8% in rough sea or storm. Each point of condition below 60% adds 1 percentage point. There are none in the first two days.
 - After a breakdown you choose: your own tug (free, full pay), a hired tug (4% of the boat's price, at least $250, full pay) or limping home (half pay, reputation -2). You can set a standing answer.
+- The tug that helps can be seen, a hired one too: she comes to the boat, takes her on a rope and leads her in at 65% of the usual speed. Your own tug is free again when that boat is home. At the wheel the tug fetches you as well; you may skip the way to the dock.
+- A trip carries a warning only when the boat cannot sail: she needs fuel (empty tank) or a repair (condition below 15%). Before that, fuel and condition are only marked as low.
 - Skippers have levels 1 to 5 and learn by sailing. Each level above the first gives 3% more pay, 2% less time and 10% fewer breakdowns.
 - Wages are $100 a day at level 1 and $260 at level 5. They are doubled for tugs and yachts and tripled for ferries and cargo ships.
 - Every skipper has one strong side: half the breakdowns, 20% less fuel, 12% more from passengers, 18% more fish, 25% less wear, or safe from storms.

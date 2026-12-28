@@ -92,11 +92,16 @@ export function legPath(type, berthId, destId, slot, dir) {
     const gx = L ? GATE.inLarge : GATE.inSmall;
     const wp = L ? [[gx, 232], [gx, 160], [turn.x, turn.z]] : [[gx, 225], [gx, 158], [turn.x, 78], [turn.x, turn.z]];
     const pts = curve([e, ...d.back(e[0]), ...wp], R), n = pts.length, h1 = Math.atan2(pts[n - 1][0] - pts[n - 2][0], pts[n - 1][1] - pts[n - 2][1]);
-    P.sail(pts, H, d.off ? H.vs : d.r && slot >= 0 ? H.vs * 0.45 : 0.6, 0.8);
+    P.sail(pts, H, d.off ? H.vs : d.r && slot >= 0 ? H.vs * 0.45 : 0.6, 0.8); P.end = P.t.length - 1;
     P.creep(turn.x, turn.z, turn.x, turn.z, h1, bp.h, H.pivot, 0, 1);
     P.creep(turn.x, turn.z, bp.x, bp.z, bp.h, bp.h, Math.max(3.5, dist / (H.vh * 0.36)), 1, 1);
   }
   cache.set(key, P); return P;
+}
+// The way home on a tow from any place: pts leads to the entrance, or to the open water inside. For boats at small and middle berths.
+export function homePath(type, berthId, pts, outside) {
+  const P = new Path(), H = { ...HULLS[type], vs: 15, vh: 9, a: 3 }, b = BERTH[berthId], bp = berthPose(berthId, type), turn = { x: b.alley, z: bp.z }, c = curve([...pts, ...(outside ? [[GATE.inSmall, 158]] : []), [turn.x, 78], [turn.x, turn.z]], 16), n = c.length, h1 = Math.atan2(c[n - 1][0] - c[n - 2][0], c[n - 1][1] - c[n - 2][1]), dist = Math.hypot(turn.x - bp.x, turn.z - bp.z);
+  P.sail(c, H, 0.6, 0.8); P.end = P.t.length - 1; P.creep(turn.x, turn.z, turn.x, turn.z, h1, bp.h, H.pivot, 0, 1); P.creep(turn.x, turn.z, bp.x, bp.z, bp.h, bp.h, Math.max(3.5, dist / (H.vh * 0.36)), 1, 1); return P;
 }
 export const legMinutes = (type, berthId, destId, slot, dir, pace = 1) => legPath(type, berthId, destId, slot, dir).dur * MIN_PER_SEC / pace;
 
