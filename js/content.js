@@ -22,6 +22,21 @@ export const TRAITS = {
   mechanic:  { label: 'Mechanic',    text: 'The boat wears 25% less.' },
   stormhand: { label: 'Storm hand',  text: 'Storms do not catch the boat.' },
 };
+// Every skipper has one strong side (above) and one weak side.
+export const FLAWS = {
+  slow:      { label: 'Slow',        text: 'Trips take 8% longer.' },
+  thirsty:   { label: 'Full throttle', text: 'Uses 15% more fuel.' },
+  gruff:     { label: 'Gruff',       text: 'Passengers pay 8% less.' },
+  impatient: { label: 'Impatient',   text: 'Catches 10% less.' },
+  roughhand: { label: 'Rough hands', text: 'The boat wears 20% more.' },
+  careless:  { label: 'Careless',    text: '40% more breakdowns.' },
+  dear:      { label: 'Expensive',   text: 'Wants 20% more pay.' },
+};
+export const CLASH = { steady: 'careless', thrifty: 'thirsty', charming: 'gruff', fishnose: 'impatient', mechanic: 'roughhand' };   // nobody is good and bad at the same thing
+export const SERVICES = {
+  fuel:   { label: 'Fuel contract',   text: 'Boats on Repeat refuel by themselves. You pay for the fuel as usual.', over: 'Refuel your boats yourself again.' },
+  repair: { label: 'Repair contract', text: 'Boats on Repeat go to repair by themselves. You pay for the repairs as usual.', over: 'Repair your boats yourself again.' },
+};
 export const REFITS = {
   engine:  { label: 'Engine',  text: 'Trips take 15% less time.' },
   hull:    { label: 'Hull',    text: '40% less wear and 40% fewer breakdowns. Storms do not catch her.' },
@@ -81,13 +96,13 @@ export const GUIDE = [
   { id: 'send',     text: 'Click Sandpiper, then send her on a bay tour.' },
   { id: 'fuel',     text: 'While she is out, build a fuel station from the Build menu.' },
   { id: 'income',   text: 'Watch her come home. Trips pay when the boat is back at the dock.' },
+  { id: 'care',     text: 'Boats need care. Open Sandpiper, then refuel and repair her.' },
   { id: 'guest',    text: 'A sailboat asks for a berth. Answer on the card at the left.' },
   { id: 'contract', text: 'Open Contracts and take one job.' },
   { id: 'second',   text: 'Buy a second boat. She will sail in from the sea.' },
-  { id: 'repeat',   text: 'Turn on Repeat so Sandpiper keeps working by herself. She always leaves the last good trip.' },
   { id: 'trouble',  text: 'Let your boats work. When one needs help, a red card at the left asks what to do.' },
 ];
-export const GUIDE_BONUS = 1500;                          // paid by the harbor authority when step 4 is done
+export const GUIDE_BONUS = 1500;                          // paid by the harbor authority when the contract step is done
 export const GUIDE_DONE = 'Your harbor is running. Next: Maritime Business.';
 
 // Each is shown once, at most 25 words.

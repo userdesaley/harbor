@@ -5,6 +5,8 @@ import { HULLS, BERTH } from './layout.js';
 const DAY = 1440, HOUR = 60;
 export const START_HANDS = { money: 60, debt: 8000, rep: 10, days: 6.5, jar: 2500, boat: 35 };
 const NELL = 'Nell Quayle';
+// Fuel (litres) and wear of the trips you sail yourself, what is in the tank on the first day, and how cheap and quick Tomas repairs.
+export const CARE = { tank: 45, fuel: { mia: 35, tour: 25, fish: 25, isle: 40 }, wear: { mia: 3, tour: 3, fish: 4, isle: 6 }, price: 0.15, minutes: 45, least: 40 };   // least: with too little money Tomas still fills her up to here
 
 /* who: a name from the cast, 'k:' and a name for a drawn face, or null for the narrator. key: the answer is remembered. */
 export const SCENES = {
@@ -26,10 +28,12 @@ export const SCENES = {
   mia: [
     { who: 'mia', text: 'That was the best thing that ever happened. We nearly hit nothing!' },
     { who: 'tomas', text: 'You brought her back dry. That is the whole job. People will come now, a few. And off Fisher Bank there is a spot where the fish are stupid. Try it.' },
+    { who: 'tomas', text: 'But look at the gauge first. She is almost empty, and an empty boat goes nowhere. Press Refuel. The first tank is on me, after that you pay.' },
   ],
   earn: [
     { text: 'Evening. Far out, small lights pass the harbor. None of them turns in.' },
     { who: 'tomas', text: 'They pass every night. Would you stop at a dark dock? Your aunt always kept one lamp burning. One was enough.' },
+    { who: 'tomas', text: 'And hear that hull creak? Every trip wears her down, and a worn boat breaks at sea. Press Repair. I do the work, you pay for the wood.' },
   ],
   lamp: [
     { text: 'The lamp flickers, goes out, and then stays on. It is the only light on the quay.' },
@@ -90,8 +94,8 @@ export const NOTES = {
 
 export function begin(sim) {
   const s = sim.s, b = s.boats[0], S = START_HANDS;
-  s.hands = { step: 0, scene: 'start', line: 0, picks: {}, trips: 0, earned: 0, due: s.now + S.days * DAY, late: false };
-  s.money = S.money; s.rep = S.rep; b.condition = S.boat; b.mine = true; b.skipper.name = 'You'; b.skipper.trait = null;
+  s.hands = { step: 0, scene: 'start', line: 0, picks: {}, trips: 0, earned: 0, due: s.now + S.days * DAY, late: false, fueled: false, mended: false };
+  s.money = S.money; s.rep = S.rep; b.condition = S.boat; b.fuel = CARE.tank; b.mine = true; b.skipper.name = 'You'; b.skipper.trait = b.skipper.flaw = null;
   s.contracts.offers.length = 0; s.weather[0].look = s.weather[0].guess === 'calm' ? 'cloudy' : s.weather[0].look;
 }
 export const sceneLine = sim => { const H = sim.s.hands; return H && H.scene ? SCENES[H.scene][H.line] : null; };
@@ -107,6 +111,13 @@ export function next(sim, option) {
   }
   return reply;
 }
+// What the player learns before the next trip: 'fuel' after Mia's trip, 'repair' after the first money, or ''.
+export function lesson(sim) {
+  const H = sim.s.hands, b = sim.s.boats[0]; if (!H) return ''; if (H.step >= 3 && !H.fueled && b.fuel < 50) return 'fuel';
+  return H.step >= 4 && !H.mended && b.condition < 90 ? 'repair' : '';
+}
+// Why you cannot look after her now.
+export function whyNotCare(sim) { const H = sim.s.hands; return H.scene ? 'Listen first.' : sim.helm ? 'Come back to the dock first.' : H.step < 3 ? 'Not yet.' : sim.s.boats[0].busy ? 'She is not ready yet.' : ''; }
 export function whyNotStep(sim) {
   const H = sim.s.hands; if (!H) return 'That is behind you.'; const T = STEPS[H.step]; if (H.scene) return 'Listen first.'; if (sim.helm) return 'Come back to the dock first.';
   return T.do ? sim._needMoney(T.cost) : 'You do this at sea.';
@@ -127,13 +138,16 @@ export function whyNotSail(sim, job) {
   const H = sim.s.hands, J = Object.hasOwn(JOBS, job) ? JOBS[job] : null; if (!H) return 'Your skippers do the sailing now.'; if (!J) return 'There is no such trip.';
   if (H.scene) return 'Listen first.'; if (sim.helm) return 'You are already at sea.'; if (H.step < J.from || (J.only !== undefined && H.step !== J.only)) return 'Not yet.';
   const b = sim.s.boats[0]; if (b.busy) return 'She is not ready yet.'; if (sim.wx().state === 'storm') return 'Not in a storm. She is too small.';
-  const h = sim.s.now / HOUR % 24; return h < 6 || h >= 20 ? 'It is too dark to sail. Sleep until morning.' : '';
+  const h = sim.s.now / HOUR % 24; if (h < 6 || h >= 20) return 'It is too dark to sail. Sleep until morning.';
+  if (b.fuel < CARE.fuel[job]) return 'Not enough fuel. Refuel her first.'; if (b.condition < 15) return 'She is too worn to sail. Repair her first.';
+  return lesson(sim) === 'repair' && !sim.whyNotRepair(b.id) ? 'Repair her first. Tomas insists.' : '';
 }
 // result: { hearts: 0..3, towed }. Pays for the trip and moves the story on.
 export function land(sim, { hearts = 0, towed = false }) {
   const s = sim.s, H = s.hands, job = sim.helm.job, b = s.boats[0]; sim.helm = null; hearts = Math.max(0, Math.min(3, Math.floor(hearts) || 0));
   const base = jobPay(H, job) * (job === 'fish' ? 0.9 + sim.rand() * 0.2 : 1), tip = job === 'mia' || towed ? 0 : base * ([0, 0, 0.1, 0.25][hearts] + (H.picks.mia === 1 && job !== 'fish' ? 0.1 : 0));
   const pay = sim.earn(job === 'fish' ? 'fish' : 'trips', (towed ? base * 0.5 : base) + tip, JOBS[job].label, { boat: b.id });
+  b.fuel = Math.max(0, b.fuel - CARE.fuel[job]); sim.wearBoat(b, CARE.wear[job]);
   H.trips++; H.earned += pay; b.earned += pay; b.trips++; sim.addRep(towed ? 0 : 0.2 * hearts);
   b.busy = { kind: 'turn', left: 20, total: 20, waiting: false };
   sim._log(`You sailed ${b.name} yourself: ${JOBS[job].label.toLowerCase()}, $${pay}.`, 'good'); sim.emit('landed', { job, pay, tip: Math.round(tip), hearts, towed });
@@ -146,24 +160,26 @@ export function hourly(sim, now) {
 }
 function finish(sim) {
   const s = sim.s, H = s.hands, b = s.boats[0];
-  s.past = { vivian: H.picks.vivian ?? 0, mia: H.picks.mia ?? 0, nell: H.picks.nell ?? 0 }; s.hands = null;
-  b.mine = false; b.skipper = sim.newSkipper(1, false); b.skipper.name = NELL; b.skipper.trait = 'steady'; s.crew = s.crew.filter(k => k.name !== NELL);
+  s.past = { vivian: H.picks.vivian ?? 0, mia: H.picks.mia ?? 0, nell: H.picks.nell ?? 0 }; s.hands = null; s.guide.fuel = s.guide.repair = true;
+  b.mine = false; b.skipper = sim.newSkipper(1, b.type); b.skipper.name = NELL; b.skipper.trait = 'steady'; b.skipper.flaw = 'slow'; s.crew = s.crew.filter(k => k.name !== NELL);
   s.loan = START_HANDS.debt - 1000; s.due = s.loan / 10; sim.earn('other', START_HANDS.jar, 'A jar from the town', {}, false);
   s.people.tomas = { picks: [0], next: s.now + DAY }; s.people.mia = { picks: [0], next: s.now + 1.5 * DAY }; s.lastTale = s.now; s.lastSight = 0;
   sim._easyOffers(); sim._renewOffers(); sim._log('Nell Quayle sails Sandpiper now. You run the harbor.', 'good'); sim.emit('handsDone', {});
 }
 // The ordinary start, for players who know the beginning.
 export function skip(sim, money) {
-  const s = sim.s, b = s.boats[0]; sim.helm = null; s.hands = null; s.past = null; s.money = Math.max(s.money, money); s.rep = Math.max(s.rep, 20); b.mine = false; b.condition = Math.max(80, b.condition); b.skipper = sim.newSkipper(1, false);
+  const s = sim.s, b = s.boats[0]; sim.helm = null; s.hands = null; s.past = null; s.money = Math.max(s.money, money); s.rep = Math.max(s.rep, 20); b.mine = false; b.condition = Math.max(80, b.condition); b.fuel = 100; b.busy = null; b.skipper = sim.newSkipper(1, b.type);
   if (!s.contracts.offers.length) { sim._easyOffers(); sim._renewOffers(); } sim.emit('handsDone', { skipped: true });
 }
 
 /* ---------- the boat in your hands: plain physics, no drawing ---------- */
-const PIER = { x: 2.2, z: 51.5 }, FINGER = { x0: -8, x1: 8, z0: 27.2, z1: 28.8 }, R = 3;
+// Everything has its drawn size. The boat is a row of circles along her keel, as wide as her hull, so she touches only what you see her touch.
+const PIER = { x: 2, z: 51 }, FINGER = { x0: -7.5, x1: 7.5, z0: 27.45, z1: 28.55 }, R = 1.4, KEEL = [-2.3, 0, 2.5], SOFT = 1.8, DOCKING = 3.4;
 const wrap = a => Math.atan2(Math.sin(a), Math.cos(a)), clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 export class Helm {
-  // home: { x, z, h } of the berth. ground(x, z): height of the land there.
-  constructor(job, berth, home, ground) {
+  // home: { x, z, h } of the berth. ground(x, z): height of the land there. finger: the short piers between the berths are built.
+  constructor(job, berth, home, ground, finger = true) {
+    this.finger = finger;
     this.job = job; this.home = home; this.alley = BERTH[berth].alley; this.ground = ground; this.x = home.x; this.z = home.z; this.h = home.h; this.v = 0; this.w = 0; this.t = 0;
     this.phase = 'launch'; this.i = 0; this.hold = 0; this.bumps = 0; this.cool = 0; this.calm = 0; this.pts = JOBS[job].pts;
   }
@@ -175,7 +191,7 @@ export class Helm {
     const T = this.target(); if (!T.berth) return this.z < 60 && Math.abs(this.x - T.x) > 25 ? { x: this.x * 0.8, z: 75 } : T;
     if (this.z > 180) return { x: 40, z: 170 }; if (this.z > 64) return { x: this.alley * 0.8, z: 52 }; if (this.z > 27 || this.x * this.alley < 0) return this.x * this.alley < 0 ? { x: this.x, z: 80 } : { x: this.alley * 0.75, z: 18 }; return T;
   }
-  // keys: { go: -1..1, turn: -1 (left)..1 (right) }. others: [{ x, z, r }]. Returns what happened: 'ring', 'bump', 'full', 'moored', 'done', 'free'.
+  // keys: { go: -1..1, turn: -1 (left)..1 (right) }. others: [{ x, z, h, len, beam }]. Returns what happened: 'ring', 'bump', 'full', 'moored', 'done', 'free'.
   step(dt, keys, others = []) {
     this.t += dt; this.cool -= dt; const H = HULLS.motorboat;
     if (this.phase === 'launch') {                                               // she backs out by herself and turns her bow to the sea
@@ -192,9 +208,10 @@ export class Helm {
     const a = go === 0 ? (T.hold && dist < T.r ? 9 : 2.6) : this.v * go < 0 ? 9 : this.v > top ? 7 : H.a; this.v += clamp(want - this.v, -a * dt, a * dt);
     const grip = Math.min(1, 0.32 + Math.abs(this.v) / 9), rate = -turn * grip * 1.05 * (this.v < -0.3 ? -1 : 1); this.w += (rate - this.w) * (1 - Math.exp(-dt * 6)); this.h = wrap(this.h + this.w * dt);
     this.x += Math.sin(this.h) * this.v * dt; this.z += Math.cos(this.h) * this.v * dt;
-    this.x = clamp(this.x, -330, 390); this.z = clamp(this.z, 4, 520);
-    const hit = this.collide(others); let out = '';
-    if (hit) { const fast = Math.abs(this.v) > 1.8; this.v *= -0.25; if (fast && this.cool <= 0) { this.bumps++; this.cool = 1.5; out = 'bump'; } }
+    this.x = clamp(this.x, -330, 390); this.z = clamp(this.z, 1.5, 520);
+    // Only the speed against the thing counts: sliding along costs no heart, and neither does a gentle touch of the dock at your own berth.
+    const vx = Math.sin(this.h) * this.v, vz = Math.cos(this.h) * this.v, hit = this.collide(others); let out = '';
+    if (hit) { const into = -(vx * hit.nx + vz * hit.nz), fast = into > (T.berth && near < 16 ? DOCKING : SOFT); if (into > 0) this.v *= into > SOFT ? -0.25 : 0.6; if (fast && this.cool <= 0) { this.bumps++; this.cool = 1.5; out = 'bump'; } }
     if (T.berth) {
       if (dist < T.r && Math.abs(this.v) < 3.4) { this.phase = 'moor'; this.calm = 0; return 'moored'; }
     } else if (dist < T.r) {
@@ -203,12 +220,21 @@ export class Helm {
     }
     return out;
   }
-  // Pushes the boat out of whatever it touches. True when it touched something.
+  // Pushes the boat out of whatever it touches. Returns the direction away from it, or null.
   collide(others) {
-    let nx = 0, nz = 0, d = 0; const box = (x0, x1, z0, z1) => { const px = clamp(this.x, x0, x1), pz = clamp(this.z, z0, z1), ex = this.x - px, ez = this.z - pz, l = Math.hypot(ex, ez); if (l < R) { const s = l || 1; if (R - l > d) { d = R - l; nx = l ? ex / s : Math.sign(this.x) || 1; nz = l ? ez / s : 0; } } };
-    box(-PIER.x, PIER.x, 0, PIER.z); box(FINGER.x0, FINGER.x1, FINGER.z0, FINGER.z1);
-    for (const o of others) { const ex = this.x - o.x, ez = this.z - o.z, l = Math.hypot(ex, ez) || 1, r = R + o.r; if (l < r && r - l > d) { d = r - l; nx = ex / l; nz = ez / l; } }
-    if (!d) { let gx = 0, gz = 0; for (let i = 0; i < 12; i++) { const a = i * Math.PI / 6, c = Math.sin(a), e = Math.cos(a); if (this.ground(this.x + c * 5, this.z + e * 5) > 0) { gx -= c; gz -= e; } } const l = Math.hypot(gx, gz); if (l > 0.01) { d = 0.9; nx = gx / l; nz = gz / l; } }
-    if (!d) return false; this.x += nx * d; this.z += nz * d; return true;
+    let nx = 0, nz = 0, d = 0; const s = Math.sin(this.h), c = Math.cos(this.h), take = (ex, ez, l, r, fx, fz) => { if (l < r && r - l > d) { d = r - l; nx = l > 0.001 ? ex / l : fx; nz = l > 0.001 ? ez / l : fz; } };
+    for (const k of KEEL) {
+      const x = this.x + s * k, z = this.z + c * k;
+      const box = (x0, x1, z0, z1) => { const ex = x - clamp(x, x0, x1), ez = z - clamp(z, z0, z1), side = Math.sign(this.x) || 1; if (ex || ez) take(ex, ez, Math.hypot(ex, ez), R, side, 0); else if (R > d) { d = R + (side > 0 ? x1 - x : x - x0); nx = side; nz = 0; } };
+      box(-PIER.x, PIER.x, 0, PIER.z); if (this.finger) box(FINGER.x0, FINGER.x1, FINGER.z0, FINGER.z1);
+      for (const o of others) {                                                     // another hull: the nearest point of her keel
+        const a = Math.sin(o.h || 0), b = Math.cos(o.h || 0), half = Math.max(0, (o.len - o.beam) / 2), t = clamp((x - o.x) * a + (z - o.z) * b, -half, half), ex = x - o.x - a * t, ez = z - o.z - b * t; take(ex, ez, Math.hypot(ex, ez), R + o.beam / 2, 1, 0);
+      }
+    }
+    if (!d) {                                                                       // land: feel around bow, middle and stern
+      let gx = 0, gz = 0; for (const k of KEEL) for (let i = 0; i < 12; i++) { const a = i * Math.PI / 6, e = Math.sin(a), f = Math.cos(a); if (this.ground(this.x + s * k + e * R, this.z + c * k + f * R) > 0) { gx -= e + s * k * 0.3; gz -= f + c * k * 0.3; } }
+      const l = Math.hypot(gx, gz); if (l > 0.01) { d = 0.5; nx = gx / l; nz = gz / l; }
+    }
+    if (!d) return null; this.x += nx * d; this.z += nz * d; return { nx, nz };
   }
 }

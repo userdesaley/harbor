@@ -229,3 +229,9 @@ body.small { --bar: 4.4rem; --nav: 5rem; } .small .opt { display: none !importan
 [dir=rtl] .pads, [dir=rtl] .speeds { direction: ltr; } [dir=rtl] dl.keys dt { unicode-bidi: plaintext; } [dir=rtl] .stars .on { left: 0; } [dir=rtl] .stars { direction: ltr; }
 [dir=rtl] #tags div, [dir=rtl] #tip, [dir=rtl] .float { direction: rtl; }
 @keyframes come-rtl { from { opacity: 0; transform: translateX(1.2rem); } } [dir=rtl] .alert { animation-name: come-rtl; }
+
+/* what a boat waits for, her care, and the two sides of a skipper */
+.ready { flex: 1 1 100%; display: flex; gap: 1rem; align-items: center; background: var(--paper-2); border-radius: var(--r); padding: 0.8rem 1rem; } .ready .ic { font-size: 2.6rem; color: var(--sea); } .ready.r-fuel .ic, .ready.r-repair .ic { color: #a85a00; } .ready > div { flex: 1; display: grid; gap: 0.2rem; font-size: 1.4rem; } .ready span { color: var(--ink-2); } .ready .track { background: var(--paper); }
+.care { flex: 1 1 100%; display: grid; grid-template-columns: 1fr 1fr; gap: 0.6rem 2rem; } .small .care { gap: 0.4rem 1.2rem; }
+.sides { list-style: none; margin: 0.4rem 0; padding: 0; display: grid; gap: 0.3rem; font-size: 1.3rem; } .sides li { display: flex; flex-wrap: wrap; gap: 0 0.6rem; } .sides .good b { color: var(--green); } .sides .bad b { color: var(--red); }
+.ready .ic svg { width: 2.6rem; height: 2.6rem; }

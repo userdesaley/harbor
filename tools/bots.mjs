@@ -9,6 +9,7 @@ import * as D from '../js/data.js';
 import * as N from '../js/nav.js';
 import { BERTHS, BERTH } from '../js/layout.js';
 import { EVENTS, INVEST } from '../js/content.js';
+import * as C2 from '../js/content.js';
 
 const MAIN = ['fuel', 'workshop', 'office', 'restaurant', 'warehouse', 'terminal'], DAY = 1440, HOUR = 60, ALL = Object.keys(D.BOATS);
 // What a boat of each type earns, burns and wears off on an ordinary day.
@@ -48,7 +49,7 @@ export class Bot {
   play(days, stop = 6) {
     const { sim } = this, nets = [], earned = [];
     while (sim.day() <= days && sim.s.tier < stop && !(this.finale && sim.s.now / DAY > this.finale + 3)) {
-      if (!this.looked || !this.o.dawn || this.o.often || sim.s.now % DAY === 6 * HOUR) this.look();
+      if (!this.looked || !this.o.dawn || !sim.mayRepeat() || sim.s.boats.some(b => sim.needs(b)) || this.o.often || sim.s.now % DAY === 6 * HOUR) this.look();
       const g = sim.goal(), t = sim.s.tier; sim.advance(30); if (sim.s.tier > t) this.how.push(g.items.filter(i => i.done).map(i => i.key).join('+'));
       if (sim.s.now % HOUR < 30) this.watch();
       if (Math.floor(sim.s.now / DAY) > nets.length) { nets.push(sim.netPerDay()); earned.push(sim.s.earned); }
@@ -66,7 +67,7 @@ export class Bot {
   look() {
     if (this.o.until && this.sim.day() > this.o.until) this.o = { ...BASE };
     const { o, sim } = this, six = !o.dawn || !this.looked || sim.s.now % DAY === 6 * HOUR, dawn = !this.looked || sim.s.now % DAY === 6 * HOUR, may = part => o.slow?.includes(part) ? dawn : six || o.often?.includes(part); this.looked = true;
-    if (o.cards && may('cards')) this.cards(); if (may('contracts')) this.contracts(); if (o.town && may('town')) this.town(); if (may('vivian')) this.vivian(); if (may('guests')) this.guests(); if (may('guests')) this.arrange(); if (may('grow')) this.grow(); if (may('sail')) this.sail(); if (o.chaos) this.chaos();
+    if (o.cards && may('cards')) this.cards(); if (may('contracts')) this.contracts(); if (o.town && may('town')) this.town(); if (may('vivian')) this.vivian(); if (may('guests')) this.guests(); if (may('guests')) this.arrange(); if (may('grow')) this.grow(); if (may('sail') || !sim.mayRepeat() || sim.s.boats.some(b => sim.needs(b))) this.sail(); if (o.chaos) this.chaos();
   }
   count(type) { return this.sim.s.boats.filter(b => b.type === type && !b.lentUntil).length; }
   able(b) { const { sim } = this, T = D.BOATS[b.type]; return T.needs && !sim.level(T.needs) ? [] : T.routes.filter(r => D.ROUTES[r].tier <= sim.s.tier && !(this.o.town !== 'idle' && sim.resting(r))); }
@@ -142,11 +143,13 @@ export class Bot {
   /* ---------- trips ---------- */
   sail() {
     const { sim, o } = this, s = sim.s, f = sim.flag();
-    if (o.orders === 'once') { for (const b of s.boats) if (!b.order.repeat && this.able(b).length) sim.setOrder(b.id, { route: this.able(b).length > 1 ? 'either' : this.able(b)[0], repeat: true }); return; }
-    if (o.dawn) return this.orders();
-    for (const b of s.boats) if (s.guide.step > 6 && b.order.repeat) sim.setOrder(b.id, { repeat: false });
+    // Before the office every trip is sent by hand; afterwards the boats repeat, and contracts or the player take care of them.
+    const byHand = !sim.mayRepeat(); if (!byHand) for (const k of ['fuel', 'repair']) if (!sim.whyNotBuyService(k) && s.money > sim.servicePrice(k) * 2) sim.buyService(k); for (const b of s.boats) { const n = sim.needs(b); if (n === 'fuel' && !sim.whyNotRefuel(b.id)) sim.refuel(b.id); if (n === 'repair' && !sim.whyNotRepair(b.id)) sim.repair(b.id); }
+    if (s.guide.step === 3 && !s.guide.off) { const b = s.boats[0]; if (!s.guide.fuel && !sim.whyNotRefuel(b.id)) sim.refuel(b.id); else if (!s.guide.repair && !sim.whyNotRepair(b.id)) sim.repair(b.id); }
+    if (o.orders === 'once' && !byHand) { for (const b of s.boats) if (!b.order.repeat && this.able(b).length) sim.setOrder(b.id, { route: this.able(b).length > 1 ? 'either' : this.able(b)[0], repeat: true }); return; }
+    if (o.dawn && !byHand) return this.orders();
+    for (const b of s.boats) if (b.order.repeat) sim.setOrder(b.id, { repeat: false });
     for (const b of [...s.boats].filter(x => !x.trip && !x.busy && x.nav.st === 'berth').sort((a, b) => b.skipper.level - a.skipper.level)) {
-      if (s.guide.step === 6 && !s.guide.off) { sim.setOrder(b.id, { repeat: true }); continue; }
       if (b.condition < (o.chaos ? 20 : 45) && !sim.whyNotRepair(b.id)) { sim.repair(b.id); continue; }
       let best = null, top = 0; const h = s.now / HOUR % 24;
       for (const q of sim.quotes(b.id)) {
@@ -311,8 +314,8 @@ async function check(seed, damaged = 120, part = 'all') {
     const n25 = S => { const r = S.s.rep, a = S.askers(); S.s.rep = r + D.GUESTS.fame; const b = S.askers(); S.s.rep = r; return b === a + 1; };
     const calm = (tier = 3, fill = true) => {
       const S = new Sim({ seed }); S.newGame('standard', seed); S.skipGuide(); const s = S.s; Object.assign(s, { tier, money: 1e6, earned: 3e5, rep: 50, lastEvent: 1e8, lastTale: 1e8, lastSight: 1e8, lastRare: 1e8, now: 5 * DAY + 6 * HOUR - 1 }); s.cards.length = 0; s.rival = { strength: 50, next: 1e8, gone: false };
-      s.weather = [{ from: 0, to: 60 * DAY, state: 'calm', guess: 'calm', look: 'clear' }]; s.ledger.today.day = 6; s.docks = ['s1', 's2', 'm1', 'q1']; s.contracts.offers.length = 0;
-      if (fill) for (const [t, at] of [['motorboat', 's1.1'], ['fishing', 's1.2'], ['fishing', 's2.0'], ['yacht', 'm1.0'], ['yacht', 'm1.1']]) S.buyBoat(t, at); for (const x of s.boats) { x.skipper.trait = null; x.skipper.level = 1; x.fuel = D.BOATS[x.type].tank; x.condition = 100; x.busy = null; x.nav = { st: 'berth' }; } return S;
+      s.weather = [{ from: 0, to: 60 * DAY, state: 'calm', guess: 'calm', look: 'clear' }]; s.ledger.today.day = 6; s.docks = ['s1', 's2', 'm1', 'q1']; s.contracts.offers.length = 0; s.plots[7] = { type: 'office', level: 1, spent: 14000, work: null }; s.service = { fuel: 1e8, repair: 1e8 };
+      if (fill) for (const [t, at] of [['motorboat', 's1.1'], ['fishing', 's1.2'], ['fishing', 's2.0'], ['yacht', 'm1.0'], ['yacht', 'm1.1']]) S.buyBoat(t, at); for (const x of s.boats) { x.skipper.trait = x.skipper.flaw = null; x.skipper.level = 1; x.fuel = D.BOATS[x.type].tank; x.condition = 100; x.busy = null; x.nav = { st: 'berth' }; } return S;
     }, storm = (S, from, to, sure = 'storm') => { const W = S.s.weather[0]; S.s.weather = [{ ...W, to: from }, { ...W, from, to, state: 'storm', guess: sure, look: 'storm' }, { ...W, from: to }]; }, home = (S, id) => { for (let i = 0; i < 3000 && (S.boat(id).trip || S.boat(id).nav.st !== 'berth'); i++) S.advance(1); };
     let S = calm(), s = S.s; const [M1, M2, F1, F2, Y1] = s.boats;
     s.sea.bay = 3; s.sea.isle = 0; s.sea.shoal = 5; S.advance(1); test('every place grows in the morning, never above twice its number, and an empty one gives one trip', s.sea.bay === 3 + S.grows('bay') && s.sea.isle === 1 && s.sea.shoal === S.seaMax('shoal'), JSON.stringify(s.sea));
@@ -346,6 +349,11 @@ async function check(seed, damaged = 120, part = 'all') {
     S = calm(3); s = S.s; { const n = S.askers(); s.rival.strength = 80; const m = S.askers(); s.rival.next = 0; S.s.sea.cove = S.seaMax('cove'); S.advance(1); test('a strong Vivian takes a guest and no deal', m === n - D.RIVAL.draws && !!S.flag() && !!S.whyNotDeal() && !S.deal()); }
     S = calm(); s = S.s; { const o = S.loanOffer(), money = s.money; S.takeLoan(); const got = s.money - money, again = S.whyNotLoan(); let paid = 0; S.on('money', e => { if (e.reason === 'Loan') paid -= e.amount; }); S.advance(10 * DAY); test('a loan is paid back in ten equal parts', got === o.get && !!again && s.loan === 0 && s.due === 0 && Math.abs(paid - o.back) <= 10, `${o.get} now, ${paid} back`); }
     S = calm(1, false); s = S.s; { const g = S.goal(), keys = Object.keys(D.TIERS[2].goals); s.contracts.done = 3; s.stats.lots = 1e4; s.earned = 0; s.boats.length = 1; S.advance(61); const two = s.tier; s.earned = 1e6; S.advance(61); test('three goals are enough, whichever they are', g.need === 3 && keys.length > 3 && two === 1 && s.tier === 2); }
+    S = calm(); s = S.s; { const m = s.boats[0], f = s.boats[2]; s.service = { fuel: null, repair: null }; S.setOrder(m.id, { route: 'bay', repeat: true }); m.fuel = 5; S.advance(60); test('without a contract an empty boat waits for you', !m.trip && !m.busy && m.fuel === 5 && S.needs(m) === 'fuel'); S.refuel(m.id); S.advance(40); test('and leaves by herself once she is refuelled', m.trip?.route === 'bay' || S.held(m) !== '', S.status(m.id).text);
+      S.setOrder(f.id, { route: 'shoal', repeat: true }); f.trip = null; f.condition = 50; f.nav = { st: 'berth' }; S.advance(60); test('a worn boat waits for you', !f.trip && !f.busy && S.needs(f) === 'repair'); test('a contract needs its building', !S.buyService('fuel') && !S.buyService('repair'));
+      s.plots[0] = { type: 'fuel', level: 1, spent: 0, work: null }; s.plots[1] = { type: 'workshop', level: 1, spent: 0, work: null }; const before = s.money; test('contracts can be bought', S.buyService('fuel') && S.buyService('repair') && s.money < before && !S.buyService('fuel')); S.advance(5); test('then she goes to repair by herself', f.busy?.kind === 'repair');
+      S.advance((D.SERVICE.days + 0.1) * DAY); test('contracts run out', !S.serviceOn('fuel') && !S.serviceOn('repair') && s.service.fuel === null); test('and can be bought again', S.whyNotBuyService('fuel') === '', S.whyNotBuyService('fuel')); s.plots[7] = null; test('no Repeat without an office', !S.setOrder(m.id, { repeat: true }) && !S.mayRepeat()); }
+    test('every skipper has a strong and a weak side that do not contradict', Array.from({ length: 200 }, (_, i) => S.newSkipper(1, ALL[i % ALL.length])).every(k => C2.TRAITS[k.trait] && C2.FLAWS[k.flaw] && C2.CLASH[k.trait] !== k.flaw));
     S = calm(3); s = S.s; { S.advance(1); const e = D.BOATS[ALL[0]] && ALL.map(t => S.estimate(t)); test('the estimate is a number for every boat', e.every(x => Number.isFinite(x.perDay) && (x.days === null || x.days > 0)), e.map(x => x.perDay).join(' ')); const T = S.today(); test('the page of the morning is complete', T.weather.at(-1).to === s.now + 2 * DAY && T.sea.length > 3 && T.asks.every(x => x.giftText) && !nanPath({ ...T, weather: [], yesterday: 0 })); }
     { const S = calm(), p = S.s.boats[0]; S.addMod('pay', 'bay', 0, 2 * DAY, 1); const free = S.quote(p.id, 'bay').pay; S.send(p.id, 'bay'); const next = S.quote(S.s.boats[1].id, 'bay').pay; S.advance(3 * DAY); S.addMod('pay', 'bay', 0, 2 * DAY, 1); S.advance(3 * DAY); test('a free school trip is one trip, and an unused one runs out', free[1] === 0 && next[0] > 0 && !S.s.mods.some(m => m.key === 'pay')); }
     { const S = calm(), s = S.s; s.rep = 90; S.addRep(5); const high = s.rep; s.rep = 30; S.addRep(5); test('good news counts less at a high reputation', high < 91.1 && s.rep === 35); const z = s.boats[0]; z.trip = { ...S._trip('bay'), wx: 'calm', pay: 100, workEnd: s.now + 60 }; z.nav = { st: 'work', dest: 'bay', slot: 0, t0: s.now, pace: 1 }; S.setRescue('tow'); S._breakdown(z, false); test('a standing order for breakdowns needs no card', !s.cards.length && z.trip.trouble?.state === 'hired' && S.status(z.id).text === 'Tug on the way'); }
@@ -366,7 +374,7 @@ async function check(seed, damaged = 120, part = 'all') {
   test('export, import and going on', !wrong, `${same} saves, states seen: ${[...seen].sort().join(', ')}`);
 
   // 4. Every action has its whyNot, a refused action changes nothing, and nonsense never throws.
-  const whyOf = n => n === 'takeLoan' ? 'whyNotLoan' : 'whyNot' + n[0].toUpperCase() + n.slice(1), acts = ['send', 'look', 'recall', 'recallAll', 'setOrder', 'setStrip', 'setRescue', 'refuel', 'repair', 'serviceAll', 'refit', 'buyBoat', 'sellBoat', 'moveBoat', 'rename', 'hire', 'buildDock', 'mothball', 'build', 'upgrade', 'moveBuilding', 'demolish', 'welcome', 'setTomas', 'guard', 'letGo', 'deal', 'setSellAbove', 'sellFish', 'acceptContract', 'workContract', 'undoContract', 'chooseWish', 'dropContract', 'answer', 'invest', 'buyRival', 'buildFinale', 'takeLoan', 'skipGuide'];
+  const whyOf = n => n === 'takeLoan' ? 'whyNotLoan' : 'whyNot' + n[0].toUpperCase() + n.slice(1), acts = ['send', 'look', 'recall', 'recallAll', 'setOrder', 'setStrip', 'setRescue', 'refuel', 'repair', 'serviceAll', 'buyService', 'refit', 'buyBoat', 'sellBoat', 'moveBoat', 'rename', 'hire', 'buildDock', 'mothball', 'build', 'upgrade', 'moveBuilding', 'demolish', 'welcome', 'setTomas', 'guard', 'letGo', 'deal', 'setSellAbove', 'sellFish', 'acceptContract', 'workContract', 'undoContract', 'chooseWish', 'dropContract', 'answer', 'invest', 'buyRival', 'buildFinale', 'takeLoan', 'skipGuide'];
   const sim = live.sim, junk = [undefined, null, '', 'x', '__proto__', 'constructor', -1, 0, 3, 99, 1.5, NaN, Infinity, {}, [], true, false]; let missing = acts.filter(n => typeof sim[n] !== 'function' || typeof sim[whyOf(n)] !== 'function'), changed = [], threw = [], tried = 0, disagree = [];
   const pool = () => { const s = sim.s; return [...junk, ...s.boats.map(x => x.id), ...s.crew.map(x => x.id), ...s.cards.map(x => x.id), ...s.asks.map(x => x.id), ...s.contracts.offers.map(x => x.id), ...s.contracts.active.map(x => x.id), ...Object.keys(D.ROUTES), ...ALL, ...Object.keys(D.BUILDINGS), ...Object.keys(D.DOCKS), ...BERTHS.map(x => x.id), 0, 1, 2, 3, 4, 5, 6, 7, 1000, 'tow', 'ask', 'engine', 'comfort', 'fuel', 'repair', 'gull', 'resort', { route: 'bay', repeat: true }, { route: 'either', repeat: true }]; };
   for (let i = 0; i < 12000; i++) {
@@ -405,6 +413,7 @@ async function check(seed, damaged = 120, part = 'all') {
   const want = { S: ['motorboat', 'fishing', 'fishing', null], M: ['yacht', 'tug', 'yacht', null], L: ['cargo', 'ferry', null] }; const k = { S: 1, M: 0, L: 0 }; for (const x of BERTHS) if (x.id !== 's1.0') { const y = want[x.size][k[x.size]++ % want[x.size].length]; if (y) T.buyBoat(y, x.id); }
   let overlaps = 0, jumps = 0, rescues = 0, guards = 0, guests = 0; const first = [], last = new Map(), pose = []; T.on('work', e => { const x = T.boat(e.id); if (x && x.trip && x.trip.helps) { rescues++; checkSave('tug at work'); } }); T.on('depart', e => { const x = T.boat(e.id); if (x?.trip?.helps) checkSave('tug on the way'); if (x?.trip?.guard) guards++; });
   let queueWorst = 0, rescueSaves = 0, rescueWrong = 0; const checkSave = () => { if (rescueSaves >= 6) return; rescueSaves++; const t = text(T), x = new Sim({ seed: 3 }); if (x.importText(t) || text(x) !== t) rescueWrong++; else { x.advance(1500); if (x.s.boats.some(y => y.trip && y.trip.helps && y.nav.st === 'berth' && !x.boat(y.trip.helps)?.trip)) rescueWrong++; } }; const start = T.day();
+  T.s.plots[T.s.plots.findIndex(p => p?.type === 'office') < 0 ? T.s.plots.lastIndexOf(null) : 0] ??= { type: 'office', level: 1, spent: 14000, work: null }; T.s.service = { fuel: 1e8, repair: 1e8 };
   for (const x of T.s.boats) if (x.type !== 'tug') T.setOrder(x.id, { route: D.BOATS[x.type].routes[x.livery % D.BOATS[x.type].routes.length], repeat: true, repairAt: 30 });
   while (T.day() < start + 30) {
     T.advance(1); const s = T.s; if (Math.floor(s.now) % 30 === 0) { for (const q of [...s.cards]) { if (q.key === 'breakdown') T.answer(q.id, !T.whyNotAnswer(q.id, 0) ? 0 : R(2) + 1); else if (EVENTS[q.key]) T.answer(q.id, 0); } for (const a of [...s.asks]) { s.picks = Math.max(s.picks, 1); const at = T.freeBerth(a.size); if (at && T.welcome(a.id, at)) guests++; } if (s.flag) for (const x of s.boats) T.guard(x.id); for (const p in D.ROUTES) if (!s.black[p]) s.sea[p] = Math.max(s.sea[p], 2); } if (s.money < 1e6) s.money = 1e7;

@@ -51,7 +51,7 @@ export class Input {
     return p || null;
   }
   click(x, y) {
-    const { app } = this; if (!app.playing) return;
+    const { app } = this; if (!app.playing || app.wheel?.on) return;              // at the wheel a click on the sea leaves the view where it is
     const p = this.pick(x, y);
     if (app.placement) app.placementClick(p, this.touch); else app.clickWorld(p);
   }
@@ -61,7 +61,7 @@ export class Input {
     const p = this.pick(x, y); if (p?.kind === 'dest') app.sendTo(p.id);
   }
   focus(x, y) {
-    const { app } = this; if (!app.playing || app.placement) return;
+    const { app } = this; if (!app.playing || app.placement || app.wheel?.on) return;
     const p = this.pick(x, y); if (p) return app.focus(p);
     const hit = this.ray(x, y).intersectPlane(this.ground, this.spot);
     if (hit) app.cam.focus(hit, Math.max(60, app.cam.goal.dist * 0.6));
@@ -100,6 +100,7 @@ export class Input {
     if (ui.scene() && (code === 'Space' || code === 'Enter' || code.startsWith('Digit')) && !t.closest?.('button')) { e.preventDefault(); if (!e.repeat) ui.sceneKey(code); return; }
     if (code === 'Space') { if (inPanel && t.closest('button, input, select')) return; e.preventDefault(); if (!e.repeat) app.togglePause(); return; }
     this.keys.add(code); this.move();
+    if (app.wheel?.on && code === 'KeyV' && !e.repeat) return app.wheel.ride();
     if (e.repeat || app.wheel?.on) return;                                       // the keys belong to the boat
     const n = ['Digit1', 'Digit2', 'Digit3'].indexOf(code) + 1 || ['Numpad1', 'Numpad2', 'Numpad3'].indexOf(code) + 1;
     if (n) app.setSpeed([1, 2, 4][n - 1]);

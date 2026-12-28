@@ -121,7 +121,7 @@ async function start() {
       if (sim.s.hands) sel = null;                                               // in the beginning everything is done from the box at the top
       const old = this.selection;
       if (old && sel && old.kind === sel.kind && old.id === sel.id) { this.ui.dirty = true; return; }
-      if (this.following || this.riding) this.stopFollow();
+      if ((this.following || this.riding) && !this.wheel?.on) this.stopFollow();
       this.selection = sel || null; this.selectedBoat = sel && (sel.kind === 'boat' || sel.kind === 'visitor') ? sel.id : null;
       fleet.preview(null); world.setSelected(sel && !this.selectedBoat ? sel : null);
       this.ui.selected();

@@ -20,9 +20,14 @@ export function drive(job, steer = pilot, limit = 400) {
 if (process.argv[1]?.endsWith('begin.mjs')) {
   let bad = 0; const fail = t => { bad++; console.log('PROBLEM', t); };
   for (const j in B.JOBS) { const r = drive(j); console.log(j.padEnd(5), r.ok ? `${r.secs.toFixed(0)} s, hearts ${r.hearts}` : `STUCK at ${r.H.x.toFixed()},${r.H.z.toFixed()} point ${r.H.i} ${r.H.phase}`); if (!r.ok) fail(j); }
+  // Docking: near the dock without touching it costs nothing, a gentle touch at your own berth neither, a hard hit does.
+  const at = (x, z, h, v, finger = false, others = []) => { const H = new B.Helm('tour', 's1.0', berthPose('s1.0', 'motorboat'), ground, finger); H.phase = 'sail'; H.i = 9; H.x = x; H.z = z; H.h = h; H.v = v; for (let i = 0; i < 60; i++) if (H.step(1 / 60, { go: 0, turn: 0 }, others) === 'moored') break; return H.bumps; };
+  const S1 = Math.PI, E1 = Math.PI / 2, sail = berthPose('s1.2', 'sailboat'), guest = { ...sail, len: 11, beam: 3.4 };
+  if (at(-3.6, 45, S1, 5)) fail('a boat 15 cm beside the pier loses a heart'); if (at(-6.2, 31, S1, 4)) fail('a pier that is not there costs a heart'); if (at(-10, 27.5, E1, 3)) fail('a gentle touch at the own berth costs a heart');
+  if (at(sail.x - 8, 41, S1, 5, false, [guest])) fail('a boat 1 m beside a guest loses a heart'); if (!at(-9, 45, E1, 5.5)) fail('a hard hit costs no heart'); if (!at(sail.x, 46, S1, 5.5, false, [guest])) fail('hitting a guest costs no heart');
   for (let seed = 1; seed <= 24; seed++) {
     const store = { m: {}, getItem(k) { return this.m[k] ?? null; }, setItem(k, v) { this.m[k] = v; } }, sim = new Sim({ storage: store }), log = []; sim.newGame(['relaxed', 'standard'][seed % 2], seed, true); if (!sim.s.hands) { sim.newGame('standard', seed, true); }
-    let guard = 0, lates = 0; sim.on('step', e => log.push(`${e.id}@${sim.day()}`)); sim.on('scene', e => { if (e.id === 'late') lates++; });
+    let guard = 0, lates = 0; const seen = []; sim.on('step', e => log.push(`${e.id}@${sim.day()}`)); sim.on('scene', e => { if (e.id === 'late') lates++; });
     const talk = () => { while (sim.sceneLine()) { const L = sim.sceneLine(), o = L.options ? Math.floor(seed / 2) % L.options.length : 0; if (sim.next(o) === false) return fail('scene stuck'); check(); } };
     const check = () => { const t = sim.exportText(), o = new Sim({ storage: null }), why = o.importText(t); if (why) fail(`seed ${seed} step ${sim.s.hands?.step}: save refused`); };
     talk();
@@ -31,12 +36,14 @@ if (process.argv[1]?.endsWith('begin.mjs')) {
       if (sim.sail('nothing') || sim.whyNotBuyBoat('motorboat') === '' ) fail('something allowed too early');
       if (st.do && !sim.whyNotWork()) { sim.work(); continue; }
       if (B.night(sim)) { if (!sim.sleep()) fail('cannot sleep'); continue; }
+      const care = sim.s.boats[0].id, L = B.lesson(sim); if (L && !seen.includes(L)) seen.push(L); if (H.step === 3 && !H.fueled && !sim.whyNotSail('tour')) fail('sails without the first fuel');
+      if ((L === 'fuel' || sim.s.boats[0].fuel < 40) && !sim.whyNotRefuel(care)) { sim.refuel(care); continue; } if (L === 'repair' && !sim.whyNotRepair(care)) { sim.repair(care); continue; }
       const jobs = ['mia', 'isle', 'fish', 'tour'].filter(j => !sim.whyNotSail(j)); 
       if (jobs.length) { if (seed % 3 === 0 && guard % 2) { sim.advance(120); continue; } sim.sail(jobs[guard % jobs.length]); sim.advance(200); sim.land({ hearts: guard % 4, towed: seed % 5 === 0 && guard % 5 === 0 }); } else sim.advance(30);
       if (sim.s.money < 0) fail('no money left');
     }
     if (sim.s.hands) { fail(`seed ${seed} never finishes, step ${sim.s.hands.step}, money ${sim.s.money | 0}, wx ${sim.wx().state}`); continue; }
-    check(); sim.advance(5 * 1440); if (sim.sceneLine()) fail('scene after the end');
+    if (seen.join() !== 'fuel,repair') fail(`seed ${seed}: lessons seen: ${seen}`); check(); sim.advance(5 * 1440); if (sim.sceneLine()) fail('scene after the end');
     if (seed < 7) console.log(seed, log.join(' '), `money ${sim.s.money | 0} loan ${sim.s.loan} late ${lates}`, 'five days later: cards', sim.s.cards.length, 'trips', sim.s.stats.trips);
   }
   console.log(bad ? `${bad} problems` : 'all fine');

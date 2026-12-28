@@ -110,6 +110,8 @@ export const TIERS = [null,
   { name: 'Commercial Port',   grant: 60000,  goals: { earned: 650000, lots: 2300, happy: 7, jobs: 23, big: 30, turned: 2 } },
   { name: 'Maritime Empire',   grant: 200000, goals: { earned: 2700000, lots: 4800, happy: 16, jobs: 38, big: 140, turned: 4 } },
 ];
+// Service contracts: the crew refuels or repairs your boats by itself for some days, then the contract runs out. You still pay for fuel and repairs. share = of the price of your boats, needs = the building that does the work.
+export const SERVICE = { tier: 2, days: 7, share: 0.03, least: 300, needs: { fuel: 'fuel', repair: 'workshop' } };
 export const LOAN = { offer: [0, 5000, 15000, 60000, 200000, 400000], cost: 1.2, parts: 10 };   // one at a time: get the offer, pay it back x cost in equal parts, one every morning
 export const SKILL = { pay: 0.03, pace: 0.02, risk: 0.9 };                 // what every skipper level above the first adds to the pay of a trip and to her speed, and the breakdowns that are left
 export const FINALE = { label: 'The Grand Harbor', stage: 300000, stages: 4, contracts: 5, minutes: 360 };

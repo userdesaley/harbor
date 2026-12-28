@@ -57,6 +57,10 @@ export class Life {
   carts() {
     const k = new Kit(); k.box(1, .16, 1.7, COL.dark, 0, .22, 0); k.cyl(.42, .42, 1.3, COL.red, 0, .16, -.1, { rx: PI / 2, seg: 12, sy: 1 }); k.box(.5, .8, .35, '#ece7da', 0, .36, .75); for (const s of [-1, 1]) for (const z of [-.6, .6]) k.cyl(.17, .17, .1, COL.rubber, s * .5, .12, z, { rz: PI / 2, seg: 8 }); k.rod(.035, [.1, .9, .8], [.9, .5, 1.5], COL.rubber); k.rod(.035, [.9, .5, 1.5], [1.7, .3, 1.3], COL.rubber);
     this.cart = this.inst(k.bake(), landMaterial({}), 10); this.cart.count = 0;
+    // a workbench with planks, a toolbox and a ladder
+    const w = new Kit(); w.box(1.5, .1, .7, '#a5875f', 0, .8, 0); for (const s of [-1, 1]) for (const z of [-1, 1]) w.box(.1, .8, .1, COL.darkwood, s * .62, 0, z * .26); w.box(.55, .3, .34, COL.red, -.35, .9, 0); w.box(1.9, .07, .22, '#d8b078', .15, .9, .22); w.box(1.9, .07, .22, '#c9a063', .2, .97, .16);
+    for (const s of [-1, 1]) w.rod(.04, [s * .22, 0, -1.5], [s * .22, 2.7, -.9], COL.yellow); for (let i = 1; i < 7; i++) w.rod(.03, [-.22, i * .4, -1.5 + i * .089], [.22, i * .4, -1.5 + i * .089], COL.yellow);
+    this.bench = this.inst(w.bake(), landMaterial({}), 10); this.bench.count = 0;
   }
 
   lights(water) {
@@ -126,9 +130,9 @@ export class Life {
       o.position.set(b.x, y - b.hide * 5, b.z); o.rotation.set(dz * .5 + Math.sin(t * 1.3 + i) * .06, 0, -dx * .5 + Math.sin(t * 1.1 + i * 2) * .07); o.scale.setScalar(b.s); o.updateMatrix(); this.floats.setMatrixAt(i, o.matrix);
     }
     this.floats.instanceMatrix.needsUpdate = true;
-    // a fuel cart stands on the pier beside every boat that is taking fuel
-    let c = 0; for (let j = 0; j < s.boats.length && c < 10; j++) { const b = s.boats[j], B = b.busy; if (!B || B.kind !== 'fuel' || B.waiting || b.nav.st !== 'berth') continue; const q = BERTH[b.berth], big = q.size === 'L'; o.position.set(q.x + q.side * (q.w / 2 - (big ? 1.6 : .75)), PIER_Y, big ? 26 : q.z + .2); o.rotation.set(0, q.side > 0 ? 0 : PI, 0); o.scale.setScalar(big ? 1.5 : 1); o.updateMatrix(); this.cart.setMatrixAt(c++, o.matrix); }
-    this.cart.count = c; this.cart.visible = c > 0; if (c) this.cart.instanceMatrix.needsUpdate = true;
+    // a fuel cart stands on the pier beside every boat that is taking fuel, a workbench beside every boat in repair
+    let c = 0, w = 0; for (let j = 0; j < s.boats.length && c < 10; j++) { const b = s.boats[j], B = b.busy; if (!B || (B.kind !== 'fuel' && B.kind !== 'repair') || B.waiting || b.nav.st !== 'berth') continue; const q = BERTH[b.berth], big = q.size === 'L'; o.position.set(q.x + q.side * (q.w / 2 - (big ? 1.6 : .75)), PIER_Y, big ? 26 : q.z + .2); o.rotation.set(0, q.side > 0 ? 0 : PI, 0); o.scale.setScalar(big ? 1.5 : 1); o.updateMatrix(); if (B.kind === 'fuel') this.cart.setMatrixAt(c++, o.matrix); else if (w < 10) this.bench.setMatrixAt(w++, o.matrix); }
+    this.cart.count = c; this.cart.visible = c > 0; if (c) this.cart.instanceMatrix.needsUpdate = true; this.bench.count = w; this.bench.visible = w > 0; if (w) this.bench.instanceMatrix.needsUpdate = true;
     // light
     const N = this.lu, on = env.night > .02; N.uN.value = clamp(env.night * 1.15); N.uPx.value = renderer.domElement.height; this.halo.visible = this.pool.visible = on; this.streak.visible = N.uN.value > .15 && camera.position.z > -30;
     const beam = env.night > .15; this.beam.visible = beam; if (beam) {

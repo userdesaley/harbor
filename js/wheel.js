@@ -24,11 +24,13 @@ export class Wheel {
 
   start(job) {
     const { app } = this, { sim } = app; if (!sim.sail(job)) return app.ui.refuse(sim.whyNotSail(job));
-    const b = sim.s.boats[0]; this.H = new Helm(job, b.berth, berthPose(b.berth, b.type), groundHeight);
+    const b = sim.s.boats[0]; this.H = new Helm(job, b.berth, berthPose(b.berth, b.type), groundHeight, (sim.s.hands?.step ?? 8) > 5);
     sim.helm.pose = { x: this.H.x, z: this.H.z, h: this.H.h, v: 0 }; this.keys.go = this.keys.turn = this.pads.go = this.pads.turn = 0; this.bump = -1;
-    app.select(null); app.ui.closeDrawer(false); app.setSpeed(1); app.cam.stop(); app.riding = true; this.pose = { x: 0, y: 0, z: 0, h: this.H.h, top: 4 };
-    app.cam.ride(() => this.H && this.eye()); app.cam.look.dist = 2.3; app.play('horn'); app.ui.dirty = true; return true;
+    app.select(null); app.ui.closeDrawer(false); app.setSpeed(1); app.cam.stop(); this.pose = { x: 0, y: 0, z: 0, h: this.H.h, top: 4 };
+    this.ride(); app.play('horn'); app.ui.dirty = true; return true;
   }
+  // Puts the view back behind the boat, also after the player has looked around.
+  ride() { const { app } = this; if (!this.H) return; app.cam.stop(); app.following = false; app.riding = true; app.cam.ride(() => this.H && this.eye()); app.cam.look.dist = 2.3; app.ui.dirty = true; }
   // The camera turns a little later than the boat, and stands still while she backs out.
   eye() { const p = this.app.fleet.pose(this.app.sim.helm?.boat); if (!p) return null; const o = this.pose; o.x = p.x; o.z = p.z; o.y = 0; return o; }
   stop() { this.H = null; this.group.visible = false; this.app.stopFollow(); }
@@ -41,7 +43,7 @@ export class Wheel {
     if (!this.H) return; if (!sim.helm) return this.stop();                          // another harbor was loaded
     if (!sim.speed || app.ui.dialogOpen()) return;
     const H = this.H, k = this.now, others = this.others; k.go = this.keys.go || this.pads.go; k.turn = this.keys.turn || this.pads.turn; others.length = 0;
-    for (const v of sim.s.visitors) { const p = app.fleet.pose(v.id); if (p && p.vis) others.push({ x: p.x, z: p.z, r: HULLS[v.type].len * 0.4 }); }
+    for (const v of sim.s.visitors) { const p = app.fleet.pose(v.id); if (p && p.vis) others.push({ x: p.x, z: p.z, h: p.h, len: HULLS[v.type].len, beam: HULLS[v.type].beam }); }
     let ev = ''; for (let i = 0; i < 2 && ev !== 'done'; i++) ev = H.step(dt / 2, k, others) || ev;
     const q = sim.helm.pose; q.x = H.x; q.z = H.z; q.h = H.h; q.v = H.v;
     const o = this.pose, d = Math.atan2(Math.sin(H.h - o.h), Math.cos(H.h - o.h)); o.h += d * (1 - Math.exp(-dt * (H.phase === 'launch' ? 1.6 : 3.2)));

@@ -7,6 +7,8 @@ for (let seed = 1; seed <= seeds; seed++) {
   sim.buyBoat('fishing'); if (seed % 3 === 0) sim.buyBoat('motorboat'); sim.advance(400);
   for (let k = 0; k < 8000 && sim.day() < 28; k++) {
     for (const c of [...s.cards]) sim.answer?.(c.id, 0);
+    for (const b of s.boats) { if (!sim.whyNotRepair(b.id) && b.condition < 60) sim.repair(b.id); else if (b.fuel < 160 * 0.95 && !sim.whyNotRefuel(b.id)) sim.refuel(b.id); }       // without contracts the player looks after the boats
+    for (const c of s.contracts.active) if (!sim.mayRepeat() && !sim.whyNotWorkContract(c.id)) sim.workContract(c.id);     // and presses the button again
     if (s.money < 5000) s.money = 20000;
     for (const c of [...s.contracts.offers]) if (!sim.whyNotAcceptContract(c.id)) { sim.acceptContract(c.id); break; }
     for (const c of [...s.contracts.active]) {

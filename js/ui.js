@@ -14,7 +14,7 @@ import { lang, languages, setLang, tr } from './lang.js';
 const FACTS = {
   fuel: (B, i) => `Fuel is ${pct(B.discount[i])} cheaper. Every guest spends ${usd(B.sales[i])} a day here.`,
   workshop: (B, i) => `Repairs are ${pct(B.discount[i])} cheaper and twice as fast, ${many(B.bays[i], 'boat')} at once.`,
-  office: (B, i) => `${B.clients[i]} clients to choose from every morning, and the forecast sees ${B.forecast[i]} hours ahead.`,
+  office: (B, i) => `${B.clients[i]} clients to choose from every morning, and the forecast sees ${B.forecast[i]} hours ahead. Boats can repeat a trip by themselves.`,
   restaurant: (B, i) => `Every guest spends ${usd(B.spend[i])} a day. ${many(B.coveQ[i], 'more good charter')} a day.`,
   warehouse: (B, i) => `Keeps ${B.lots[i]} lots of fish until the price is good.${B.coastQ[i] ? ` ${many(B.coastQ[i], 'more good coastal freight run')} a day${B.oceanQ[i] ? ', and 1 more to the ocean' : ''}.` : ''}`,
   terminal: (B, i) => `Ferries can sail, and cruise ships ask for a berth.${B.gullQ[i] ? ` ${many(B.gullQ[i], 'more good island crossing')} a day.` : ''}`,
@@ -327,19 +327,32 @@ export class UI {
       h('div', { class: 'row' }, O ? O.map((o, i) => this.btn([O.length > 1 && h('kbd', null, String(i + 1)), o[0]], () => this.sceneNext(i), { key: `o${i}`, cls: O.length === 1 ? 'main' : '' })) : this.btn('Go on', () => this.sceneNext(), { key: 'next', cls: 'main', title: 'Space' }))));
   }
   hearts(n) { return h('span', { class: 'hearts', role: 'img', 'aria-label': `${n} of 3 hearts` }, [0, 1, 2].map(i => h('i', { key: `h${i}`, class: i < n ? 'on' : '' }, '\u2665'))); }
+  // What the boat waits for at the dock, with the time it ends.
+  readyView() {
+    const { sim } = this, R = sim.readiness(); if (!R) return null; const left = R.at === null ? null : R.at - sim.s.now;
+    return h('div', { class: `ready r-${R.kind}`, key: 'ready' }, icon(R.kind === 'refit' ? 'repair' : R.kind), h('div', null, h('b', null, R.text), left !== null && h('span', null, `Next trip from ${sim.at(R.at)}, in ${hm(left)}`), R.part !== null && h('div', { class: 'track' }, h('i', { style: `width:${clamp(R.part * 100, 0, 100).toFixed(1)}%` }))));
+  }
+  // Fuel and condition of the first boat, while you still look after her yourself.
+  careView() {
+    const { sim, app } = this, b = sim.s.boats[0], L = B0.lesson(sim), F = sim.whyNotRefuel(b.id), P = sim.whyNotRepair(b.id), T = D.BOATS[b.type], fc = sim.refuelCost(b.id), pc = sim.repairCost(b.id);
+    return h('div', { class: 'care', key: 'care' },
+      this.meter('Fuel', `${Math.round(b.fuel)} of ${T.tank} L`, b.fuel / T.tank, b.fuel < 25, this.btn(fc ? `Refuel ${usd(fc)}` : b.fuel < T.tank - 0.5 ? 'Refuel for free' : 'Refuel', () => { if (sim.refuel(b.id)) app.play('build'); }, { cls: `small${L === 'fuel' ? ' main' : ''}`, why: F, key: 'rf' })),
+      this.meter('Condition', `${Math.round(b.condition)}%`, b.condition / 100, b.condition < 60, this.btn(pc ? `Repair ${usd(pc)}` : 'Repair', () => { if (sim.repair(b.id)) app.play('build'); }, { cls: `small${L === 'repair' ? ' main' : ''}`, why: P, key: 'rp' })));
+  }
   stepView() {
     const { sim, app } = this, H = sim.s.hands, T = B0.STEPS[H.step], late = B0.night(sim), days = (H.due - sim.s.now) / 1440, sure = this.confirm === 'skiphands';
     if (sure) return h('div', { class: 'guide', key: 'sure' }, h('p', null, 'Skip the beginning? Nell sails for you at once, and you start with a small harbor and no debt.'), h('div', { class: 'row' }, this.btn('Skip it', () => { this.confirm = null; sim.skipHands(); }, { key: 'y', cls: 'main' }), this.btn('Keep playing', () => { this.confirm = null; }, { key: 'n' })));
-    const jobs = Object.entries(B0.JOBS).filter(([k, j]) => H.step >= j.from && (j.only === undefined || j.only === H.step));
-    return h('div', { class: 'guide steps', key: 'step' }, h('p', null, h('b', null, `Step ${H.step + 1} of ${B0.STEPS.length}. `), T.goal, T.earn && h('span', { class: 'sub' }, ` You have ${usd(Math.min(T.earn, H.earned))}.`)),
+    const L = B0.lesson(sim), jobs = Object.entries(B0.JOBS).filter(([k, j]) => H.step >= j.from && (j.only === undefined || j.only === H.step));
+    return h('div', { class: 'guide steps', key: 'step' }, h('p', null, h('b', null, `Step ${H.step + 1} of ${B0.STEPS.length}. `), L === 'fuel' ? 'First refuel Sandpiper. Without fuel she goes nowhere.' : L === 'repair' ? 'First repair Sandpiper. A worn boat breaks down at sea.' : T.goal, !L && T.earn && h('span', { class: 'sub' }, ` You have ${usd(Math.min(T.earn, H.earned))}.`)),
+      this.readyView(), H.step >= 3 && this.careView(),
       h('div', { class: 'row' }, T.do && this.btn([T.do, T.cost > 0 && h('b', null, ` ${usd(T.cost)}`)], () => { sim.work(); app.play('build'); }, { key: 'do', cls: sim.whyNotWork() ? '' : 'main', why: sim.whyNotWork() }),
-        late ? this.btn('Sleep until morning', () => { sim.sleep(); }, { key: 'sleep', cls: 'main' }) : jobs.map(([k, j]) => this.btn([j.label, h('b', null, k === 'mia' ? ' $4 and a button' : ` about ${usd(B0.jobPay(H, k))}`)], () => app.wheel?.start(k), { key: k, cls: T.do && !sim.whyNotWork() ? '' : 'main', why: sim.whyNotSail(k), title: j.text }))),
+        late ? this.btn('Sleep until morning', () => { sim.sleep(); }, { key: 'sleep', cls: 'main' }) : jobs.map(([k, j]) => this.btn([j.label, h('b', null, k === 'mia' ? ' $4 and a button' : ` about ${usd(B0.jobPay(H, k))}`)], () => app.wheel?.start(k), { key: k, cls: L || (T.do && !sim.whyNotWork()) ? '' : 'main', why: sim.whyNotSail(k), title: j.text }))),
       h('p', { class: 'sub foot' }, H.step < 7 && `The bank wants ${usd(1000)} ${days < 1 ? 'today' : `in ${Math.ceil(days)} days`}. `, h('button', { class: 'link', key: 'skip', onclick: () => { this.confirm = 'skiphands'; this.dirty = true; } }, 'Skip the beginning')));
   }
   wheelView() {
     const { app } = this, W = app.wheel, I = W.info(), pad = (key, v, label, sign) => h('button', { key: label, class: 'pad', 'aria-label': label, onpointerdown: e => { e.currentTarget.setPointerCapture?.(e.pointerId); W.pads[key] = v; }, onpointerup: () => { W.pads[key] = 0; }, onpointercancel: () => { W.pads[key] = 0; }, oncontextmenu: e => e.preventDefault() }, sign);
     return [h('div', { class: 'w-info', key: 'info' }, h('b', null, I.text), I.hold !== null ? h('i', { class: 'hold', key: 'hold' }, h('i', { style: `width:${Math.round(I.hold * 100)}%` })) : null,
-      h('div', { class: 'row' }, this.hearts(I.hearts), h('span', null, `${I.left} m`), h('span', null, `${I.speed} knots`), h('span', { class: 'sub keys' }, 'W go, S back, A and D turn'), this.btn('Call for a tow', () => W.tow(), { key: 'tow', cls: 'quiet small', title: 'Tomas pulls you home. Half the pay.' }))),
+      h('div', { class: 'row' }, this.hearts(I.hearts), h('span', null, `${I.left} m`), h('span', null, `${I.speed} knots`), h('span', { class: 'sub keys' }, 'W go, S back, A and D turn'), !app.riding && this.btn([icon('eye'), 'Back to the boat'], () => W.ride(), { key: 'back', cls: 'main small', title: 'Puts the view behind the boat again (V)' }), this.btn('Call for a tow', () => W.tow(), { key: 'tow', cls: 'quiet small', title: 'Tomas pulls you home. Half the pay.' }))),
       h('div', { class: 'pads', key: 'pads' }, h('div', null, pad('turn', -1, 'Left', '\u25c0'), pad('turn', 1, 'Right', '\u25b6')), h('div', null, pad('go', -1, 'Back', '\u25bc'), pad('go', 1, 'Go', '\u25b2')))];
   }
   chipView() {
@@ -347,7 +360,7 @@ export class UI {
     if (!g.off && g.step < C.GUIDE.length) {
       const G = C.GUIDE[g.step], go = this.guideGo(G.id);
       const sheet = this.small && (this.drawer || app.selection);                                    // then it has to be small
-      return h('div', { class: `guide${sheet ? ' line-only' : ''}`, key: 'guide' }, h('p', null, h('b', null, `Step ${g.step + 1} of ${C.GUIDE.length}. `), sim.guideText()), (go || !sheet) && h('div', { class: 'row' }, go && this.btn(go[0], go[1], { key: 'go', cls: `main${sheet ? ' small' : ''}` }), !sheet && this.sure('skip', 'Skip guide', g.step <= C.GUIDE.findIndex(x => x.id === 'contract') ? `Skip the guide? You lose the ${usd(C.GUIDE_BONUS)} you get for step ${C.GUIDE.findIndex(x => x.id === 'contract') + 1}.` : 'Skip the guide? It does not come back.', 'Skip it', () => sim.skipGuide(), { cls: 'quiet', no: 'Keep the guide' })));
+      return h('div', { class: `guide${sheet ? ' line-only' : ''}`, key: 'guide' }, h('p', null, h('b', null, `Step ${g.step + 1} of ${C.GUIDE.length}. `), sim.guideText()), !sheet && this.readyView(), (go || !sheet) && h('div', { class: 'row' }, go && this.btn(go[0], go[1], { key: 'go', cls: `main${sheet ? ' small' : ''}` }), !sheet && this.sure('skip', 'Skip guide', g.step <= C.GUIDE.findIndex(x => x.id === 'contract') ? `Skip the guide? You lose the ${usd(C.GUIDE_BONUS)} you get for step ${C.GUIDE.findIndex(x => x.id === 'contract') + 1}.` : 'Skip the guide? It does not come back.', 'Skip it', () => sim.skipGuide(), { cls: 'quiet', no: 'Keep the guide' })));
     }
     if (app.skipping) return this.btn([icon('info'), h('span', null, 'Skipping ahead. Click to stop.')], () => app.endSkip(), { cls: 'next', key: 'skip' });
     if (app.night) return this.btn([icon('info'), h('span', null, 'Nothing to decide, so the night runs fast. Any key or click slows it down.')], () => {}, { cls: 'next', key: 'night' });
@@ -366,7 +379,7 @@ export class UI {
   }
   guideGo(id) {
     const { sim, app } = this, first = sim.s.boats[0];
-    if (id === 'send' || id === 'repeat') return first && (app.selection?.id !== first.id) ? [`Show ${first.name}`, () => { this.closeDrawer(false); app.visit({ kind: 'boat', id: first.id }); }] : null;
+    if (id === 'send' || id === 'care') return first && (app.selection?.id !== first.id) ? [`Show ${first.name}`, () => { this.closeDrawer(false); app.visit({ kind: 'boat', id: first.id }); }] : null;
     if (id === 'income') return first ? [app.following ? 'Stop following' : `Follow ${first.name}`, () => { if (app.selection?.id !== first.id) app.select({ kind: 'boat', id: first.id }); app.toggleFollow(); }] : null;
     if (id === 'fuel') return ['Open Build', () => this.build('buildings')]; if (id === 'second') return sim.guideShort() > 0 && first ? app.selection?.id !== first.id && [`Show ${first.name}`, () => { this.closeDrawer(false); app.visit({ kind: 'boat', id: first.id }); }] : ['Open boats', () => this.build('boats')]; if (id === 'contract') return ['Open Contracts', () => this.openDrawer('contracts')];
     return null;
@@ -437,7 +450,7 @@ export class UI {
   // Why she lies at the dock, and what ends it.
   waitText(b) {
     const { sim } = this, s = sim.s, O = b.order, k = sim.held(b), route = b.trip?.route || (D.ROUTES[O.route] ? O.route : D.BOATS[b.type].routes[0]), q = sim.sea(route), storm = sim.forecast().find(w => w.state === 'storm'), hand = 'Press Send to';
-    if (!k) return sim.status(b.id).key !== 'idle' ? '' : O.repeat ? `Repeat is on, but ${b.condition < 15 ? 'she is too worn' : 'her tank is empty'} and there is no money for it.` : 'She has no orders. Send her once, or turn on Repeat.';
+    if (!k) return sim.status(b.id).key !== 'idle' ? '' : sim.needs(b) === 'repair' ? `Below ${O.repairAt}% she waits until you repair her. A repair contract does it for you.` : sim.needs(b) ? 'Her tank is too empty for the next trip. Refuel her. A fuel contract does it for you.' : !sim.mayRepeat() ? 'She has no orders. Press Send at one of her trips.' : O.repeat ? `Repeat is on, but ${b.condition < 15 ? 'she is too worn' : 'her tank is empty'} and there is no money for it.` : 'She has no orders. Send her once, or turn on Repeat.';
     return { storm: storm && storm.from <= s.now ? `${D.ROUTES[route].pax ? 'Passenger boats stay' : 'Boats on Repeat wait'} in port in a storm. It is over at ${sim.at(storm.to)}.` : `The storm at ${storm ? sim.at(storm.from) : 'sea'} would catch her on the way. She waits until it is over.${this.shorter(b)}`,
       night: 'Passengers sleep now. She leaves at 06:00.', last: `${O.route === 'either' ? 'Only the last good trips are left. If she leaves them' : 'One good trip is left. If she leaves it'}, ${q.tomorrow} come tomorrow. If she takes it, only ${D.SEA.empty} comes. ${hand} take it.`,
       empty: `No good trip is left today. New ones come at 06:00. ${hand} go for half pay.`, black: `Vivian is there until ${sim.at(q.black || s.now)}. Choose another trip, or let her wait.`, guard: `She waits for noon, to meet Vivian at ${sim.flag()?.place}.` }[k];
@@ -454,9 +467,9 @@ export class UI {
       h('div', { class: 'row' }, !away && this.btn('Send', () => this.send(id, q.route), { key: 'send', why: q.why, label: C.SEND_LABEL[q.route] }), this.repeatBtn(b, q.route, on)), !away && this.why(q.why));
   }
   // What she repeats, or ''. 'either' means her one trip when she has only one.
-  repeats(b) { const able = D.BOATS[b.type].routes.filter(r => D.ROUTES[r].tier <= this.sim.s.tier), o = b.order; return !o.repeat ? '' : o.route === 'either' && able.length < 2 ? able[0] : o.route; }
+  repeats(b) { const able = D.BOATS[b.type].routes.filter(r => D.ROUTES[r].tier <= this.sim.s.tier), o = b.order; return !o.repeat || !this.sim.mayRepeat() ? '' : o.route === 'either' && able.length < 2 ? able[0] : o.route; }
   repeatBtn(b, route, on) {
-    const { sim } = this, w = on ? '' : sim.whyNotSetOrder(b.id, { route, repeat: true });
+    const { sim } = this; if (!sim.mayRepeat()) return null; const w = on ? '' : sim.whyNotSetOrder(b.id, { route, repeat: true });
     return this.btn(on ? 'Repeat is on' : 'Repeat', () => sim.setOrder(b.id, on ? { repeat: false } : { route, repeat: true }), { key: 'rep', pressed: on, icon: 'repeat', why: w, label: route === 'either' ? 'Repeat either trip' : `Repeat ${lower(D.ROUTES[route].label)}`, title: on ? 'Click to stop' : null });
   }
   boatView(id) {
@@ -480,9 +493,9 @@ export class UI {
       this.meter('Fuel', `${Math.round(b.fuel)} of ${T.tank} L`, tank, tank < 0.25, this.btn(sim.refuelCost(id) ? `Refuel ${usd(sim.refuelCost(id))}` : b.fuel < T.tank - 0.5 ? 'Refuel for free' : 'Refuel', () => sim.refuel(id), { cls: 'small', why: why.fuel, key: 'rf' })),
       this.meter('Condition', `${Math.round(b.condition)}%`, b.condition / 100, b.condition < 60, this.btn(sim.repairCost(id) ? `Repair ${usd(sim.repairCost(id))}` : 'Repair', () => sim.repair(id), { cls: 'small', why: why.repair, key: 'rp' })),
       h('section', { class: 'routes', key: 'routes', onpointerleave: () => app.showPath(null) }, h('h3', null, out || trip ? 'Next trips ' : 'Trips ', h('span', null, 'pay after fuel and wear')), routes.map(q => this.tripCard(b, q)),
-        able.length > 1 && h('div', { class: `route both${order.repeat && order.route === 'either' ? ' now' : ''}`, key: 'either' }, h('p', null, h('b', null, 'Either trip. '), `${D.ROUTES[able[0]].label} while there is a good one to spare, otherwise ${lower(D.ROUTES[able[1]].label)}.`), this.repeatBtn(b, 'either', order.repeat && order.route === 'either')),
-        h('p', { key: 'about' }, 'Each dot is one trip at full pay. On Repeat she sails, refuels and repairs by herself. She leaves the last one, so that more come back tomorrow.'),
-        order.repeat && h('div', { key: 'below', class: 'field' }, h('span', null, 'Goes to repair below'), this.switcher('Goes to repair below', [40, 60, 80].map(v => [v, `${v}%`]), order.repairAt, v => sim.setOrder(id, { repairAt: v })))),
+        able.length > 1 && sim.mayRepeat() && h('div', { class: `route both${order.repeat && order.route === 'either' ? ' now' : ''}`, key: 'either' }, h('p', null, h('b', null, 'Either trip. '), `${D.ROUTES[able[0]].label} while there is a good one to spare, otherwise ${lower(D.ROUTES[able[1]].label)}.`), this.repeatBtn(b, 'either', order.repeat && order.route === 'either')),
+        h('p', { key: 'about' }, sim.mayRepeat() ? 'Each dot is one trip at full pay. On Repeat she sails by herself and leaves the last one, so that more come back tomorrow. Fuel and repairs are up to you, or to a service contract.' : 'Each dot is one trip at full pay. With a management office a boat can repeat a trip by herself.'),
+        order.repeat && sim.mayRepeat() && h('div', { key: 'below', class: 'field' }, h('span', null, 'Stops for a repair below'), this.switcher('Stops for a repair below', [40, 60, 80].map(v => [v, `${v}%`]), order.repairAt, v => sim.setOrder(id, { repairAt: v })))),
       h('div', { class: 'row', key: 'look' }, this.btn(app.following ? 'Stop following' : 'Follow', () => app.toggleFollow(), { pressed: app.following, title: 'Follow (V)' }), this.btn(app.riding ? 'Stop the ride' : 'Ride along', () => app.toggleRide(), { pressed: app.riding }),
         (out || trip) && this.btn('Recall', () => sim.recall(id), { why: sim.whyNotRecall(id), title: 'She turns round and brings home a small part of her pay' })),
       this.section('skipper', 'Skipper', `${b.skipper.name}, level ${b.skipper.level}`, () => this.skipperView(b)),
@@ -502,12 +515,12 @@ export class UI {
   }
   send(id, route) { if (this.sim.send(id, route)) { this.app.showPath(null); this.say(`${this.sim.boat(id).name}: ${D.ROUTES[route].label}.`); } }
   skipperView(b) {
-    const { sim } = this, seen = c => portrait(`k:${c.name}`, 'left'), k = b.skipper, next = [0, 0, 6, 15, 30, 50][k.level + 1], person = c => c.trait ? `${C.TRAITS[c.trait].label}: ${lower(C.TRAITS[c.trait].text)}` : 'No special skill.';
-    return [h('p', { class: 'says' }, seen(k), h('span', null, `${person(k)} Wage ${usd(sim.wage(b.id))} a day.`)), next ? h('p', null, `Experience ${k.xp.toFixed(1)} of ${next} for level ${k.level + 1}. Each level earns ${pct(D.SKILL.pay)} more a trip.`) : h('p', null, 'Highest level reached.'),
+    const { sim } = this, seen = c => portrait(`k:${c.name}`, 'left'), k = b.skipper, next = [0, 0, 6, 15, 30, 50][k.level + 1], sides = c => h('ul', { class: 'sides' }, c.trait && h('li', { class: 'good', key: 'plus' }, h('b', null, `+ ${C.TRAITS[c.trait].label}`), h('span', null, C.TRAITS[c.trait].text)), c.flaw && h('li', { class: 'bad', key: 'minus' }, h('b', null, `− ${C.FLAWS[c.flaw].label}`), h('span', null, C.FLAWS[c.flaw].text)));
+    return [h('p', { class: 'says' }, seen(k), h('span', null, `Wage ${usd(sim.wage(b.id))} a day.`)), sides(k), next ? h('p', null, `Experience ${k.xp.toFixed(1)} of ${next} for level ${k.level + 1}. Each level earns ${pct(D.SKILL.pay)} more a trip.`) : h('p', null, 'Highest level reached.'),
       h('h4', null, 'For hire today'), sim.s.crew.length ? null : h('p', null, 'Nobody. New candidates come at 06:00.'),
       sim.s.crew.map(c => {
         const w = sim.whyNotHire(b.id, c.id), cost = sim.hireCost(b.id, c.id), hire = () => sim.hire(b.id, c.id), label = `Hire for ${usd(cost)}`;
-        return h('div', { class: 'item', key: c.id }, h('b', null, h('span', { class: 'named' }, seen(c), `${c.name}, level ${c.level}`)), h('p', null, `${person(c)} Wage ${usd(cost / 5)} a day. Replaces ${k.name}, level ${k.level}.`),
+        return h('div', { class: 'item', key: c.id }, h('b', null, h('span', { class: 'named' }, seen(c), `${c.name}, level ${c.level}`)), sides(c), h('p', null, `Wage ${usd(cost / 5)} a day. Replaces ${k.name}, level ${k.level}.`),
           k.level >= 2 || k.trait ? this.sure(`hire-${c.id}`, label, `${k.name}, level ${k.level}, leaves for good. Hire ${c.name}?`, label, hire, { why: w, no: `Keep ${k.name.split(' ')[0]}` }) : this.btn(label, hire, { why: w }), this.why(w));
       })];
   }
@@ -720,22 +733,30 @@ export class UI {
   }
   // The standing order of a boat, chosen in one place.
   orderPick(b, able) {
-    const { sim } = this;
+    const { sim } = this; if (!sim.mayRepeat()) return h('span', { key: 'o', class: 'sub', title: sim.whyNotRepeat() }, 'By hand');
     return h('select', { key: 'o', 'aria-label': `Repeat for ${b.name}`, value: this.repeats(b) || 'none', onchange: e => { const r = e.target.value, order = r === 'none' ? { repeat: false } : { route: r, repeat: true }, w = sim.whyNotSetOrder(b.id, order); if (w) this.refuse(w); else sim.setOrder(b.id, order); this.dirty = true; } },
       h('option', { key: 'none', value: 'none' }, 'No'), able.map(r => h('option', { key: r, value: r }, SHORT[r])), able.length > 1 && h('option', { key: 'either', value: 'either' }, 'Either trip'));
   }
 
+  // Contracts you buy: the harbor refuels or repairs by itself until they run out.
+  servicesView() {
+    const { sim } = this, s = sim.s; return [h('h3', { key: 'h3' }, 'Service contracts'), h('div', { class: 'cards', key: 'services' }, Object.entries(C.SERVICES).map(([k, S]) => {
+      const on = sim.serviceOn(k), w = sim.whyNotBuyService(k);
+      return h('div', { class: `card${on ? ' have' : ''}`, key: k }, h('b', null, S.label, h('span', null, on ? `${hm(s.service[k] - s.now)} left` : many(D.SERVICE.days, 'day'))), h('p', null, S.text),
+        h('div', { class: 'c-top' }, this.btn(`${on ? 'Renew' : 'Buy'} for ${usd(sim.servicePrice(k))}`, () => { if (sim.buyService(k)) this.app.play('build'); }, { why: w, key: 'buy', label: `${S.label}: ${usd(sim.servicePrice(k))}` }), this.why(w)));
+    }))];
+  }
   contractsDrawer() {
     const { sim } = this, s = sim.s, slots = sim.contractSlots(), pay = c => h('p', { class: 'pay' }, h('b', null, usd(c.reward)), ` on top of the trips, reputation +${+sim.repGain(c.rep).toFixed(1)}`, c.aim === 'guest' && [', and ', h('b', null, 'one more guest')]), pair = s.contracts.offers.some(c => c.aim), room = ['S', 'M', 'L'].reduce((n, z) => n + (z === 'L' && !sim.level('terminal') ? 0 : sim.freeBerths(z).length), 0), sizes = ['S', 'M', 'L'].filter(z => sim.freeBerths(z).length && (z !== 'L' || sim.level('terminal'))), fee = z => usd(Math.round(D.GUESTS.fee[z] * 3 * (D.GUESTS.name[0] + s.rep * D.GUESTS.name[1]) / 500) * 500),
       why = c => c.aim === 'money' ? '' : !room ? 'No berth is free now, so a guest would have no place.' : `${many(room, 'berth')} ${room > 1 ? 'are' : 'is'} free now. A guest pays about ${fee(sizes[0])}${sizes.length > 1 ? ` to ${fee(sizes.at(-1))}` : ''}.`, take = c => { if (!sim.acceptContract(c.id)) return; this.fresh = c.id; this.undoTill = performance.now() + 10000; setTimeout(() => { this.dirty = true; }, 10050); const d = this.$drawer.querySelector('.d-body'); setTimeout(() => { this.render(); if (d) d.scrollTop = 0; d?.querySelector('.fresh button')?.focus({ preventScroll: true }); }, 0); setTimeout(() => { if (this.fresh === c.id) { this.fresh = null; this.dirty = true; } }, 4000); };
     const open = pair && s.contracts.active.length < slots, mine = [
       h('h3', { key: 'h1' }, `Under contract, ${s.contracts.active.length} of ${Math.max(slots, s.contracts.active.length)}`), !s.contracts.active.length && h('p', { key: 'n1' }, 'No job yet. Take one below. It pays on top of the trips, and its trips always pay in full.'),
       h('div', { class: 'cards jobs', key: 'active' }, s.contracts.active.map(c => h('div', { class: `card have${this.fresh === c.id ? ' fresh' : ''}`, key: c.id }, h('b', null, c.title, h('span', null, c.due > s.now ? `${hm(c.due - s.now)} left` : '')), pay(c),
-        h('div', { class: 'c-top' }, !sim.contractWorking(c) && this.btn('Send boats on this job', () => { if (sim.workContract(c.id)) this.toast('Done. The boats repeat this trip, refuel and repair by themselves.'); }, { key: 'work', cls: 'main', why: sim.whyNotWorkContract(c.id), label: `Work on: ${c.title}` }), !sim.contractWorking(c) && this.why(sim.whyNotWorkContract(c.id), 'why'), !sim.whyNotUndoContract(c.id) && performance.now() < (this.undoTill || 0) && this.btn('Undo', () => { if (sim.undoContract(c.id)) { this.fresh = null; this.toast('Taken back. All clients are here again.'); } }, { key: 'undo', cls: 'undo', label: `Take back: ${c.title}` })), this.meter('Progress', `${Math.floor(c.have)} of ${c.need}`, c.have / c.need), h('p', null, h('b', null, sim.contractInfo(c.id).now)), h('p', null, sim.contractInfo(c.id).how), h('div', { class: 'c-end' }, this.sure(`drop-${c.id}`, 'Drop this job', sim.failCost(c.id).money ? `Drop it? You pay ${usd(sim.failCost(c.id).money)} and lose ${sim.failCost(c.id).rep} reputation.` : 'Drop it? It costs nothing during your first jobs.', 'Drop it', () => sim.dropContract(c.id), { cls: 'small', why: sim.whyNotDropContract(c.id) })))))], offers = [
+        h('div', { class: 'c-top' }, !sim.contractWorking(c) && this.btn('Send boats on this job', () => { if (sim.workContract(c.id)) this.toast(sim.mayRepeat() ? 'Done. The boats repeat this trip by themselves.' : 'Done. The boats leave now. Send them again when they are back.'); }, { key: 'work', cls: 'main', why: sim.whyNotWorkContract(c.id), label: `Work on: ${c.title}` }), !sim.contractWorking(c) && this.why(sim.whyNotWorkContract(c.id), 'why'), !sim.whyNotUndoContract(c.id) && performance.now() < (this.undoTill || 0) && this.btn('Undo', () => { if (sim.undoContract(c.id)) { this.fresh = null; this.toast('Taken back. All clients are here again.'); } }, { key: 'undo', cls: 'undo', label: `Take back: ${c.title}` })), this.meter('Progress', `${Math.floor(c.have)} of ${c.need}`, c.have / c.need), h('p', null, h('b', null, sim.contractInfo(c.id).now)), h('p', null, sim.contractInfo(c.id).how), h('div', { class: 'c-end' }, this.sure(`drop-${c.id}`, 'Drop this job', sim.failCost(c.id).money ? `Drop it? You pay ${usd(sim.failCost(c.id).money)} and lose ${sim.failCost(c.id).rep} reputation.` : 'Drop it? It costs nothing during your first jobs.', 'Drop it', () => sim.dropContract(c.id), { cls: 'small', why: sim.whyNotDropContract(c.id) })))))], offers = [
       h('h3', { key: 'h2' }, pair && s.contracts.offers.length > 1 ? ['Choose one for today. ', h('small', null, `The ${s.contracts.offers.length > 2 ? 'others go' : 'other goes'} to another harbor.`)] : 'Offers'), !s.contracts.offers.length && h('p', { key: 'n2' }, s.tier >= D.PAIR.tier ? 'No more jobs today. New clients ask at 06:00.' : 'Nothing on the board. New offers come at 06:00.'),
       h('div', { class: `cards${pair ? ' pick' : ''}`, key: 'offers' }, s.contracts.offers.map(c => { const w = sim.whyNotAcceptContract(c.id); return h('div', { class: 'card', key: c.id }, h('b', null, c.title, h('span', null, many(c.days, 'day'))), c.aim && h('div', { class: 'aim' }, h('b', { class: c.aim }, c.aim === 'money' ? 'Pays more' : 'Brings a guest')), c.aim ? h('p', { class: 'pay' }, h('b', null, usd(c.reward)), c.aim === 'guest' && ' + 1 guest', `, reputation +${+sim.repGain(c.rep).toFixed(1)}`) : pay(c), h('div', { class: 'c-top' }, this.btn('Take the job', () => take(c), { why: w, cls: w ? '' : 'main', label: `Take the job: ${c.title}` }), this.why(w)), c.aim && why(c) && h('p', { class: 'pay' }, why(c)), h('p', null, sim.contractInfo(c.id).how), h('p', null, `For ${c.client}. Offer open for ${hm(c.expires - s.now)}. ${sim._paidCost(c) ? `If you are late, you pay ${usd(sim._paidCost(c))} and lose reputation.` : 'Being late costs nothing during your first jobs.'}`)); }))];
     const running = s.contracts.active.length > 0 && h('p', { key: 'run', class: 'running' }, h('b', null, 'Running: '), s.contracts.active.map(c => `${c.title}, ${Math.floor(c.have)} of ${c.need}`).join('. '), '.');
-    return open ? [running, offers, s.contracts.active.length > 0 && mine] : [mine, offers];
+    const care = this.servicesView(); return open ? [running, offers, s.contracts.active.length > 0 && mine, care] : [mine, offers, care];
   }
 
   // How much do I earn, where does it come from, and what must I pay next? One day or the average, chosen in the chart.
@@ -1106,7 +1127,7 @@ export class UI {
       const own = !!sim.boat(m.id), st = own ? sim.status(m.id) : null, on = app.selectedBoat === m.id, far = Math.hypot(p.x - app.camera.position.x, p.z - app.camera.position.z, p.y - app.camera.position.y), rank = st?.key === 'trouble' ? 0 : on ? 1 : st?.key === 'idle' ? 2 : 3;
       if (on && app.riding) continue; if (rank === 3 && (far > 420 || (!own && far > 220))) continue; if (rank === 2 && far > 900) continue;
       if (!this.project(p, 1)) continue;
-      const text = rank === 0 ? `${m.name}: needs help` : on ? `${m.name}${st ? `: ${lower(st.text)}` : ''}` : rank === 2 ? `${m.name}: idle` : m.name;
+      const text = rank === 0 ? `${m.name}: needs help` : own && !on && st.left && ['fuel', 'repair', 'turn'].includes(st.key) ? `${m.name}: ${lower(st.text)}, ${hm(st.left)}` : on ? `${m.name}${st ? `: ${lower(st.text)}` : ''}` : rank === 2 ? `${m.name}: ${st.text === 'At the dock' ? 'idle' : lower(st.text)}` : m.name;
       list.push({ id: m.id, text: tr(text), cls: rank === 0 ? 'help' : on ? 'on' : rank === 2 ? 'idle' : own ? '' : 'guest', rank, far, x: this.sx, y: this.sy, w: (text.length * 7.2 + 18) * size, h: 24 * size });
     }
     list.sort((a, b) => a.rank - b.rank || a.far - b.far);
