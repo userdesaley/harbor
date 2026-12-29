@@ -28,6 +28,7 @@ const fact = (type, level) => FACTS[type](D.BUILDINGS[type], level - 1), next = 
 const MAIN = Object.keys(D.BUILDINGS);
 // Where the first words and the topics of the help lead. The guide then marks the thing itself, when there is one (THING in guide.js).
 const SHOW = {
+  menu: u => u.openMenu(),
   again: u => u.showBoat(b => !b.mine && !b.trip),
   send: u => u.showBoat(b => !b.mine), care: u => u.showBoat(b => !b.mine), skipper: u => u.showBoat(b => !b.mine), refit: u => { u.fold.add('more'); u.showBoat(b => !b.mine && !b.refit); }, crew: u => u.showBoat(b => b.mine), repeat: u => u.sim.mayRepeat() ? u.showBoat(b => !b.mine && !b.order.repeat) : u.build('buildings'),
   map: u => u.openDrawer('map'), sea: u => u.openDrawer('map'), busy: u => u.openDrawer('map'), trouble: u => u.openDrawer('fleet'), skippers: u => u.openDrawer('fleet'), rescue: u => u.openDrawer('fleet'),
@@ -49,7 +50,8 @@ const KEYS = [['Space', 'pause'], ['1 2 3', 'speed'], ['Y', 'Today'], ['B F C G 
 const ASKS = [['clients', 'Clients'], ['services', 'Services'], ['town', 'Town'], ['goals', 'Goals'], ['log', 'Log']], ASK_TAB = { contracts: 'clients', clients: 'clients', services: 'services', town: 'town', goals: 'goals' };
 const FINGERS = [['One finger', 'moves the view'], ['Two fingers', 'zoom and turn the view'], ['Two fingers up or down', 'tilt the view'], ['A tap', 'chooses a boat, a berth or a building'], ['Two taps', 'go there'], ['A long press on a place', 'sends the chosen boat there'], ['One finger, when you follow a boat', 'looks around her']];
 const RESCUE = { ask: ['Ask me', 'A card stops the clock and asks what to do.'], tow: ['Send a tug', 'Your own tug goes when one is free, otherwise a hired one.'], limp: ['Limp home', 'She comes home at half speed and earns less.'] };
-const NAV = [['today', 'Today', 'Y'], ['build', 'Build', 'B'], ['fleet', 'Fleet', 'F'], ['contracts', 'Requests', 'C'], ['map', 'Map', 'M'], ['money', 'Money', 'N'], ['locals', 'Locals', 'L']];
+// Four buttons for what is used all the time. The other pages are in the menu at the top; money, stars and weather also open theirs.
+const NAV = [['build', 'Build', 'B'], ['fleet', 'Fleet', 'F'], ['contracts', 'Requests', 'C'], ['map', 'Map', 'M']], MENU = [['today', 'Today', 'Y'], ['locals', 'Locals', 'L'], ['money', 'Money', 'N'], ['settings', 'Settings', '']];
 const DRAWER_TITLE = { build: 'Build', fleet: 'Fleet', contracts: 'Requests', map: 'Map', money: 'Money', locals: 'Locals', weather: 'Weather' };
 const GOAL = { earned: 'Earned', lots: 'Fish', happy: 'Happy guests', jobs: 'Contracts', big: 'Big trips', turned: 'Vivian kept away', boats: 'Boats' };   // short names for the line at the top
 const WAITS = { storm: 'Storm: in port', night: 'Waits for 06:00', empty: 'No good trip left', black: 'Waits for Vivian', guard: 'Guards at noon', room: 'Leaves room', rest: 'Rests for Tomas' };   // short, for the Fleet list
@@ -71,7 +73,7 @@ export class UI {
     this.queue = []; for (const id of ['scene', 'wheel', 'bar', 'chip', 'alerts', 'inspector', 'drawer', 'strip', 'nav', 'tools', 'toast', 'tip', 'perf', 'dialog', 'live', 'unphoto']) this[`$${id}`] = $(id);
     this.lead = new Guide(this); this.makeTags(); this.listen();
     this.$unphoto.onclick = () => { if (app.photo) app.togglePhoto(); };
-    document.addEventListener('pointerdown', e => { this.held = e.target.closest?.('.lever') ? null : e.target.closest?.('.ui') || null; }, true);      // a lever is held for minutes, and the line above it goes on
+    document.addEventListener('pointerdown', e => { if (this.menuOn && !e.target.closest?.('.menu-box')) this.openMenu(false); this.held = e.target.closest?.('.lever') ? null : e.target.closest?.('.ui') || null; }, true);      // a lever is held for minutes, and the line above it goes on
     const letGo = () => setTimeout(() => { this.held = null; this.dirty = true; }, 0);
     window.addEventListener('pointerup', letGo, true); window.addEventListener('pointercancel', letGo, true);
     document.addEventListener('click', e => { const b = e.target.closest?.('.ui button'); if (b && b.getAttribute('aria-disabled') !== 'true') app.play('click'); }, true);
@@ -241,7 +243,7 @@ export class UI {
     if (!this.dialogs.length && d.back?.isConnected && d.back !== document.body) d.back.focus({ preventScroll: true });
     this.dirty = true;
   }
-  escape() {
+  escape() { if (this.menuOn) return this.openMenu(false);
     const { app } = this, d = this.dialogs[this.dialogs.length - 1];
     if (d) { if (!d.fixed) { if (d.onEscape) d.onEscape(); else this.closeDialog(); } return; }
     if (app.photo) return app.togglePhoto(); if (app.placement) return app.cancelPlacement();
@@ -359,17 +361,28 @@ export class UI {
       h('span', { class: 'when', key: 'when' }, `Day ${sim.day()} `, h('b', null, sim.clock())),
       this.btn([icon(now.look === 'cloudy' ? 'cloudy' : now.state), h('span', null, W(now.state)), next && h('span', { class: 'opt then' }, `then ${next.sure === false ? 'maybe ' : ''}${lower(W(next.state))} ${dayOf(next.from) > sim.day() ? 'tomorrow ' : ''}${at(next.from)}`)], () => this.weather(), { cls: 'wx', key: 'wx', title: 'Weather. Opens the Today page' }),
       h('div', { class: 'speeds', role: 'group', 'aria-label': 'Speed', key: 'speeds' }, !this.tall ? D.SPEEDS.map(knob) : [knob(0), this.btn(`${pace}x`, () => app.setSpeed(speed ? D.SPEEDS[D.SPEEDS.indexOf(pace) + 1] || 1 : pace), { key: 'pace', pressed: speed > 0, label: `Speed ${pace}` })]),      // upright there is room for one button, which goes through the speeds
-      this.btn('', () => this.dialog({ name: 'settings' }), { cls: 'menu', key: 'menu', icon: 'menu', label: 'Settings', title: 'Settings' }),
+      s.hands || app.wheel?.on ? this.btn('', () => this.dialog({ name: 'settings' }), { cls: 'menu', key: 'menu', icon: 'menu', label: 'Settings', title: 'Settings' }) : this.menuView(),
     ];
   }
-  navView() {
+  openMenu(on = true) { this.menuOn = on; this.held = null; this.dirty = true; if (on) this.app.play('open'); }
+  // The pages that are not needed every minute. A dot on the button tells that something is new there.
+  menuView() {
+    const on = !!this.menuOn, new_ = this.badges(), some = new_.today || new_.locals, go = k => { this.openMenu(false); if (k === 'today') this.openToday(); else if (k === 'settings') this.dialog({ name: 'settings' }); else this.toggleDrawer(k); };
+    return h('div', { class: 'menu-box', key: 'menubox' }, this.btn('', () => this.openMenu(!this.menuOn), { cls: `menu${some ? ' news' : ''}`, key: 'menu', icon: 'menu', expanded: on, label: some ? 'Menu. Something is new.' : 'Menu', title: 'Menu' }),
+      on && h('div', { class: 'menu-pop', key: 'pop' }, MENU.map(([k, label, key]) => h('button', { key: k, 'data-m': k, onclick: () => go(k) }, icon({ today: 'calm', settings: 'menu' }[k] || k), h('span', null, label), new_[k] ? h('em', null, String(new_[k])) : key && !this.small && h('kbd', null, key)))));
+  }
+  // What is new, for the buttons below and for the menu. On a phone there is room for a number, not for words.
+  badges() {
     const { sim } = this, s = sim.s, idle = s.boats.filter(b => sim.status(b.id).key === 'idle').length, free = sim.contractSlots() - s.contracts.active.length, flag = sim.flag();
     const asks = s.tomas ? 0 : s.asks.filter(a => (a.door || s.picks > 0) && sim.freeBerth(a.size)).length;
     const G = sim.goal(), badge = { goals: G ? `${Math.min(G.need, G.items.filter(i => i.done).length)} of ${G.need}` : '', today: flag && !flag.let && flag.have < flag.n ? 'Vivian' : asks ? many(asks, 'guest') : '', locals: s.sight && !s.sight.seen && this.notices.some(n => n.key === 'sight') ? 'look!' : s.cards.some(c => c.key === 'tale') ? '1' : '', fleet: idle ? `${idle} idle` : '', contracts: s.call || s.wish && !s.wish.pick && s.wish.list.length || free > 0 && s.contracts.offers.some(c => c.aim) ? 'choose 1' : s.contracts.active.length === 1 ? `${Math.floor(s.contracts.active[0].have)} of ${s.contracts.active[0].need}` : s.contracts.active.length ? `${s.contracts.active.length} jobs` : free > 0 && s.contracts.offers.length ? `${s.contracts.offers.length} new` : '' };
-    // On a phone there is room for a number, not for words.
     const jobs = s.contracts.active, brief = this.small && { goals: G ? `${Math.min(G.need, G.items.filter(i => i.done).length)}/${G.need}` : '', today: badge.today === 'Vivian' ? '!' : asks || '', locals: badge.locals && badge.locals !== '1' ? '!' : badge.locals, fleet: idle || '', contracts: badge.contracts === 'choose 1' ? '!' : jobs.length === 1 ? pct(jobs[0].have / jobs[0].need) : jobs.length || (badge.contracts ? s.contracts.offers.length : '') };
-    if (brief) return NAV.map(([k, label]) => h('button', { key: k, 'data-d': k, 'aria-pressed': k === 'today' ? null : String(this.drawer === k), onclick: () => k === 'today' ? this.openToday() : this.toggleDrawer(k) }, icon(k === 'today' ? 'calm' : k), h('span', null, label), brief[k] ? h('em', null, String(brief[k])) : null));
-    return NAV.map(([k, label, key]) => h('button', { key: k, 'data-d': k, 'aria-pressed': k === 'today' ? null : String(this.drawer === k), onclick: () => k === 'today' ? this.openToday() : this.toggleDrawer(k), title: `${label} (${key})` }, icon(k === 'today' ? 'calm' : k), h('span', null, label), badge[k] ? h('em', null, badge[k]) : h('kbd', null, key)));
+    return brief || badge;
+  }
+  navView() {
+    const badge = this.badges(), brief = this.small && badge;
+    if (brief) return NAV.map(([k, label]) => h('button', { key: k, 'data-d': k, 'aria-pressed': String(this.drawer === k), onclick: () => this.toggleDrawer(k) }, icon(k), h('span', null, label), brief[k] ? h('em', null, String(brief[k])) : null));
+    return NAV.map(([k, label, key]) => h('button', { key: k, 'data-d': k, 'aria-pressed': String(this.drawer === k), onclick: () => this.toggleDrawer(k), title: `${label} (${key})` }, icon(k), h('span', null, label), badge[k] ? h('em', null, badge[k]) : h('kbd', null, key)));
   }
   // For fingers, what the keys H and O do, and full screen when the browser was left with its address bar.
   toolsView() {
@@ -1195,7 +1208,7 @@ export class UI {
       h('section', { key: 'snd' }, h('h3', null, 'Sound'), [['master', 'All sound'], ['ambience', 'Sea and weather'], ['effects', 'Boats and buttons']].map(([k, t]) => h('div', { key: k }, this.slider(t, S[k], 0, 1, 0.05, v => v ? pct(v) : 'Off', set(k)))))],
       play: () => h('section', { key: 'play' }, this.languageRow(), this.canInstall() && h('div', { class: 'row', key: 'app' }, this.btn('Install the game', () => this.install(), { key: 'inst' })),
         P?.canFull && flip('Full screen', P.isFull, v => { app.set('full', v); P.full(v); }, 'Without the address bar of the browser. The game starts like this.'),
-        P?.canTurn && row('Screen', this.switcher('Screen', [['any', 'As you hold it'], ['flat', 'Sideways'], ['tall', 'Upright']], S.held, v => { app.set('held', v); if (v !== 'any' && P.canFull) P.full(true); else P.turn(); })), flip('Today page opens by itself', this.stored('harbor-today') === 'open', v => { try { app.storage?.setItem('harbor-today', v ? 'open' : ''); } catch { this.onceNoSaving(); } }, 'Every morning at 06:00. You can always open it with the Today button.'),
+        P?.canTurn && row('Screen', this.switcher('Screen', [['any', 'As you hold it'], ['flat', 'Sideways'], ['tall', 'Upright']], S.held, v => { app.set('held', v); if (v !== 'any' && P.canFull) P.full(true); else P.turn(); })), flip('Today page opens by itself', this.stored('harbor-today') === 'open', v => { try { app.storage?.setItem('harbor-today', v ? 'open' : ''); } catch { this.onceNoSaving(); } }, 'Every morning at 06:00. You can always open it with a press on the weather.'),
         flip('Fast nights', S.fastNights, set('fastNights'), 'When there is nothing to decide, the clock runs at 4x from 22:00 to 05:30. Any key, click or touch stops it.'), flip('Pause on urgent cards', S.autoPause, set('autoPause'), 'The clock stops when something needs you at once.'), flip('Turn the camera the other way', S.invert, set('invert'))),
       save: () => [h('section', { key: 'save' }, h('p', null, 'Your harbor is saved by itself every 15 seconds. A copy is good for another device, or to be safe.'),
         h('div', { class: 'row', key: 'two' }, app.playing && this.btn('Save a copy', () => { this.exportFile(); this.toast('The copy is in your downloads.'); }, { key: 'f', cls: 'main' }), h('label', { class: 'file', key: 'o' }, 'Load a copy', h('input', { type: 'file', accept: '.txt,.json,text/plain', 'aria-label': 'Load a copy', onchange: e => { const f = e.target.files[0]; if (f) f.text().then(t => this.loadSave(t), () => { T.dataWhy = 'This file cannot be read.'; this.dirty = true; }); e.target.value = ''; } }))),

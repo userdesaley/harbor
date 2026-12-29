@@ -156,6 +156,7 @@ export const INTROS = {
   fish:   { who: 'tomas', text: 'Fish does not sleep, so a fishing boat may go out at night too. The price changes every morning, and you see it under Money.' },
   dock:   { who: 'tomas', text: 'Every berth is taken. A second dock has room for four more, for our own boats and for guests.' },
   again:  { who: 'tomas', text: 'Look at the button at the top when you open a boat. One press, and she is repaired if she must be, refuelled if she must be, and sent out again.' },
+  menu:   { who: 'tomas', text: 'Today, Money and Locals are in the menu at the top, beside the settings. A dot there tells you that something is new.' },
   office: { who: 'tomas', text: 'You send every boat by hand. With a management office a boat can repeat her trips by herself.' },
   repeat: { who: 'tomas', text: 'The office is ready. Open a boat and press Repeat at one of her trips, then she goes out again and again.' },
   service: { who: 'tomas', text: 'No time for hoses and hammers? A company can refuel or repair our boats for a week. Look under Requests, Services.' },
@@ -212,6 +213,7 @@ export const HELP_PAGES = [
     ['money',   'What you pay', 'Wages, upkeep and staff are paid at 06:00. The price of fish changes every morning too.'],
     ['loan',    'The bank', `When money is short the bank lends you some, and you pay it back in ${LOAN.parts} parts. You can never lose the harbor.`],
     ['pace',    'The clock', 'The buttons at the top stop the clock, or let it run faster. While a page is open that needs your answer, it waits.'],
+    ['menu',    'Where the pages are', 'Today, Money and Locals are in the menu at the top. A press on the money, the weather or the stars opens their page too.'],
     ['save',    'Saving', 'The harbor saves itself. Under Save you can make a copy for another device.'],
   ]],
 ];

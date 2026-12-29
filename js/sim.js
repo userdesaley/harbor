@@ -141,7 +141,7 @@ export class Sim {
     const s = this.s, B = s.boats, h = now / HOUR % 24, led = s.guide.off || s.guide.step >= 8; if (h < 6 || h > 20 || this.learning()) return;
     // What cannot wait is said within the hour, everything else at 06:00, 10:00, 14:00 or 18:00 and never beside an open card, so that there is time for one thing after the other.
     const soon = { flag: s.flag && !s.flag.let, storm: B.length > 0 && this.stormAhead(), rough: led && this.roughAhead() && B.some(b => this._able(b).some(r => D.ROUTES[r].far)) };
-    const calm = h % 4 !== 2 || s.cards.length ? {} : { guests: s.asks.length > 0, jobs: s.contracts.offers.some(c => c.aim), stars: s.contracts.done > 0, sea: !s.past || h === 6, again: led && B.some(b => !b.mine && b.trips > 0 && !b.order.repeat), money: h === 6 && s.ledger.days.length > 0, goals: s.tier >= 2,
+    const calm = h % 4 !== 2 || s.cards.length ? {} : { guests: s.asks.length > 0, jobs: s.contracts.offers.some(c => c.aim), stars: s.contracts.done > 0, sea: !s.past || h === 6, menu: led, again: led && B.some(b => !b.mine && b.trips > 0 && !b.order.repeat), money: h === 6 && s.ledger.days.length > 0, goals: s.tier >= 2,
       repeat: this.mayRepeat() && B.some(b => !b.mine) && !B.some(b => b.order.repeat), dock: s.tier >= D.DOCKS.s2.tier && s.docks.length === 1 && !Object.keys(s.dockWork).length && !this.freeBerth('S'),
       office: s.tier >= D.BUILDINGS.office.tier && B.length > 1 && !s.plots.some(p => p?.type === 'office'), people: Object.values(s.people).reduce((n, p) => n + p.picks.length, 0) > (s.past ? 2 : 0),
       front: s.asks.some(a => has(D.BUILDINGS, a.wish)) || s.plots.filter(p => p && p.level > 0).length >= 2, name: s.tier >= 2 && s.rep >= 2 * D.GUESTS.fame, fish: B.some(b => b.type === 'fishing'),

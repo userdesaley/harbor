@@ -123,7 +123,7 @@ Every message has a button that closes it. One about a sight stays 12 seconds; t
 
 ## Screen
 
-- Top: money, stars, day and clock, weather, speed. Left: cards and messages. Right: what you have selected. Bottom: Today, Build, Fleet, Requests, Map, Money, Locals. Requests has a tab for each kind, with a number where something waits: Clients (jobs), Services (fuel, repair, sea cleaning), Town (who asks for you at the wheel, and the weekly wish), Goals of the next stage, and the harbor log. A card shows only what is needed to choose; "More" shows the rest.
+- Top: money, stars, day and clock, weather, speed. Left: cards and messages. Right: what you have selected. Bottom: Build, Fleet, Requests, Map, the four pages used all the time. Today, Locals, Money and Settings are in the menu at the top; a dot on it tells that something is new, and a press on the weather or the money opens Today and Money directly. Requests has a tab for each kind, with a number where something waits: Clients (jobs), Services (fuel, repair, sea cleaning), Town (who asks for you at the wheel, and the weekly wish), Goals of the next stage, and the harbor log. A card shows only what is needed to choose; "More" shows the rest.
 - One dialog at a time. Another waits underneath and is shown when the first is closed. The clock stands still while a dialog is open and goes on when it is closed.
 - Everything works with mouse, touch and keyboard, on a computer, a tablet and a phone from 640 x 360 up.
 
