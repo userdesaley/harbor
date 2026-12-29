@@ -107,6 +107,8 @@ There are five tiers. To reach the next one you need any three of the goals on t
 
 A new harbor starts with the first days, before anybody works for you (`js/begin.js`). Aunt Marta has left you a harbor and a debt. You pump out the boat, nail down a plank, and take Mia to the lighthouse yourself. This is the only part where you steer. The steps are: pump, plank, Mia, earn, lamp, dock, bank, hire. When Nell is hired, she sails for you, and the harbor game begins with eight guided steps. The beginning can be skipped: then you start with a small harbor and no debt.
 
+In the first step of the guide the panel of the boat moves down to her trips by itself, once, and the first trip blinks. On a phone only fuel and repair can be seen before that. A touch stops it.
+
 ## People, sights and finds
 
 Tomas, Mia, Vivian and four others have stories in five chapters. A card says that somebody wants to talk; the chapter itself is a conversation with portraits, and the clock stands still meanwhile. After four chapters a friend helps the harbor for good. The fifth chapters belong together: they tell what happened on the night the lamp went out, and end with a letter from Aunt Marta. Rare events and sights turn up on their own days. Fishing nets and sights fill a collection. The stories are in `js/tales.js`, the rest in `js/people.js`, and Locals shows it. See [the people of Harbor](PEOPLE.md).

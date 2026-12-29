@@ -90,7 +90,7 @@ export const frontText = (type, level = 1) => type === 'workshop' ? `Boats here 
 
 // Goals: what is counted, and how to get it.
 export const GOALS = {
-  earned: ['Earned in total', 'Everything your harbor has earned so far.'], boats: ['Boats owned', 'Buy them in the Build menu.'], jobs: ['Contracts done', 'Take them under Contracts.'],
+  earned: ['Earned in total', 'Everything your harbor has earned so far.'], boats: ['Boats owned', 'Buy them in the Build menu.'], jobs: ['Contracts done', 'Take them under Requests.'],
   lots: ['Lots of fish landed', 'Fishing boats bring them in.'], happy: ['Happy guests', 'Give guests the berth they wish for.'], big: ['Charters, crossings and freight', 'Trips by yachts, ferries and cargo ships.'],
   turned: ['Vivian kept away', 'Turn her back with enough boats. A deal with her counts half.'],
 };
@@ -102,7 +102,7 @@ export const GUIDE = [
   { id: 'income',   text: 'Watch her come home. Trips pay when the boat is back at the dock. When all yellow dots are used up, a trip pays only half.' },
   { id: 'care',     text: 'Boats need care. Open Sandpiper, then refuel and repair her.' },
   { id: 'guest',    text: 'A sailboat asks for a berth. Answer on the card at the left.' },
-  { id: 'contract', text: 'Open Contracts and take one job.' },
+  { id: 'contract', text: 'Open Requests and take one job.' },
   { id: 'second',   text: 'Buy a second boat. She will sail in from the sea.' },
   { id: 'trouble',  text: 'Let your boats work. When one needs help, a red card at the left asks what to do.' },
 ];

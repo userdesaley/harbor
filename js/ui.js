@@ -126,7 +126,7 @@ export class UI {
   listen() {
     const { sim, app } = this, on = (n, fn) => sim.on(n, fn);
     on('change', () => { this.dirty = true; }); on('speed', () => { this.dirty = true; });
-    on('reset', () => { this.queue.length = 0; this.tale = null; this.notices.length = 0; this.confirm = this.renaming = this.forBerth = null; this.openAlert = null; this.alertOrder = []; for (const f of this.floats) f.id = null; if (app.playing) app.select(null); this.dirty = true; });
+    on('reset', () => { this.queue.length = 0; this.tale = null; this.notices.length = 0; this.confirm = this.renaming = this.forBerth = null; this.downs = false; this.openAlert = null; this.alertOrder = []; for (const f of this.floats) f.id = null; if (app.playing) app.select(null); this.dirty = true; });
     on('arrive', e => {
       const b = e.own && e.pay > 0 && sim.boat(e.id); if (!b) return;                  // without pay the rules send their own notice
       this.float(e.id, plus(e.pay));
@@ -194,7 +194,18 @@ export class UI {
   }
 
   /* ---------- layers: drawer, dialogs, placement, photo ---------- */
-  selected() { this.confirm = this.renaming = null; this.short = false; if (this.small && this.app.selection && this.drawer) this.closeDrawer(false); this.$inspector.scrollTop = 0; this.forBerth = null; this.dirty = true; }
+  selected() { this.confirm = this.renaming = null; this.short = false; if (this.small && this.app.selection && this.drawer) this.closeDrawer(false); this.$inspector.scrollTop = 0; this.forBerth = null; this.dirty = true; this.guideDown(); }
+  // The first time a boat is opened in the guide, the panel moves down to her trips by itself, slowly enough to be seen. A touch or the wheel stops it.
+  guideDown() {
+    const { sim, app } = this, G = sim.s.guide; this.down = null; if (this.downs || G.off || G.step > 0 || sim.s.hands || app.selection?.kind !== 'boat') return;
+    this.downs = true; this.down = { t: 0, from: 0 }; const stop = () => { this.down = null; }; for (const e of ['pointerdown', 'wheel', 'keydown']) this.$inspector.addEventListener(e, stop, { once: true, passive: true });
+  }
+  moveDown(dt) {
+    const Q = this.down, el = this.$inspector, to = el.querySelector('.routes'); if (!to) return; const WAIT = 0.9, TIME = 1.6; Q.t += Math.min(dt, 0.05); if (Q.t < WAIT) return;
+    const head = el.querySelector('.p-head')?.offsetHeight || 0, room = el.scrollHeight - el.clientHeight, end = Math.max(0, Math.min(room, el.scrollTop + to.getBoundingClientRect().top - el.getBoundingClientRect().top - head - 6)), k = this.app.settings.reduce ? 1 : Math.min(1, (Q.t - WAIT) / TIME);
+    Q.end ??= end; el.scrollTop = Q.from + (Q.end - Q.from) * k * k * (3 - 2 * k); if (k < 1) return;
+    this.down = null; el.querySelector('.route')?.animate?.([{ boxShadow: '0 0 0 0 var(--flag)' }, { boxShadow: '0 0 0 4px var(--flag)' }, { boxShadow: '0 0 0 0 var(--flag)' }], { duration: 900, iterations: 3 });
+  }
   openDrawer(name) {
     const tab = ASK_TAB[name]; if (tab) name = 'contracts';
     if (this.app.wheel?.on) return this.toast('Both hands on the wheel.');
@@ -277,6 +288,7 @@ export class UI {
     if (this.notices.length && !this.dialogs.length && !this.alertHover()) { let gone = false; for (const n of this.notices) if ((n.left -= dt) <= 0) gone = true; if (gone) { this.notices = this.notices.filter(n => n.left > 0); this.dirty = true; } }
     const changed = this.seen !== this.sim.version || this.sim.speed > 0 || this.notices.length > 0;
     if (this.dirty || (this.clock >= 0.2 && changed) || this.clock >= 1) { this.clock = 0; this.seen = this.sim.version; this.dirty = false; this.render(); }
+    if (this.down) this.moveDown(dt);
     this.moveTags(dt);
   }
   // The last thing used was a finger, which leaves no pointer behind.
@@ -448,7 +460,7 @@ export class UI {
     const { sim, app } = this, first = sim.s.boats[0];
     if (id === 'send' || id === 'care') return first && (app.selection?.id !== first.id) ? [`Show ${first.name}`, () => { this.closeDrawer(false); app.visit({ kind: 'boat', id: first.id }); }] : null;
     if (id === 'income') return first ? [app.following ? 'Stop following' : `Follow ${first.name}`, () => { if (app.selection?.id !== first.id) app.select({ kind: 'boat', id: first.id }); app.toggleFollow(); }] : null;
-    if (id === 'fuel') return ['Open Build', () => this.build('buildings')]; if (id === 'second') return sim.guideShort() > 0 && first ? app.selection?.id !== first.id && [`Show ${first.name}`, () => { this.closeDrawer(false); app.visit({ kind: 'boat', id: first.id }); }] : ['Open boats', () => this.build('boats')]; if (id === 'contract') return ['Open Contracts', () => this.openDrawer('contracts')];
+    if (id === 'fuel') return ['Open Build', () => this.build('buildings')]; if (id === 'second') return sim.guideShort() > 0 && first ? app.selection?.id !== first.id && [`Show ${first.name}`, () => { this.closeDrawer(false); app.visit({ kind: 'boat', id: first.id }); }] : ['Open boats', () => this.build('boats')]; if (id === 'contract') return ['Open Requests', () => this.openDrawer('contracts')];
     return null;
   }
 
@@ -566,7 +578,7 @@ export class UI {
       this.meter('Condition', `${b.trip && b.nav.st !== 'berth' ? G.condition.toFixed(1) : Math.round(G.condition)}%`, G.condition / 100, G.condition < 60, this.btn(sim.repairCost(id) ? `Repair ${usd(sim.repairCost(id))}` : 'Repair', () => sim.repair(id), { cls: 'small', why: why.repair, key: 'rp' })),
       h('section', { class: 'routes', key: 'routes', onpointerleave: () => app.showPath(null) }, h('h3', null, out || trip ? 'Next trips ' : 'Trips ', h('span', null, 'pay after fuel and wear')), routes.map(q => this.tripCard(b, q)),
         able.length > 1 && !b.mine && sim.mayRepeat() && h('div', { class: `route both${order.repeat && order.route === 'either' ? ' now' : ''}`, key: 'either' }, h('p', null, h('b', null, 'Either trip. '), `${D.ROUTES[able[0]].label} while there is a good one to spare, otherwise ${lower(D.ROUTES[able[1]].label)}.`), this.repeatBtn(b, 'either', order.repeat && order.route === 'either')),
-        h('p', { key: 'about' }, sim.mayRepeat() ? 'Each dot is one trip at full pay. On Repeat she sails by herself and leaves the last one, so that more come back tomorrow. Fuel and repairs are up to you, or to a service contract.' : 'Each dot is one trip at full pay. With a management office a boat can repeat a trip by herself.'),
+        h('p', { key: 'about' }, sim.mayRepeat() ? 'Each dot is one trip at full pay. On Repeat she sails by herself as long as good trips are left. Fuel and repairs are up to you, or to a service contract.' : 'Each dot is one trip at full pay. With a management office a boat can repeat a trip by herself.'),
         order.repeat && sim.mayRepeat() && h('div', { key: 'below', class: 'field' }, h('span', null, 'Stops for a repair below'), this.switcher('Stops for a repair below', [40, 60, 80].map(v => [v, `${v}%`]), order.repairAt, v => sim.setOrder(id, { repairAt: v })))),
       h('div', { class: 'row', key: 'look' }, this.btn(app.following ? 'Stop following' : 'Follow', () => app.toggleFollow(), { pressed: app.following, title: 'Follow (V)' }), this.btn(app.riding ? 'Stop the ride' : 'Ride along', () => app.toggleRide(), { pressed: app.riding }),
         (out || trip) && this.btn('Recall', () => sim.recall(id), { why: sim.whyNotRecall(id), title: 'She turns round and brings home a small part of her pay' })),

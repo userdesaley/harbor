@@ -761,7 +761,7 @@ export class Sim {
   _serviceEnds(now) {
     for (const k of Object.keys(D.SERVICE.needs)) {
       const u = this.s.service[k]; if (u === null) continue; const T = C.SERVICES[k];
-      if (now >= u) { this.s.service[k] = null; this.say(`${T.label}: it has run out. ${T.over}`, 'bad'); } else if (u - now <= DAY && u - now > DAY - HOUR) this.say(`${T.label}: it runs out tomorrow. You can renew it under Contracts.`, 'info');
+      if (now >= u) { this.s.service[k] = null; this.say(`${T.label}: it has run out. ${T.over}`, 'bad'); } else if (u - now <= DAY && u - now > DAY - HOUR) this.say(`${T.label}: it runs out tomorrow. You can renew it under Requests.`, 'info');
     }
   }
   _auto(b) {
@@ -1672,7 +1672,7 @@ export class Sim {
   // The present step of the guide in words, as things stand now.
   guideText() {
     const s = this.s, G = C.GUIDE[s.guide.step], name = s.boats[0]?.name || 'your boat'; if (!G) return '';
-    if (G.id === 'contract' && s.contracts.active.length) return `Now press "Send boats on this job" under Contracts. ${name} sails once for each click, so send her again when she is back.`;
+    if (G.id === 'contract' && s.contracts.active.length) return `Now press "Send boats on this job" under Requests. ${name} sails once for each click, so send her again when she is back.`;
     if (G.id === 'care') return s.guide.fuel ? `Now press Repair on her panel. Every trip wears ${name} down, and below 60% she breaks down more often.` : `Every trip uses fuel. Click ${name} at the dock and press Refuel.`;
     if (G.id === 'second' && this.guideShort() > 0) return `Buy a second boat. You need ${usd(Math.ceil(this.guideShort()))} more for the cheapest one. Keep ${name} sailing until then.`;
     return G.text;
