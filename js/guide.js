@@ -164,7 +164,8 @@ export class Guide {
     const el = p.best !== null && ui.$strip.querySelector('.site.best'), name = ui.sim.s.boats[0]?.name; return el ? { el, id: 'plot', say: `Best place: right in front of ${name}` } : null;
   }
   card(c) {
-    const { ui } = this, { sim } = ui, box = byKey(ui.$alerts, c.id); if (!box || !this.seen(box.querySelector('.a-head'))) return ui.drawer || ui.app.selection ? this.shut() : null; const O = [...box.querySelectorAll('.opt-b')]; if (!O.length) return { el: box.querySelector('.a-head'), id: `head-${c.id}` };
+    const { ui } = this, { sim } = ui, box = byKey(ui.$alerts, c.id), O = box ? [...box.querySelectorAll('.opt-b')] : []; if (!box || ![box.querySelector('.a-head'), ...O].some(e => this.seen(e))) return ui.drawer || ui.app.selection ? this.shut() : null;            // on a low screen the head of the card may have been scrolled away
+    if (!O.length) return { el: box.querySelector('.a-head'), id: `head-${c.id}` };
     const i = c.key === 'breakdown' ? [0, 1, 2].find(i => O[i] && !sim.whyNotAnswer(c.id, i)) : 0; return free(O[i]) ? { el: O[i], id: `card-${c.id}`, say: c.key === 'guest' ? 'She pays for the night' : c.key === 'breakdown' ? i < 2 ? 'With a tug she keeps her full pay' : 'Slow, but it costs nothing' : '' } : null;
   }
   // Is the middle of it on the screen, with nothing over it?

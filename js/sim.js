@@ -1198,8 +1198,8 @@ export class Sim {
     else s.trail = { id, step: step + 1, from: this.nextMorning() };
     this.emit('trail', { id, step, end, face: who ? `k:${who}` : null, name, text, gain, boat: b.id }); if (end) this.find(id);
   }
-  // The trail that goes on with this trip now, or null.
-  trailOn(route) { const T = this.s.trail; return T && this.s.now >= T.from && C.TRAILS[T.id].at[T.step] === route ? C.TRAILS[T.id] : null; }
+  // The trail that goes on with this trip now, or null. When a boat is already on her way there, she brings the news.
+  trailOn(route) { const T = this.s.trail; return T && this.s.now >= T.from && C.TRAILS[T.id].at[T.step] === route && !this.s.boats.some(b => b.trip?.route === route && !b.trip.helps && !b.trip.guard && !b.trip.recalled) ? C.TRAILS[T.id] : null; }
   // What tomorrow brings: only what is certain, and the thing most worth staying for first.
   tomorrow() {
     const s = this.s, L = [], from = this.nextMorning(), to = from + DAY, in_ = t => t >= from && t < to, T = s.trail, F = this.flag(), add = (key, text) => L.push({ key, text });

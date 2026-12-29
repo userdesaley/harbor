@@ -1166,6 +1166,7 @@ export const HE = {
   "Now and then a skipper comes across something out there. Send a boat to the same place on one of the next days, and you hear how it goes on. Nothing is lost if you do not.": "מדי פעם סקיפר נתקל במשהו בים. שלחו סירה לאותו מקום באחד הימים הבאים, ותשמעו איך זה נמשך. אם לא שולחים, לא מפסידים כלום.",
   "Rare sights, things from the nets and things from the way go into your collection. A complete set brings a prize.": "מראות נדירים, דברים מהרשתות ודברים מהדרך נכנסים לאוסף שלכם. סדרה שלמה מביאה פרס.",
   "Music": "מוזיקה",
+  "When there is nothing to decide, the clock runs at 4x from 22:00 to 05:30. Any key, click or touch slows it down for a while.": "כשאין מה להחליט, השעון רץ פי 4 מ-22:00 עד 05:30. כל מקש, לחיצה או נגיעה מאטים אותו לזמן מה.",
   "An old man has been sitting on your quay since six. He has already sighed twice.": "זקן אחד יושב על הרציף שלכם משש בבוקר. הוא כבר נאנח פעמיים.",
   "Fifty years I fished this bay. Now I count gulls. Forty-four so far. One of them I have counted twice.": "חמישים שנה דגתי במפרץ הזה. עכשיו אני סופר שחפים. עד עכשיו ארבעים וארבעה. אחד מהם ספרתי פעמיים.",
   "Mind if I sit here and tell you what you are doing wrong?": "אכפת לכם שאשב פה ואגיד לכם מה אתם עושים לא נכון?",

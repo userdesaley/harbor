@@ -89,7 +89,7 @@ async function start() {
   const app = {
     wheel: null, phone: null, THREE, sim, world, fleet, audio, cam, camera, renderer, dom: canvas, settings, storage, broken, ui: null,
     playing: false, skipping: false, skipTo: 0, guided: null, placement: null, selection: null, selectedBoat: null, aboard: null, following: false, riding: false, photo: false,
-    lastSpeed: 1, night: 0, awake: -1, holds: 0, resume: 0, autoSpeed: 0, frameMs: 0, fps: 0,
+    lastSpeed: 1, night: 0, rest: 99, holds: 0, resume: 0, autoSpeed: 0, frameMs: 0, fps: 0,
 
     // --- time
     setSpeed(v) { if (this.wheel?.on && !this.wheel.T && v > 1) v = 1; this.autoSpeed = 0; this.skipping = false; this.guided = null; if (v) this.lastSpeed = v; if (this.holds) this.resume = v; else sim.setSpeed(v); this.ui.dirty = true; },
@@ -112,17 +112,18 @@ async function start() {
       const there = this.skipTo && sim.s.now >= this.skipTo; if (this.holds || !sim.speed || there || this.skipEnds()) { this.endSkip(); if (there && !this.holds) sim.setSpeed(this.ui.stored('harbor-today') === 'open' ? 0 : 1); }      // the new day goes on at normal speed
       else sim.tick(dt);
     } },
-    // Nights with nothing to decide run at 4x from 22:00 to 05:30. night = the speed to go back to, awake = the night the player wants to see at their own speed.
-    nightly() {
-      const now = sim.s.now, h = now / 60 % 24, dark = h >= 22 || h < 5.5;
-      const free = dark && settings.fastNights && this.playing && !sim.s.hands && !this.holds && !this.skipping && !this.placement && !this.photo && !this.following && !this.riding && this.awake !== Math.floor(now / 1440 + 1 / 12) && !ui.drawer && !ui.scene() && !sim.s.cards.length
-        && !sim.s.boats.some(b => { const k = sim.status(b.id).key; return k === 'trouble' || (k === 'idle' && data.BOATS[b.type].routes.some(r => data.ROUTES[r].lots)); });
+    // Nights with nothing to decide run at 4x from 22:00 to 05:30: no boat waits for you, and nothing urgent is open. A touch or a new card slows the clock down for a while.
+    // night = the speed to go back to, rest = the seconds since the last touch.
+    nightly(dt = 0.05) {
+      const h = sim.s.now / 60 % 24, dark = h >= 22 || h < 5.5; this.rest += dt;
+      const free = dark && settings.fastNights && this.playing && !sim.s.hands && !this.holds && !this.skipping && !this.placement && !this.photo && !this.following && !this.riding && this.rest > 12 && !ui.drawer && !ui.scene() && !sim.learning()
+        && !sim.s.cards.some(c => c.kind === 'urgent') && !sim.waiting().length;
       if (this.night ? !free : free && sim.speed && sim.speed < 4) { if (this.night) this.endNight(); else { this.night = sim.speed; sim.setSpeed(4); ui.dirty = true; } }
     },
     // The church on the hill at eight, at noon and at six.
     chime() { const h = Math.floor(sim.s.now / 60) % 24; if (h === this.hour) return; const first = this.hour === undefined; this.hour = h; if (!first && [8, 12, 18].includes(h) && this.playing && sim.speed && sim.speed < 4 && !this.skipping && !sim.s.hands) this.play('bell'); },
     endNight() { if (!this.night) return; const v = this.night; this.night = 0; if (sim.speed) sim.setSpeed(v); this.ui.dirty = true; },
-    wake() { if (this.night) { this.endNight(); this.awake = Math.floor(sim.s.now / 1440 + 1 / 12); } },
+    wake() { this.rest = 0; this.endNight(); },
     unhold() { if (this.holds && !--this.holds) sim.setSpeed(this.resume); },
 
     // --- sound
@@ -261,7 +262,7 @@ async function start() {
     // --- starting and leaving a game
     begin(speed) {
       this.playing = true; cam.idle = false; this.stopFollow(); if (this.placement) this.endPlacement();
-      this.select(null); this.holds = this.night = 0; this.awake = -1; this.autoSpeed = 0; this.lastSpeed = 1; sim.setSpeed(speed); this.wheel?.on && this.wheel.stop(); this.ui.begin(); this.home(); this.phone?.begin();
+      this.select(null); this.holds = this.night = 0; this.rest = 99; this.autoSpeed = 0; this.lastSpeed = 1; sim.setSpeed(speed); this.wheel?.on && this.wheel.stop(); this.ui.begin(); this.home(); this.phone?.begin();
       if (!storage) this.ui.onceNoSaving();
       if (broken.length) this.ui.notice({ key: 'broken', kind: 'bad', text: `Part of the game could not start (${broken.join(', ')}). You can still play. Reloading the page may help.`, long: true });
     },
@@ -354,7 +355,7 @@ async function start() {
 
   // An urgent card stops the clock when the player wants that, and the clock goes on once it is answered.
   sim.on('card', ({ card }) => {
-    app.endNight(); if (card.kind === 'urgent') app.phone?.buzz(40); if (card.kind !== 'urgent' || !settings.autoPause || !sim.speed) return;
+    app.endNight(); app.rest = Math.min(app.rest, -8); if (card.kind === 'urgent') app.phone?.buzz(40); if (card.kind !== 'urgent' || !settings.autoPause || !sim.speed) return;
     const v = sim.speed; sim.setSpeed(0); app.autoSpeed = v; ui.dirty = true;
   });
   world.onBoom = () => app.play('boom'); world.spray = (...a) => fleet.fx?.spray(...a); if (world.small) world.small.onSplash = () => app.play('plop');
@@ -387,7 +388,7 @@ async function start() {
     const real = Math.max(0, (t - last) / 1000), dt = Math.min(0.1, real), began = performance.now(); last = t;
     const hidden = ui.covers() && !quality.due; if (quality.due) quality.use();
     renderer.info.reset();
-    try { app.nightly(); app.chime(); app.sailing(dt); sim.tick(dt); if (app.skipping) app.skipOn(dt); } catch (e) { bad('rules', e); }
+    try { app.nightly(dt); app.chime(); app.sailing(dt); sim.tick(dt); if (app.skipping) app.skipOn(dt); } catch (e) { bad('rules', e); }
     try { app.wheel?.update(dt); } catch (e) { bad('boats', e); }
     try { fleet.update(dt, sim, world.env, camera, app.riding ? null : app.selectedBoat || (['ask', 'rival'].includes(app.selection?.kind) ? app.selection.id : !app.selection && app.playing && ui.turn.id || null)); } catch (e) { bad('boats', e); }      // before the camera, which follows them
     cam.update(dt);

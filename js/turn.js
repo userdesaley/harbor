@@ -25,7 +25,7 @@ export class Turn {
   }
 
   view() {
-    const { ui, sim } = this, b = this.boat(); if (!b) return null; const r = this.trip(b), Q = sim.quote(b.id, r), q = sim.careFor(b, r), all = sim.openTrips(b), more = sim.waiting().length - 1, home = ui.home.get(b.id), pay = home && sim.s.now - home.at < FRESH ? plus(home.pay) : '';
+    const { ui, sim } = this, b = this.boat(), r = b && this.trip(b); if (!r) return null; const Q = sim.quote(b.id, r), q = sim.careFor(b, r), all = sim.openTrips(b), more = sim.waiting().length - 1, home = ui.home.get(b.id), pay = home && sim.s.now - home.at < FRESH ? plus(home.pay) : '';
     const what = q.repair && q.fuel ? 'Repair, refuel, send' : q.repair ? 'Repair and send' : q.fuel ? 'Refuel and send' : 'Send her', job = sim._jobWants(r, b), trail = sim.trailOn(r);
     return h('div', { class: 'turn', key: 'turn' },
       ui.btn([h('span', { class: 'who' }, h('b', null, b.name), trail ? h('small', { class: 'goes-on' }, trail.title) : pay ? h('em', null, pay) : job && h('small', null, 'for your contract')), h('span', { class: 'trip' }, all.length > 1 && icon('repeat'), h('span', null, ui.tripName(r)), h('small', null, `${ui.tall ? '~' : 'about '}${usd(round((Q.net[0] + Q.net[1]) / 2))}`))],

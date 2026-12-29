@@ -34,7 +34,7 @@ export function news(ui) {
     const sel = e.kind === 'dock' ? { kind: 'dock', id: e.id } : e.kind === 'building' ? { kind: 'plot', id: e.plot } : { kind: 'finale' };
     ui.tell({ kind: 'good', text: `${name || 'The work'} is ready${e.kind === 'building' && e.level > 1 ? `, level ${e.level}` : ''}.`, go: () => app.visit(sel) }, 2);
   });
-  on('report', e => { if (e.text && !sim.learning() && ui.stored('harbor-today') !== 'open') ui.tell({ key: 'report', kind: e.net < 0 ? 'bad' : 'info', text: e.text, life: 10, go: () => ui.openToday() }, 0); });
+  on('report', e => { ui.unsay('evening'); if (e.text && !sim.learning() && ui.stored('harbor-today') !== 'open') ui.tell({ key: 'report', kind: e.net < 0 ? 'bad' : 'info', text: e.text, life: 10, go: () => ui.openToday() }, 0); });
 
   /* ---------- what the rules say in words ---------- */
   on('notice', e => ui.tell({ text: e.text, kind: e.kind, at: e.at }, e.kind === 'bad' ? 1 : e.kind === 'good' ? 2 : 3));
@@ -55,7 +55,7 @@ export function news(ui) {
   });
   // Something a skipper has come across. While it goes on one can look at it, and the line under it says what tomorrow brings.
   on('trail', e => { const look = () => app.lookTrail(); ui.tell({ key: 'trail', kind: 'word', sound: 'word', face: e.face, who: e.name || null, text: e.text, gain: e.end ? `${e.gain}. New: ${C.FINDS[e.id][1]}` : `Tomorrow: ${C.TRAILS[e.id].next[e.step]}`, life: 20, act: e.end ? ['Show me', () => ui.showFind(e.id)] : ['Look', look], go: e.end ? () => ui.showFind(e.id) : look }, 2, () => e.end || sim.s.trail?.id === e.id); });
-  on('evening', e => ui.tell({ key: 'evening', kind: 'info', icon: 'night', who: 'Evening', text: `${e.best ? `${e.best} ` : ''}Tomorrow: ${e.next}`, life: 14, go: () => ui.openToday() }, 1));
+  on('evening', e => ui.tell({ key: 'evening', kind: 'info', icon: 'night', who: 'Evening', text: `${e.best ? `${e.best} ` : ''}Tomorrow: ${e.next}`, life: 14, go: () => ui.openToday() }, 1, () => sim.s.now % 1440 >= 1200));
   on('call', e => { const Q = C.CALLS[e.route], see = () => ui.openDrawer('town'); ui.tell({ key: 'call', kind: 'word', sound: 'word', face: e.who, who: sim.faceName(e.who), text: Q.text, life: 20, act: ['See the request', see], go: see }, 2, () => sim.s.call?.route === e.route); });
   on('rival', e => {
     const n = ui.heard(e.text); if (['won', 'gone', 'deal'].includes(e.kind)) { const go = () => ui.build('projects'); if (n) n.go = go; else ui.tell({ kind: 'good', text: e.text, go }, 1); return; }          // the rules may have said it already
