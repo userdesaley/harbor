@@ -107,7 +107,7 @@ There are five tiers. To reach the next one you need any three of the goals on t
 
 A new harbor starts with the first days, before anybody works for you (`js/begin.js`). Aunt Marta has left you a harbor and a debt. You pump out the boat, nail down a plank, and take Mia to the lighthouse yourself. This is the only part where you steer. The steps are: pump, plank, Mia, earn, lamp, dock, bank, hire. When Nell is hired, she sails for you, and the harbor game begins with eight guided steps. The beginning can be skipped: then you start with a small harbor and no debt.
 
-While somebody learns the game a yellow ring marks what to press now, from the pump on the first morning to the last step of the guide, with a few words that say why (`js/guide.js`). It helps with the choices too: the plot in front of the boat, a trip there is fuel for, a job the boat can do, a boat that earns. The first time something is meant that lies further down, the panel scrolls to it slowly; a touch stops that, and later an arrow shows the way. Test: a player who presses only what is marked must reach the end of the guide.
+While somebody learns the game a thin amber ring, without blinking, marks what to press now, from the pump on the first morning to the last step of the guide, with a few words that say why (`js/guide.js`). It helps with the choices too: the plot in front of the boat, a trip there is fuel for, a job the boat can do, a boat that earns. The first time something is meant that lies further down, the panel scrolls to it slowly; a touch stops that, and later an arrow shows the way. Test: a player who presses only what is marked must reach the end of the guide.
 
 ## People, sights and finds
 

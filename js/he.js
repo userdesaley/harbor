@@ -830,6 +830,8 @@ export const HE = {
   "{} lies there now.": "{} עוגנת שם עכשיו.",
   "{} lie there now.": "{} עוגנות שם עכשיו.",
   "Open her panel": "לפתוח את הפאנל שלה",
+  "Mia jumps ashore and ties the rope herself. After all, she is crew.": "מיה קופצת לחוף וקושרת את החבל בעצמה. אחרי הכול, היא בצוות.",
+  "You can skip to the morning from 20:00 on.": "אפשר לדלג לבוקר רק מ-20:00.",
   "An old man has been sitting on your quay since six. He has already sighed twice.": "זקן אחד יושב על הרציף שלכם משש בבוקר. הוא כבר נאנח פעמיים.",
   "Fifty years I fished this bay. Now I count gulls. Forty-four so far. One of them I have counted twice.": "חמישים שנה דגתי במפרץ הזה. עכשיו אני סופר שחפים. עד עכשיו ארבעים וארבעה. אחד מהם ספרתי פעמיים.",
   "Mind if I sit here and tell you what you are doing wrong?": "אכפת לכם שאשב פה ואגיד לכם מה אתם עושים לא נכון?",

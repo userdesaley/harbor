@@ -476,6 +476,8 @@ export class Sim {
   }
   // Every boat lies at her berth and none is about to sail: then the day may end early, whether they have orders or not.
   allHome() { const L = this.s.boats; return !this.s.hands && !this.helm && L.length > 0 && L.every(b => b.nav.st === 'berth' && (!b.trip || !!this.held(b))); }
+  // From 20:00 on the day may end early.
+  isNight() { const h = this.s.now / HOUR % 24; return h >= 20 || h < 6; }
   nextMorning() { return (Math.floor((this.s.now - 6 * HOUR) / DAY) + 1) * DAY + 6 * HOUR; }
   // What cannot wait until the morning: something urgent, a card that runs out before it, or Vivian who comes before it.
   whyNotDawn(to = this.nextMorning()) {

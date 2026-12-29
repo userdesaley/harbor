@@ -98,7 +98,7 @@ async function start() {
     // Runs the clock fast while every boat waits for the morning or the end of a storm. It stops as soon as one may leave or a card comes.
     skip() { const why = sim.whyNotSkip(); if (why) return this.ui.refuse(why); this.skipTo = 0; this.setSpeed(4); this.lastSpeed = 1; this.skipping = true; },
     // The same until six in the morning, when every boat is in port. Boats on Repeat go on with their orders meanwhile. It stops for what cannot wait.
-    toDawn() { const why = sim.allHome() ? sim.whyNotDawn() : 'Your boats are not all in port.'; if (why) return this.ui.refuse(why); this.setSpeed(4); this.lastSpeed = 1; this.skipTo = sim.nextMorning(); this.skipping = true; },
+    toDawn() { const why = !sim.isNight() ? 'You can skip to the morning from 20:00 on.' : sim.allHome() ? sim.whyNotDawn() : 'Your boats are not all in port.'; if (why) return this.ui.refuse(why); this.setSpeed(4); this.lastSpeed = 1; this.skipTo = sim.nextMorning(); this.skipping = true; },
     endSkip() {
       if (!this.skipping) return; this.skipping = false; this.ui.dirty = true;
       if (this.autoSpeed) this.autoSpeed = 1; if (this.holds) this.resume = 1; else if (sim.speed) sim.setSpeed(1);

@@ -241,7 +241,7 @@ html { background: var(--ink); } .howto { margin: 0; padding-inline-start: 2.4re
 .fold-line { justify-content: space-between; width: 100%; background: none; border: 0; border-top: 1px solid var(--line); border-radius: 0; font-weight: 600; box-shadow: none; min-height: 4rem; } .f-sign { font-size: 1.8rem; line-height: 1; }
 
 /* the guide: a ring around what to press now, and a few words */
-#mark, #mark-note { position: fixed; left: 0; top: 0; z-index: 45; pointer-events: none; will-change: transform; } #mark { border: 3px solid var(--flag); border-radius: 8px; box-shadow: 0 0 0 2px #0a1c2899, inset 0 0 0 1px #0a1c2866; animation: mark 1.2s ease-in-out infinite; } #mark.round, #mark.way { border-radius: 50%; }
-#mark.way { background: var(--flag); display: grid; place-items: center; } #mark.way::after { content: ''; border: 9px solid transparent; border-top: 12px solid var(--ink); transform: translateY(5px); } #mark.up::after { transform: rotate(180deg) translateY(5px); }
-#mark-note { max-width: min(26rem, calc(100vw - 1.2rem)); padding: 0.4rem 1rem; border-radius: 4px; background: var(--ink); color: var(--on-ink); font-size: 1.4rem; font-weight: 600; box-shadow: 0 2px 8px #0a1c2850; } #mark[hidden], #mark-note[hidden] { display: none; }
-@keyframes mark { 50% { box-shadow: 0 0 0 7px #ffd24a66, inset 0 0 0 1px #0a1c2866; } } .reduce #mark { animation: none; } @media (prefers-reduced-motion: reduce) { #mark { animation: none; } }
+#mark, #mark-note { position: fixed; left: 0; top: 0; z-index: 45; pointer-events: none; will-change: transform; animation: fade-in 0.4s; } #mark { border: 2px solid #cf9420; border-radius: 6px; } #mark.round, #mark.way { border-radius: 50%; }
+#mark.way { background: var(--paper); display: grid; place-items: center; } #mark.way::after { content: ''; border: 7px solid transparent; border-top: 9px solid var(--ink-2); transform: translateY(4px); } #mark.up::after { transform: rotate(180deg) translateY(4px); }
+#mark-note { max-width: min(24rem, calc(100vw - 1.2rem)); padding: 0.2rem 0.8rem; border: 1px solid var(--line); border-radius: 4px; background: var(--paper); color: var(--ink-2); font-size: 1.25rem; } #mark[hidden], #mark-note[hidden] { display: none; }
+@keyframes fade-in { from { opacity: 0; } } .reduce #mark, .reduce #mark-note { animation: none; }

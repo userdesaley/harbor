@@ -93,7 +93,7 @@ export const JOBS = {
 export const ROUTE_JOB = { bay: 'tour', isle: 'isle', shoal: 'fish', deep: 'deep' };
 const SEATS = [0, 0, 1, 2, 3, 4, 6, 8];
 export const guests = H => Math.min(8, SEATS[H.step] + (H.picks.mia === 0 && H.step > 2 && H.step < 6 ? 1 : 0));
-export const jobPay = (H, job) => job === 'mia' ? 4 : job === 'fish' ? 75 + 25 * H.step : guests(H) * (job === 'isle' ? 75 : 60);
+export const jobPay = (H, job) => job === 'mia' ? H.picks.mia === 1 ? 0 : 4 : job === 'fish' ? 75 + 25 * H.step : guests(H) * (job === 'isle' ? 75 : 60);
 
 export const NOTES = {
   free: 'She is yours. W or the up arrow to go, A and D to turn.',
@@ -163,7 +163,7 @@ export function land(sim, { hearts = 0, towed = false }) {
   b.fuel = Math.max(0, b.fuel - CARE.fuel[job]); sim.wearBoat(b, CARE.wear[job]);
   H.trips++; H.earned += pay; b.earned += pay; b.trips++; sim.addRep(towed ? 0 : 0.5);
   b.busy = { kind: 'turn', left: 20, total: 20, waiting: false };
-  sim._log(`You sailed ${b.name} yourself: ${JOBS[job].label.toLowerCase()}, $${pay}.`, 'good'); sim.emit('landed', { job, pay, tip: Math.round(tip), hearts, towed });
+  sim._log(`You sailed ${b.name} yourself: ${JOBS[job].label.toLowerCase()}${pay ? `, $${pay}` : ''}.`, 'good'); sim.emit('landed', { job, pay, tip: Math.round(tip), hearts, towed });
   const T = STEPS[H.step]; if (T.trip === job || (T.earn && H.earned >= T.earn)) done(sim);
 }
 export const night = sim => { const h = sim.s.now / HOUR % 24; return h >= 19 || h < 6; };
