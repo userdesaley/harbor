@@ -322,7 +322,7 @@ async function start() {
   cam.onFollowEnd = () => { app.following = app.riding = false; if (app.ui) app.ui.dirty = true; };
   progress(0.86, 'Opening the office');
   const ui = app.ui = new Ui.UI(app); app.phone = new Ph.Phone(app); app.phone.sheet(); try { app.wheel = new Hands.Wheel(scene, app); } catch (e) { console.error('Harbor: the wheel could not be made.', e); }
-  const input = new In.Input(app);
+  const input = app.input = new In.Input(app);
   window.harbor = { sim, world, fleet, cam, app };
   // The keyboard of a phone covers a part of the page while a name is written. That is no new size.
   let wide = window.innerWidth, late = false;

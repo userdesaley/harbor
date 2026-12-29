@@ -130,3 +130,4 @@ body.small.small #drawer { inset: var(--top) 0 0 0; width: auto; max-width: none
 .small .note .n-x { width: 4.4rem; height: 4.4rem; } .small .note .a-head { padding-inline-end: 4.6rem; } .small .put-off button { min-height: 4rem; } .small .t-viv .named > button, .small .t-sea header > button { min-height: 4rem; } .small .t-sea .t-fold .t-switch.t-switch { flex-direction: row-reverse; font-size: 1.4rem; }
 .small:not(.tall) .t-aim { max-width: 21rem; } .small:not(.tall) .t-aim small { display: none; }
 .tall #drawer .p-head .seg button { padding-inline: 0.5rem; }
+.tall:has(#chip .guide):not(.has-inspector) #tools { display: none; }

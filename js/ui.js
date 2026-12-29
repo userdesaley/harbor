@@ -8,6 +8,7 @@ import * as B0 from './begin.js';
 import { readSave, usd } from './sim.js';
 import { legPath } from './nav.js';
 import { flat, h, portrait, icon, patchKids, clamp, pct, plus, range, many, listed, hm, at, dayOf, lower, SIZE, TYPE, place } from './dom.js';
+import { Guide } from './guide.js';
 import { askPanel, rivalPanel, todayBox } from './today.js';
 import { lang, languages, setLang, tr } from './lang.js';
 import { installed, lever } from './phone.js';
@@ -59,7 +60,7 @@ export class UI {
     this.dialogs = []; this.text = { sure: '', data: '', dataWhy: '' }; this.setTab = 'picture'; this.small = this.tall = this.narrow = false; this.short = false; this.told = false; this.floats = []; this.todayDue = false; this.time = 0;
     this.v = new app.THREE.Vector3(); this.cards = [];
     this.queue = []; for (const id of ['scene', 'wheel', 'bar', 'chip', 'alerts', 'inspector', 'drawer', 'strip', 'nav', 'tools', 'toast', 'tip', 'perf', 'dialog', 'live', 'unphoto']) this[`$${id}`] = $(id);
-    this.makeTags(); this.listen();
+    this.lead = new Guide(this); this.makeTags(); this.listen();
     this.$unphoto.onclick = () => { if (app.photo) app.togglePhoto(); };
     document.addEventListener('pointerdown', e => { this.held = e.target.closest?.('.lever') ? null : e.target.closest?.('.ui') || null; }, true);      // a lever is held for minutes, and the line above it goes on
     const letGo = () => setTimeout(() => { this.held = null; this.dirty = true; }, 0);
@@ -126,7 +127,7 @@ export class UI {
   listen() {
     const { sim, app } = this, on = (n, fn) => sim.on(n, fn);
     on('change', () => { this.dirty = true; }); on('speed', () => { this.dirty = true; });
-    on('reset', () => { this.queue.length = 0; this.tale = null; this.notices.length = 0; this.confirm = this.renaming = this.forBerth = null; this.downs = false; this.openAlert = null; this.alertOrder = []; for (const f of this.floats) f.id = null; if (app.playing) app.select(null); this.dirty = true; });
+    on('reset', () => { this.lead.reset(); this.queue.length = 0; this.tale = null; this.notices.length = 0; this.confirm = this.renaming = this.forBerth = null; this.openAlert = null; this.alertOrder = []; for (const f of this.floats) f.id = null; if (app.playing) app.select(null); this.dirty = true; });
     on('arrive', e => {
       const b = e.own && e.pay > 0 && sim.boat(e.id); if (!b) return;                  // without pay the rules send their own notice
       this.float(e.id, plus(e.pay));
@@ -194,18 +195,7 @@ export class UI {
   }
 
   /* ---------- layers: drawer, dialogs, placement, photo ---------- */
-  selected() { this.confirm = this.renaming = null; this.short = false; if (this.small && this.app.selection && this.drawer) this.closeDrawer(false); this.$inspector.scrollTop = 0; this.forBerth = null; this.dirty = true; this.guideDown(); }
-  // The first time a boat is opened in the guide, the panel moves down to her trips by itself, slowly enough to be seen. A touch or the wheel stops it.
-  guideDown() {
-    const { sim, app } = this, G = sim.s.guide; this.down = null; if (this.downs || G.off || G.step > 0 || sim.s.hands || app.selection?.kind !== 'boat') return;
-    this.downs = true; this.down = { t: 0, from: 0 }; const stop = () => { this.down = null; }; for (const e of ['pointerdown', 'wheel', 'keydown']) this.$inspector.addEventListener(e, stop, { once: true, passive: true });
-  }
-  moveDown(dt) {
-    const Q = this.down, el = this.$inspector, to = el.querySelector('.routes'); if (!to) return; const WAIT = 0.9, TIME = 1.6; Q.t += Math.min(dt, 0.05); if (Q.t < WAIT) return;
-    const head = el.querySelector('.p-head')?.offsetHeight || 0, room = el.scrollHeight - el.clientHeight, end = Math.max(0, Math.min(room, el.scrollTop + to.getBoundingClientRect().top - el.getBoundingClientRect().top - head - 6)), k = this.app.settings.reduce ? 1 : Math.min(1, (Q.t - WAIT) / TIME);
-    Q.end ??= end; el.scrollTop = Q.from + (Q.end - Q.from) * k * k * (3 - 2 * k); if (k < 1) return;
-    this.down = null; el.querySelector('.route')?.animate?.([{ boxShadow: '0 0 0 0 var(--flag)' }, { boxShadow: '0 0 0 4px var(--flag)' }, { boxShadow: '0 0 0 0 var(--flag)' }], { duration: 900, iterations: 3 });
-  }
+  selected() { this.confirm = this.renaming = null; this.short = false; if (this.small && this.app.selection && this.drawer) this.closeDrawer(false); this.$inspector.scrollTop = 0; this.forBerth = null; this.dirty = true; }
   openDrawer(name) {
     const tab = ASK_TAB[name]; if (tab) name = 'contracts';
     if (this.app.wheel?.on) return this.toast('Both hands on the wheel.');
@@ -288,8 +278,7 @@ export class UI {
     if (this.notices.length && !this.dialogs.length && !this.alertHover()) { let gone = false; for (const n of this.notices) if ((n.left -= dt) <= 0) gone = true; if (gone) { this.notices = this.notices.filter(n => n.left > 0); this.dirty = true; } }
     const changed = this.seen !== this.sim.version || this.sim.speed > 0 || this.notices.length > 0;
     if (this.dirty || (this.clock >= 0.2 && changed) || this.clock >= 1) { this.clock = 0; this.seen = this.sim.version; this.dirty = false; this.render(); }
-    if (this.down) this.moveDown(dt);
-    this.moveTags(dt);
+    this.moveTags(dt); this.lead.frame(dt);
   }
   // The last thing used was a finger, which leaves no pointer behind.
   get finger() { return document.body.classList.contains('touch'); }
@@ -457,7 +446,7 @@ export class UI {
     else if (s.contracts.active.length < sim.contractSlots() && s.contracts.offers.length) this.openDrawer('contracts'); else this.toggleDrawer('goals');
   }
   guideGo(id) {
-    const { sim, app } = this, first = sim.s.boats[0];
+    const { sim, app } = this, first = sim.boat(this.lead.want) || sim.s.boats[0]; if (this.lead.want) return [`Show ${first.name}`, () => { this.closeDrawer(false); app.visit({ kind: 'boat', id: first.id }); }];
     if (id === 'send' || id === 'care') return first && (app.selection?.id !== first.id) ? [`Show ${first.name}`, () => { this.closeDrawer(false); app.visit({ kind: 'boat', id: first.id }); }] : null;
     if (id === 'income') return first ? [app.following ? 'Stop following' : `Follow ${first.name}`, () => { if (app.selection?.id !== first.id) app.select({ kind: 'boat', id: first.id }); app.toggleFollow(); }] : null;
     if (id === 'fuel') return ['Open Build', () => this.build('buildings')]; if (id === 'second') return sim.guideShort() > 0 && first ? app.selection?.id !== first.id && [`Show ${first.name}`, () => { this.closeDrawer(false); app.visit({ kind: 'boat', id: first.id }); }] : ['Open boats', () => this.build('boats')]; if (id === 'contract') return ['Open Requests', () => this.openDrawer('contracts')];

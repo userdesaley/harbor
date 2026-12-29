@@ -91,6 +91,7 @@ const KEEP = 'harbor-files', FILES = [
   'js/today.js',
   'js/tow.js',
   'js/ui.js',
+  'js/guide.js',
   'js/water.js',
   'js/waves.js',
   'js/wheel.js',
