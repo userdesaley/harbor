@@ -130,7 +130,7 @@ export class Sim {
   /* ================= small helpers shared with content.js ================= */
   say(text, kind = 'info', at = null) { this._log(text, kind); this.emit('notice', { text, kind, at }); }
   _log(text, kind = 'info') { const L = this.s.log; L.unshift({ t: this.s.now, text, kind }); if (L.length > 40) L.length = 40; }
-  _tip(key) { const s = this.s; if (s.tips.includes(key)) return; s.tips.push(key); this._log(C.TIPS[key]); this.emit('tip', { key, text: C.TIPS[key] }); }
+  _tip(key) { const s = this.s; if (s.tips.includes(key) || this.learning()) return; s.tips.push(key); this._log(C.TIPS[key]); this.emit('tip', { key, text: C.TIPS[key] }); }
   // Something new is explained once, in one spoken line, by somebody who would say it.
   _intro(key) {
     const s = this.s, I = C.INTROS[key]; if (s.tips.includes(key)) return false; s.tips.push(key);
@@ -138,7 +138,7 @@ export class Sim {
     this.words.push(line); this._log(`${line.name}: ${line.text}`); this.emit('word', { ...line, intro: key }); return true;
   }
   _intros(now) {
-    const s = this.s, B = s.boats, h = now / HOUR % 24, led = s.guide.off || s.guide.step >= 8; if (h < 6 || h > 20) return;
+    const s = this.s, B = s.boats, h = now / HOUR % 24, led = s.guide.off || s.guide.step >= 8; if (h < 6 || h > 20 || this.learning()) return;
     // What cannot wait is said within the hour, everything else at 06:00, 10:00, 14:00 or 18:00 and never beside an open card, so that there is time for one thing after the other.
     const soon = { flag: s.flag && !s.flag.let, storm: B.length > 0 && this.stormAhead(), rough: led && this.roughAhead() && B.some(b => this._able(b).some(r => D.ROUTES[r].far)) };
     const calm = h % 4 !== 2 || s.cards.length ? {} : { guests: s.asks.length > 0, jobs: s.contracts.offers.some(c => c.aim), stars: s.contracts.done > 0, sea: !s.past || h === 6, money: h === 6 && s.ledger.days.length > 0, goals: s.tier >= 2,
@@ -541,12 +541,17 @@ export class Sim {
     }
   }
   _weather(now) {
-    const W = this.s.weather, first = W[0];
+    const W = this.s.weather, first = W[0]; if (this.learning()) this._stayCalm();
     if (W[0].to <= now) {
       this._extendWeather(); const b = W[0];
       if (b !== first) { this._fc = null; this.emit('weather', { state: b.state, look: b.look, soon: false }); if (b.state === 'storm') for (const x of this.s.boats) if (x.trip && x.nav.st !== 'berth') this._caught(x); }
     }
     for (const b of W) if (b.state === 'storm' && b.from - now === 3 * HOUR) { this._log('A storm is three hours away.', 'bad'); this.emit('weather', { state: b.state, look: b.look, soon: true }); }
+  }
+  _stayCalm() {
+    const W = this.s.weather; if (W.every(b => b.state === 'calm' && b.guess === 'calm')) return; const now = W[0].state;
+    for (const b of W) if (b.state !== 'calm' || b.guess !== 'calm') { if (b.state !== 'calm') b.look = 'cloudy'; b.state = b.guess = 'calm'; }
+    this._fc = null; if (now !== 'calm') this.emit('weather', { state: 'calm', look: W[0].look, soon: false });
   }
   // At sea in a storm: most of the pay is lost, and the hull takes a beating.
   _caught(b) {
@@ -666,7 +671,8 @@ export class Sim {
       const turn = D.BOATS[b.type].turn;
       b.busy = { kind: 'turn', left: Math.max(1, turn - (s.now - end)), total: turn, waiting: false };
       if (!t.helps && !t.guard) pay = this._settle(b, t);
-    } else if (!b.mine || !this._intro('crew')) this.say(b.mine ? this.steers(b) ? `${b.name} has come in. Take the wheel yourself, or hire a skipper for her.` : `${b.name} has come in. She stays in port until you hire a skipper.` : `${b.name} has come in and is ready to work.`, 'good', { boat: b.id });
+    } else if (this.guiding()) { if (b.mine) this.heard('crew'); this._log(`${b.name} has come in.`, 'good'); }                       // the box of the guide says what to do with her
+    else if (!b.mine || !this._intro('crew')) this.say(b.mine ? this.steers(b) ? `${b.name} has come in. Take the wheel yourself, or hire a skipper for her.` : `${b.name} has come in. She stays in port until you hire a skipper.` : `${b.name} has come in and is ready to work.`, 'good', { boat: b.id });
     this.emit('arrive', { id: b.id, type: b.type, own: true, pay });
   }
   _settle(b, t) {
@@ -687,7 +693,7 @@ export class Sim {
   }
   learn(b, xp) {
     if (b.mine) return; const k = b.skipper; k.xp += xp;
-    while (k.level < 5 && k.xp >= LEVEL_XP[k.level + 1]) { k.level++; this.say(`${k.name} of ${b.name} is now a level ${k.level} skipper.`, 'good', { boat: b.id }); this._tip('skippers'); }
+    while (k.level < 5 && k.xp >= LEVEL_XP[k.level + 1]) { k.level++; const up = `${k.name} of ${b.name} is now a level ${k.level} skipper.`; if (this.learning()) this._log(up, 'good'); else this.say(up, 'good', { boat: b.id }); this._tip('skippers'); }
   }
   // Harbor control: everybody who is ready asks for clearance, longest wait first.
   _dispatch(now) {
@@ -1107,7 +1113,7 @@ export class Sim {
     this.emit('cardClosed', { id: card.id, option, auto });
   }
   _randomEvent(now) {
-    const s = this.s, h = now / HOUR % 24; if (now < D.START.minute + DAY || h < 7 || h > 19 || now - s.lastEvent < 20 * HOUR || (!s.guide.off && s.guide.step < 8 && this.day() < 4)) return;
+    const s = this.s, h = now / HOUR % 24; if (now < D.START.minute + DAY || h < 7 || h > 19 || now - s.lastEvent < 20 * HOUR || this.learning()) return;
     if (s.cards.some(c => C.EVENTS[c.key]) || this.rand() > 0.14) return;
     const list = Object.keys(C.EVENTS).filter(k => C.EVENTS[k].when(this)); if (!list.length) return;
     s.lastEvent = now; this._deal(this.pickOne(list));
@@ -1115,7 +1121,7 @@ export class Sim {
 
   /* ---------- people, sights and the collection ---------- */
   _life(now) {
-    const s = this.s, h = now / HOUR % 24, day = this.day(); if (!s.guide.off && s.guide.step < 8 && day < 4) return;
+    const s = this.s, h = now / HOUR % 24, day = this.day(); if (this.learning()) return;
     // something to see
     if (!s.sight && s.show === null && now - s.lastSight > (s.people.ingrid?.picks.length ? 28 : 44) * HOUR && this.rand() < 0.2) {
       const w = this.wx(), list = Object.keys(C.SIGHTS).filter(k => { const q = C.SIGHTS[k]; return !q.asked && day >= (q.from || 0) && q.ok(w) && [h, h + 24].some(t => t >= q.hours[0] && t < q.hours[1]); });
@@ -1165,7 +1171,7 @@ export class Sim {
     return this._done();
   }
   _netFind(b) {
-    const s = this.s; if (s.now - (s.told.net ?? -DAY) < 14 * HOUR || this.rand() > 0.09) return;
+    const s = this.s; if (this.learning() || s.now - (s.told.net ?? -DAY) < 14 * HOUR || this.rand() > 0.09) return;
     const left = Object.keys(C.FINDS).filter(k => C.FINDS[k][0] === 'net' && s.album[k] === undefined); if (!left.length) return;
     s.told.net = s.now; this.find(this.pickOne(left), { boat: b.id });
   }
@@ -1315,13 +1321,20 @@ export class Sim {
     if (s.tier === 2 && !s.rival) s.rival = { strength: D.RIVAL.strength, next: (Math.floor(s.now / DAY) + D.RIVAL.first) * DAY + 6 * HOUR, gone: false, deals: 0, glut: 0 };
     if (s.tier === 3) this._tip('investments'); if (s.tier === 4) this._tip('verran'); if (s.tier === 5) { this._tip('finale'); this._tip('buyout'); }
   }
-  // While the guide runs nothing goes wrong by chance: the one breakdown it teaches comes by itself. Not for ever, though.
-  guiding() { const G = this.s.guide; return !this.s.hands && !G.off && G.step < 8 && this.day() < 8; }
+  // While the guide runs nothing goes wrong by chance: the one breakdown it teaches comes by itself.
+  guiding() { const s = this.s, G = s.guide; return !s.hands && !G.off && G.step < 8 && s.tier === 1; }
+  // The beginning and the guide. Until both are over the weather is calm, stories, events and sights wait, and nobody sends a message that has nothing to do with the step.
+  learning() { return !!this.s.hands || this.guiding(); }
+  // The guide is over: life begins. What the sky does within twelve hours stays as it is, the first story comes next day at the earliest.
+  _lifeBegins() {
+    const s = this.s, W = s.weather, end = Math.ceil((s.now + 12 * HOUR) / BLOCK_MIN) * BLOCK_MIN; s.lastEvent = s.lastTale = s.lastRare = s.lastSight = s.now;
+    while (W.length > 1 && W[W.length - 1].from >= end) W.pop(); const last = W[W.length - 1]; if (last.to > end && last.from < end) last.to = end; this._fc = null; this._extendWeather();
+  }
   guideStepDone(id) {
     const G = this.s.guide; if (G.off || G.step >= 8 || C.GUIDE[G.step].id !== id) return;
     this.emit('guide', { step: G.step, id, done: true }); G.step++;
     if (id === 'contract') { this.earn('other', C.GUIDE_BONUS, 'Harbor authority bonus', {}, false); this._log(`The harbor authority welcomes you with ${usd(C.GUIDE_BONUS)}.`, 'good'); }
-    if (G.step >= 8) { this._log(C.GUIDE_DONE, 'good'); this.emit('guide', { step: 8, id: 'done', done: true }); return; }
+    if (G.step >= 8) { this._lifeBegins(); this._log(C.GUIDE_DONE, 'good'); this.emit('guide', { step: 8, id: 'done', done: true }); return; }
     if (C.GUIDE[G.step].id === 'guest') this._deal('guest');
     if (C.GUIDE[G.step].id === 'contract') this._easyOffers();
     this.emit('guide', { step: G.step, id: C.GUIDE[G.step].id, done: false });
@@ -1702,11 +1715,12 @@ export class Sim {
     if (G.id === 'income' && s.boats[0]?.trip) return `${name} is back at about ${this.at(this._readyAt(s.boats[0]) - D.BOATS[s.boats[0].type].turn)}. A trip pays when the boat is at the dock again.`;
     if (G.id === 'care') return s.guide.fuel ? `Now press Repair on her panel. Every trip wears ${name} down, and below 60% she breaks down more often.` : `Every trip uses fuel. Click ${name} at the dock and press Refuel.`;
     if (G.id === 'second' && this.guideShort() > 0) return `Buy a second boat. You need ${usd(Math.ceil(this.guideShort()))} more for the cheapest one. Keep ${name} sailing until then.`;
+    const alone = G.id === 'trouble' && this.alone(); if (alone) return `${alone.name} has come in, and she needs a skipper. Each has a strong side and a weak one. Or take the wheel yourself.`;
     return G.text;
   }
   whyNotSkipGuide() { return this.s.guide.off || this.s.guide.step >= 8 ? 'The guide is already finished.' : ''; }
   skipGuide() {
-    if (this.whyNotSkipGuide()) return false; const s = this.s; s.guide.off = true; const c = s.cards.find(x => x.key === 'guest'); if (c) this._close(c, c.fallback, true);
+    if (this.whyNotSkipGuide()) return false; const s = this.s; s.guide.off = true; this._lifeBegins(); const c = s.cards.find(x => x.key === 'guest'); if (c) this._close(c, c.fallback, true);
     this.emit('guide', { step: s.guide.step, id: 'skipped', done: true }); return this._done();
   }
 }

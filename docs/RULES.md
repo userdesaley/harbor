@@ -52,14 +52,14 @@ You start with $60, an $8,000 debt, reputation 10 and the boat Sandpiper at 35% 
 
 ### What is taught, and when
 
-Nothing in the guide holds anybody up. A step asks for one press at a time, and the thing to press has a thin ring around it. While the boats are out there is nothing to press, so the box shows something to look at, at most two for each trip. Then a button runs the clock until a boat is back, and at night until the morning. While the guide runs, nothing goes wrong by chance: no hits and no breakdowns except the one it teaches. If the money for the second boat is still missing at 06:00, the harbor authority adds it, up to $3,000.
+Nothing in the guide holds anybody up. A step asks for one press at a time, and the thing to press has a thin ring around it. While the boats are out there is nothing to press, so the box shows something to look at, at most two for each trip. Then a button runs the clock until a boat is back, and at night until the morning. While the guide runs, nothing goes wrong by chance: no hits and no breakdowns except the one it teaches. From the first morning until the guide is over (or skipped, or stage 2 is reached) the weather stays calm, stories, events, sights and finds wait, and no message comes that has nothing to do with the step. Real weather returns within about 12 to 18 hours after that, the first story after 16 hours at the earliest. If the money for the second boat is still missing at 06:00, the harbor authority adds it, up to $3,000.
 
 | When | What |
 |---|---|
 | The beginning, 8 steps | Steering, hits, docking, fuel, repair, debt, hiring a skipper |
 | The guide, 8 steps | Trips and good trips, pay, buildings and plots, fuel and repair, guests, contracts, a second boat, breakdowns |
 | While the first boats are out | Following a boat, the speed of the clock, the map, looking around, the weather and the Today page, the goals |
-| First days, one line from Tomas | How good trips grow back, storms, rough sea, what is paid at 06:00, stars, choosing a skipper, fish, friends |
+| After the guide, one line from Tomas | How good trips grow back, storms, rough sea, what is paid at 06:00, stars, choosing a skipper, fish, friends |
 | Stage 2, one line each | Guests outside, clients, Vivian, a second dock, the office, Repeat, buildings in front of a dock, reputation, service contracts, the clean sea, refits |
 | Stage 3 and later, one line each | Wishes of the town, investments, the warehouse, Port Verran, the Grand Harbor, buying out Vivian |
 | Any time, under Settings, Help | All of it again: 32 subjects in a few words each. Most have a button that opens the page and marks the thing itself |

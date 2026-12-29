@@ -164,6 +164,7 @@ Every message has a button that closes it. One about a sight stays 12 seconds; t
 | `node tools/pairs.mjs` | What one building, boat or choice is worth: the same harbor with and without it |
 | `node tools/contracts.mjs` | How many contracts a beginner finishes |
 | `node tools/begin.mjs` | The whole beginning with every answer |
+| `node tools/quiet.mjs` | From the first morning to the end of the guide nothing comes up that does not belong to it |
 | `node tools/words.mjs` | On which day each first word comes, and that there are never too many at once |
 | `node tools/stories.mjs` | Every story, moment and rare event with every answer |
 | `node tools/traffic.mjs` | No hulls overlap. Needed after a change to `layout.js` or `nav.js` |

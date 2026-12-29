@@ -172,7 +172,7 @@ export class UI {
       if (e.kind === 'won' || e.kind === 'gone' || e.kind === 'deal') return this.notice({ kind: 'good', text: e.text, go: () => this.build('projects') });
       const n = this.notices.find(q => q.text === e.text); if (n) Object.assign(n, { key: e.kind === 'flag' ? 'flag' : undefined, go: () => this.showRival(), act: e.kind === 'flag' ? ['Look at her', () => this.showRival()] : undefined, left: 20 });
     });
-    on('report', e => { if (e.text && this.stored('harbor-today') !== 'open') this.notice({ key: 'report', kind: e.net < 0 ? 'bad' : 'info', text: e.text, life: 12, go: () => this.openToday() }); });
+    on('report', e => { if (e.text && !sim.learning() && this.stored('harbor-today') !== 'open') this.notice({ key: 'report', kind: e.net < 0 ? 'bad' : 'info', text: e.text, life: 12, go: () => this.openToday() }); });
     on('call', e => { const Q = C.CALLS[e.route]; this.notice({ key: 'call', kind: 'word', face: e.who, who: sim.faceName(e.who), text: Q.text, life: 20, act: ['See the request', () => this.openDrawer('town')], go: () => this.openDrawer('town') }); });
     on('card', ({ card }) => {
       if (card.kind === 'urgent' || !this.sim.s.cards.some(c => c.id === this.openAlert)) this.openAlert = card.id;
