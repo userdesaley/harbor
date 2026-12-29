@@ -115,16 +115,17 @@ Everything else is told when it first matters, in one line from somebody who wou
 
 ## One continuous day
 
-The game must never feel like a row of screens, waits and messages. Four rules keep it together:
+The game must never feel like a row of screens, waits and messages. Five rules keep it together:
 
 1. **One voice.** The rules may have ten things to say in the same minute. `news.js` turns them into messages and gives each a rank, `teller.js` lets one come after the other, and `tools/flow.mjs` measures the result: before it 38% of the messages came within 4 seconds of another one and 64% of the time lay in silences of more than a minute; now about 4% and 5%. New messages go through `ui.tell()`, never straight to `ui.notice()`, unless they answer the player.
 2. **Stay in the harbor.** What is done often is done in the line at the bottom, with the boat herself in sight (`turn.js`). A page is a sheet, and the harbor goes on above it or beside it. After an order the view moves on to what comes next, never away from what the player looks at by himself: a touch always wins.
 3. **Silence is filled with life, not with cards.** `murmur.js` holds what people say, `small.js`, `life.js` and `folk.js` what can be seen. A line fits what is in sight at that moment, or it is not said.
 4. **The clock stops only for a talk and for what cannot wait.**
+5. **Today leads into tomorrow.** Skippers come across things out there (`trails.js`): each trail has three parts on three different days, told by the skipper who comes back from the right place, and between them the thing itself can be looked at (`props.js`). At 20:00 one message says what was best today and what tomorrow brings (`sim.tomorrow()`: only what is certain, the thing most worth staying for first), the page of the day shows the whole list, and the line at the bottom keeps it in sight until the night is skipped. In the morning the line offers the boat and the trip that go on with the trail.
 
 ## People, sights and finds
 
-Tomas, Mia, Vivian and four others have stories in five chapters. A card says that somebody wants to talk; the chapter itself is a conversation with portraits, and the clock stands still meanwhile. After four chapters a friend helps the harbor for good. The fifth chapters belong together: they tell what happened on the night the lamp went out, and end with a letter from Aunt Marta. Rare events and sights turn up on their own days. Fishing nets and sights fill a collection. The stories are in `js/tales.js`, the rest in `js/people.js`, and Locals shows it. See [the people of Harbor](PEOPLE.md).
+Tomas, Mia, Vivian and four others have stories in five chapters. A card says that somebody wants to talk; the chapter itself is a conversation with portraits, and the clock stands still meanwhile. After four chapters a friend helps the harbor for good. The fifth chapters belong together: they tell what happened on the night the lamp went out, and end with a letter from Aunt Marta. Rare events and sights turn up on their own days. Fishing nets, sights and trails fill a collection. The stories are in `js/tales.js`, the rest in `js/people.js`, and Locals shows it. See [the people of Harbor](PEOPLE.md).
 
 A card with a red edge stops the clock until it is answered. All others can wait: without an answer the harmless last option is taken, or they come back another day. A story can be put off until tomorrow or for 3 days, on its card or in the middle of the talk, at no cost, and called back at any time on the page of the locals. Rare things and small moments can be closed.
 

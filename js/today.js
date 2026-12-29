@@ -4,7 +4,8 @@ import { WEATHER, giftText, RIVAL_LEVELS } from './content.js';
 import { usd } from './sim.js';
 import { h, icon, portrait, many, listed, at, pct, dayOf, lower, TYPE, SIZE } from './dom.js';
 
-const DAY = 1440, HOUR = 60, MORNING = 6 * HOUR;
+const DAY = 1440, HOUR = 60, MORNING = 6 * HOUR, EVENING = 20 * HOUR;
+const SOON = { trail: 'eye', job: 'contracts', storm: 'storm', built: 'build', busy: 'star', goal: 'good' };
 const pic = d => h('i', { class: `t-pic t-${d}` });
 const heart = () => h('i', { class: 't-heart' }, '\u2665');
 const swap = (text, on, label, fn, why = '') => h('label', { class: `t-switch${why ? ' off' : ''}`, title: why || label }, text && h('span', null, text),
@@ -22,10 +23,11 @@ export function todayBox(ui) {
   if (jobs) left.push(go(K.offers[0].aim && jobs > 1 ? `${jobs} clients ask, choose one.` : `${many(jobs, 'contract')} on offer.`, () => ui.openDrawer('contracts')));
   const W = sim.s.wish; if (W && !W.pick && W.list.length) left.push(go('The town has wishes, choose one.', () => ui.openDrawer('town')));
   // On a phone more than two reminders would take a quarter of the screen: they stand at the end of the page, and the line above the button leads there.
+  const soon = !sim.learning() && (sim.s.now % DAY >= EVENING || sim.s.now % DAY < MORNING) ? sim.tomorrow().slice(0, 4) : [];
   const lots = ui.small && left.length > 2, show = () => ui.$dialog.querySelector('.t-left')?.scrollIntoView({ block: 'end', behavior: ui.app.settings.reduce ? 'auto' : 'smooth' });
   return [
     h('header', { class: 't-head', key: 'head' }, h('h1', null, `Day ${T.day}`), h('div', { class: 't-past' }, yesterday(T.yesterday, ui.todayState.past)), aim(ui)),
-    h('div', { class: `t-body${big ? '' : ' one'}`, key: 'body' }, sky(sim, T), !big && spoken(ui, T),
+    h('div', { class: `t-body${big ? '' : ' one'}`, key: 'body' }, soon.length > 0 && h('section', { class: 't-soon', key: 'soon' }, h('header', null, h('h2', null, 'Tomorrow')), h('ul', { class: 't-news' }, soon.map(x => h('li', { key: x.key }, x.key === 'flag' ? pic('flag') : icon(SOON[x.key] || x.key), x.text)))), sky(sim, T), !big && spoken(ui, T),
       big && T.flag && vivian(ui, T), sea(ui, T), big && h('div', { class: 't-side', key: 'side' }, guests(ui, T), spoken(ui, T)),
       lots && h('ul', { class: 't-left', key: 'left' }, left.map((x, i) => h('li', { key: `l${i}` }, x)))),
     h('footer', { class: 't-foot', key: 'foot' }, h('p', null, lots ? h('button', { type: 'button', class: 'link', key: 'more', onclick: show }, `${left.length} things are still open.`) : left.length ? left.flatMap((x, i) => i ? [' ', x] : [x]) : 'Nothing else to decide now.'), ui.btn(early ? 'Start the day' : 'Go on', () => ui.endToday(early), { cls: 'main', key: 'go' })),
@@ -96,7 +98,7 @@ function meaning(sim, T, list) {
 // From stage 2 on the places are folded: only what is special today is said.
 function seaLine(ui, T, jobs, due) {
   const { sim } = ui, open = T.sea.filter(r => !r.black), out = T.sea.filter(r => r.black).map(r => r.place), V = T.flag;
-  const news = [out.length > 0 && [pic('flag'), `Vivian is at ${listed([...new Set(out)])}: half pay.`], V && V.kind === 'place' && !V.deal && V.have < V.n && [pic('flag'), `Vivian comes to ${V.place} ${dayOf(V.at) > T.day ? 'tomorrow' : 'today'} at noon.`],
+  const trail = T.sea.find(r => sim.trailOn(r.route)), news = [trail && [icon('eye'), `${trail.place}: ${lower(sim.trailOn(trail.route).title)}`], out.length > 0 && [pic('flag'), `Vivian is at ${listed([...new Set(out)])}: half pay.`], V && V.kind === 'place' && !V.deal && V.have < V.n && [pic('flag'), `Vivian comes to ${V.place} ${dayOf(V.at) > T.day ? 'tomorrow' : 'today'} at noon.`],
     ...open.filter(r => r.busy).map(r => [icon('star'), `${r.place}: ${r.busy.text}`]), ...jobs.filter(j => j.route).map(j => [icon('contracts'), `${j.title}: ${Math.ceil(j.need - j.have)} to go, due ${due(j)}.`])].filter(Boolean);
   return h('div', { class: 't-fold', key: 'fold' }, news.length ? h('ul', { class: 't-news' }, news.map((n, i) => h('li', { key: `n${i}` }, n))) : h('small', null, 'Nothing special out there today.'));
 }
@@ -118,7 +120,7 @@ function place(ui, T, r, job, due) {
   return h('li', { key: r.route, class: r.black ? 'black' : '' }, h('span', { class: 't-name' }, h('b', null, r.place), h('small', { class: T.sea.some(o => o !== r && o.place === r.place) ? 'twin' : '' }, sim.sea(r.route).label)),
     r.black ? h('span', { class: 't-mid' }, h('span', { class: 't-line' }, pic('flag'), h('b', null, 'Vivian is here')), h('small', null, `Half pay until day ${dayOf(r.black)}`))
       : h('span', { class: 't-mid' }, h('span', { class: 't-line', role: 'img', 'aria-label': many(r.free, 'good trip') }, Array.from({ length: Math.min(12, Math.max(r.max, dots)) }, (_, i) => h('i', { class: i >= dots ? 'dot' : 'dot on' })), !r.free && h('small', null, 'none left')),
-        h('small', { class: low ? 't-low' : '' }, sim.resting(r.route) && h('b', null, 'Rests for Tomas '), r.busy && h('b', { class: 'busy' }, tight ? r.busy.short : r.busy.text), low || (r.full ? 'Full' : `+${r.tomorrow} tomorrow${r.gifts ? ', thanks to a guest' : ''}`))),
+        h('small', { class: low ? 't-low' : '' }, sim.resting(r.route) && h('b', null, 'Rests for Tomas '), sim.trailOn(r.route) && h('b', { class: 'busy' }, sim.trailOn(r.route).title), r.busy && h('b', { class: 'busy' }, tight ? r.busy.short : r.busy.text), low || (r.full ? 'Full' : `+${r.tomorrow} tomorrow${r.gifts ? ', thanks to a guest' : ''}`))),
     job && h('small', { class: 't-job' }, icon('contracts'), `Contract: ${Math.ceil(job.need - job.have)} more, due ${due(job)}`));
 }
 

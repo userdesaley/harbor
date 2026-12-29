@@ -27,6 +27,7 @@ Your aunt left you her harbor, and also her debt. At first you pump out the boat
 - 🏗️ **Build with a plan.** A building helps the dock it stands in front of, so the place matters.
 - 🖤 **Vivian Black wants your best places.** Stand guard, let her have one, or make a deal.
 - ⛈️ **Weather that matters.** A storm costs money when it catches a boat at sea.
+- 🔦 **Something is always going on.** A light on the water, a dog on the rocks, a buoy that sings. Your skippers tell you about it, and tomorrow you hear the next part.
 - 👋 **People with stories.** Tomas, Mia, Rosa and others. Listen to them, and a friend helps your harbor for good. And each of them knows a piece of what happened on the night the lamp went out.
 
 | | |
@@ -93,6 +94,7 @@ Harbor saves by itself in your browser. To take your harbor to another device, u
 - **ויויאן בלאק** רוצה את המקומות הכי טובים שלכם. אפשר לעמוד על המשמר, לוותר לה או לעשות איתה עסקה.
 - **סערה** שתופסת סירה בים עולה ביוקר. כדאי להסתכל על התחזית.
 - **אורחים** שמקבלים את המקום שהם רוצים משלמים יותר.
+- **תמיד קורה משהו.** אור על המים, כלב על הסלעים, מצוף ששר. הסקיפרים מספרים לכם, ומחר שומעים את ההמשך.
 - **לאנשים יש סיפורים.** מי שמקשיב להם מרוויח חבר, והחבר עוזר לנמל לתמיד. וכל אחד מהם יודע חלק ממה שקרה בלילה שבו המנורה כבתה.
 
 ### מקשים חשובים

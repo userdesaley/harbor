@@ -53,6 +53,9 @@ export function news(ui) {
     const n = { key: `word-${e.intro || e.face || 'news'}`, kind: 'word', sound: e.face === 'vivian' ? 'radio' : 'word', face: e.face, who: e.name, text: e.text, gain: e.gain, life: e.intro ? clamp(8 + e.text.length * 0.07, 14, 28) : 16, intro: e.intro, act: ui.leads(e.intro) ? ['Show me', () => ui.show(e.intro)] : undefined, go: () => ui.show(e.intro) };
     if (e.lines) ui.notice(n); else ui.tell(n, e.intro ? 2 : 3);
   });
+  // Something a skipper has come across. While it goes on one can look at it, and the line under it says what tomorrow brings.
+  on('trail', e => { const look = () => app.lookTrail(); ui.tell({ key: 'trail', kind: 'word', sound: 'word', face: e.face, who: e.name || null, text: e.text, gain: e.end ? `${e.gain}. New: ${C.FINDS[e.id][1]}` : `Tomorrow: ${C.TRAILS[e.id].next[e.step]}`, life: 20, act: e.end ? ['Show me', () => ui.showFind(e.id)] : ['Look', look], go: e.end ? () => ui.showFind(e.id) : look }, 2, () => e.end || sim.s.trail?.id === e.id); });
+  on('evening', e => ui.tell({ key: 'evening', kind: 'info', icon: 'night', who: 'Evening', text: `${e.best ? `${e.best} ` : ''}Tomorrow: ${e.next}`, life: 14, go: () => ui.openToday() }, 1));
   on('call', e => { const Q = C.CALLS[e.route], see = () => ui.openDrawer('town'); ui.tell({ key: 'call', kind: 'word', sound: 'word', face: e.who, who: sim.faceName(e.who), text: Q.text, life: 20, act: ['See the request', see], go: see }, 2, () => sim.s.call?.route === e.route); });
   on('rival', e => {
     const n = ui.heard(e.text); if (['won', 'gone', 'deal'].includes(e.kind)) { const go = () => ui.build('projects'); if (n) n.go = go; else ui.tell({ kind: 'good', text: e.text, go }, 1); return; }          // the rules may have said it already
@@ -60,7 +63,7 @@ export function news(ui) {
   });
 
   /* ---------- things to see, and cards ---------- */
-  on('found', e => ui.tell({ kind: 'good', sound: 'find', art: e.key, who: `New: ${e.label}`, text: e.text, life: 14, go: () => ui.showFind(e.key) }, 2));
+  on('found', e => C.TRAILS[e.key] || ui.tell({ kind: 'good', sound: 'find', art: e.key, who: `New: ${e.label}`, text: e.text, life: 14, go: () => ui.showFind(e.key) }, 2));
   on('sight', e => ui.tell({ key: 'sight', kind: 'good', sound: 'find', art: e.kind, text: C.SIGHTS[e.kind].text, life: 12, act: ['Look', () => app.lookAt()], go: () => app.lookAt() }, 1, () => sim.s.sight?.kind === e.kind));
   // A card that cannot wait is dealt at once. The others wait for their turn, and until then nothing on the page speaks of them.
   on('card', ({ card }) => {

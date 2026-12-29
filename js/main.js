@@ -165,9 +165,14 @@ async function start() {
     // Turns the camera to what is going on out there, at normal speed.
     lookAt() {
       const v = sim.s.sight; if (sim.whyNotLook()) return this.ui.refuse(sim.whyNotLook());
-      this.select(null); this.ui.closeDrawer(false); if (sim.speed > 1 && !this.holds) sim.setSpeed(1); const P = world.sightPoint(v.kind); sim.look();
+      this.ui.turn.begin(); this.select(null); this.ui.closeDrawer(false); if (sim.speed > 1 && !this.holds) sim.setSpeed(1); const P = world.sightPoint(v.kind); sim.look();
       this.ui.notices = this.ui.notices.filter(n => n.key !== 'sight');
-      cam.stop(); cam.endFollow(); cam.idle = false; cam.saved = null; cam.glideTo({ x: P.x, y: P.y, z: P.z, dist: P.dist * cam.far, pitch: P.pitch, ...(P.yaw !== undefined && { yaw: P.yaw }) }, 2.2);
+      cam.stop(); cam.endFollow(); cam.idle = false; cam.saved = null; cam.glideTo({ x: P.x, y: P.y, z: P.z, dist: P.dist * cam.far, pitch: P.pitch, ...(P.yaw !== undefined && { yaw: P.yaw }) }, 2.2); this.ui.turn.back(18);
+    },
+    // The same for what a skipper has come across (trails.js).
+    lookTrail() {
+      const P = world.trailPoint?.(); if (!P) return this.ui.toast('There is nothing to see of it from here.'); this.ui.turn.begin(); this.select(null); this.ui.closeDrawer(false); if (sim.speed > 1 && !this.holds) sim.setSpeed(1);
+      cam.stop(); this.ui.turn.keep(); cam.endFollow(); cam.idle = false; cam.glideTo({ x: P.x, y: P.y, z: P.z, dist: P.dist * cam.far, pitch: P.pitch, yaw: P.yaw }, 2.6); this.ui.turn.back(11);
     },
     visit(sel) { this.select(sel); this.focus(sel); },
     home() { if (this.wheel?.on) return; this.stopFollow(); if (sim.s.hands) this.dockView(); else cam.home(); },

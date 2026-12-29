@@ -41,7 +41,7 @@ function inner(text, depth = 0) {
   if (depth < 9 && budget-- > 0) search: {
     const colon = t.endsWith(':') && known(t.slice(0, -1)); if (colon && take(colon + ':')) break search;
     const dot = /^(.+)\.$/.exec(t), d = dot && known(dot[1]); if (d !== undefined && d !== null && take(d + '.')) break search;
-    const said = /^[“"]([^“”"]+)[”"]$/.exec(t); if (said && take(`״${inner(said[1], depth + 1)}״`)) break search;
+    const said = /^(?:“([^“”]+)”|"([^"]+)")$/.exec(t); if (said && take(`״${inner(said[1] || said[2], depth + 1)}״`)) break search;
     const who = /^([^:]{2,60}): (.+)$/s.exec(t), w = who && known(who[1]); if (w && take(`${w}: ${inner(who[2], depth + 1)}`)) break search;
     for (const s of [t, swap(t)]) for (const S of shapes) if (s.includes(S.key)) for (const got of fits(s, S)) if (take(fill(S.he, got.map(g => inner(g, depth + 1))))) break search;
     const art = /^(an?|the) (.+)$/i.exec(t); if (art && take(inner(art[2], depth + 1))) break search;

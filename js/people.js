@@ -3,6 +3,7 @@
 import { BOATS } from './data.js';
 import { CAST, O, both, cash, keep, purse, rep, repNote, usd } from './tales.js';
 export { CAST, purse } from './tales.js';
+export { TRAILS } from './trails.js';
 
 const DAY = 1440, HOUR = 60;
 const own = sim => sim.s.boats;
@@ -90,11 +91,23 @@ export const FINDS = {
   compass: ['keep', 'Vivian\u2019s compass', 'Her father cut a V into the lid.'],
   bell: ['keep', 'Bell of the Marigold', 'It rang once by itself. Probably the wind.'],
   lantern: ['keep', 'Emil’s lantern', 'It hangs next to the lamp. The glass is whole.'],
+  light: ['trail', 'The note in the jar', '"For whoever is late." The ink has run, but you can still read it.'],
+  dog: ['trail', 'Captain\u2019s old collar', 'He has a new one. He kept the rank.'],
+  piano: ['trail', 'A piano key', 'The high C. The fish will miss it.'],
+  umbrellas: ['trail', 'A yellow umbrella', 'One of forty-eight. It has still never been wet.'],
+  letters: ['trail', 'A paper boat', '"Dear sea." The rest is private.'],
+  singing: ['trail', 'Plate of the old buoy', 'Number 7, built in 1931. It sings without it, too.'],
+  flashes: ['trail', 'A shiny lunch box', 'Three short, one long: do you want half of my sandwich?'],
+  seals: ['trail', 'A chewed boot', 'Returned by the finder, slightly used.'],
+  garden: ['trail', 'Seeds from Palm Cay', 'Tomatoes, in a page from a palace cookbook.'],
+  mail: ['trail', 'A stamp from Gull Island', 'The gull on it looks surprised.'],
+  chair: ['trail', 'A folding chair', 'The best seat on the whole sea. Nobody has seen it.'],
   cat: ['keep', 'The harbor cat', 'Title: Head of Security. Sleeps eighteen hours a day.'],
 };
 export const SETS = {
   net: { label: 'Found in the nets', how: 'Your fishing boats bring these up now and then. Every find brings 1 reputation.', pay: 3, rep: 2, prize: 'The museum gives you a gold medal.' },
   sight: { label: 'Seen from the harbor', how: 'Rare sights last only a while. Press Look when you hear of one: some bring one more good trip.', pay: 3, rep: 3, prize: 'A magazine prints your whole list.' },
+  trail: { label: 'Things from the way', how: 'Your skippers notice things out there. Send a boat to the same place on the days after, and you hear how it goes on.', pay: 3, rep: 3, prize: 'The newspaper prints all of it, on one page.' },
   keep: { label: 'Gifts from friends', how: 'Finish the stories of the locals. Each friend also helps the harbor.', pay: 4, rep: 4, prize: 'The locals throw you a party.' },
 };
 

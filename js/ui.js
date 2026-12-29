@@ -62,7 +62,7 @@ const WAITS = { storm: 'Storm: in port', night: 'Waits for 06:00', empty: 'No go
 const BRIEF = { 'Waiting for the workshop': 'Waits for repair', 'Waiting to come in': 'Waits outside', 'Waiting to leave': 'Waits to leave', 'You are at the wheel': 'You steer her' };
 const SHORT = { bay: 'Bay', isle: 'Lighthouse', shoal: 'Inshore', deep: 'Deep sea', cove: 'Charter', gull: 'Island', coast: 'Coast', ocean: 'Ocean', salvage: 'Salvage' };
 const LATER = /^\+|^For your|^Promised|free trip/;                              // notes that still hold for the next trip of a boat that is out
-const GOOD = /^\+|^For your|^Counts|^Home before/, BAD = /^She needs|catches|half pay|not be back|breakdown|place of your guard|: [1-9]0%/;
+const GOOD = /^\+|^For your|^Counts|^Home before|^It goes on/, BAD = /^She needs|catches|half pay|not be back|breakdown|place of your guard|: [1-9]0%/;
 const $ = id => document.getElementById(id);
 const MAX_TAGS = 12, FLOATS = 4, CARD_OPEN = 25;
 
@@ -210,7 +210,10 @@ export class UI {
   }
   // Opens what a first word or a topic of the help speaks of, and lets the guide mark the thing itself.
   leads(id) { return !!SHOW[id]; }
-  showFind(key) { this.openDrawer('locals'); this.localTab = 'finds'; this.find = key; this.dirty = true; }
+  tripName(route) { return this.tall ? SHORT[route] : D.ROUTES[route].label; }          // upright there is room for one word
+  showFind(key) {
+    this.openDrawer('locals'); this.localTab = 'finds'; this.find = key; this.held = null; this.render(); this.$drawer.querySelector('.album [aria-pressed=true]')?.closest('.card').scrollIntoView({ block: 'nearest' });
+  }
   // A job was taken. When a boat that can do it lies at the dock, the view goes to her, with that trip in the line at the bottom; otherwise the page shows how the job goes.
   accepted(id) {
     const { sim, app } = this, c = sim.s.contracts.active.find(c => c.id === id); app.play('open'); const fits = r => c && (c.kind === 'catch' ? !!D.ROUTES[r].lots : r === c.route), b = app.settings.glide && !sim.learning() && sim.waiting().find(b => sim.openTrips(b).some(fits));
@@ -478,6 +481,8 @@ export class UI {
     if (app.aboard) return this.aboardView();
     if (app.skipping) return this.btn([icon('info'), h('span', null, this.finger ? 'Skipping ahead. Tap here to stop.' : 'Skipping ahead. Click to stop.')], () => app.endSkip(), { cls: 'next', key: 'skip' });
     const home = sim.allHome() && sim.isNight(), storm = sim.allHome() && ['storm', 'guard'].includes(sim.allHeld()), sleep = home && this.btn('Skip to morning', () => app.toDawn(), { cls: 'main', key: 'sleep', why: sim.whyNotDawn(), title: 'Runs the clock fast until 06:00. It stops when something needs you.' });
+    // Everybody is home in the evening: what tomorrow brings, and the button that leads there.
+    if (home && !app.night && !this.dealt().length && !sim.waiting().length) return h('div', { class: 'row', key: 'hint' }, this.btn([icon('night'), h('span', null, `Tomorrow: ${sim.tomorrow()[0].text}`)], () => this.openToday(), { cls: 'next', key: 'next' }), sleep);
     if (app.night) return h('div', { class: 'row', key: 'hint' }, this.btn([icon('info'), h('span', null, this.finger ? 'Nothing to decide, so the night runs fast. A touch slows it down.' : 'Nothing to decide, so the night runs fast. Any key or click slows it down.')], () => {}, { cls: 'next', key: 'next' }), sleep);
     if (this.small && app.selection && !app.night) return null;                                         // a panel is open: the line would only say it twice
     const text = sim.hint(this.unseen), turn = !sheet && !sim.s.cards.some(c => c.kind === 'urgent') && !sim.s.boats.some(b => b.mine && b.nav.st === 'berth' && !b.busy) && this.turn.view(); if (turn) return app.selection?.id === this.turn.id ? null : turn;
@@ -543,7 +548,7 @@ export class UI {
       h('button', { class: 'a-head', 'aria-expanded': String(open), onclick: () => {
         this.openFor = -Infinity; if (!canOpen) { this.drawer = null; app.select(null); this.openAlert = c.id; } else this.openAlert = open ? '' : c.id;
         if (!open && c.at) this.goAt(c.at, false); this.dirty = true; } }, who && !open ? portrait(who, 'small') : icon(urgent ? 'warn' : 'ask'), h('b', null, c.title), h('span', null, hm(left))),
-      open && h('div', { class: 'a-body' }, h('p', { class: who ? 'says' : '' }, who && portrait(who), h('span', null, who && h('b', null, sim.faceName(who)), c.text)), c.key === 'tale' ? [this.btn('Hear them out', () => this.hear(c.id), { key: 'hear', cls: 'main' }), h('div', { class: 'put-off', key: 'off' }, h('span', null, 'Put it off:'), this.btn('Tomorrow', () => this.putOff(c.id, 1), { key: 'd1' }), this.btn('In 3 days', () => this.putOff(c.id, 3), { key: 'd3' }))] : sim.cardOptions(c).map((o, i) => {
+      open && h('div', { class: 'a-body' }, h('p', { class: who ? 'says' : '' }, who && portrait(who), h('span', null, who && h('b', null, sim.faceName(who)), c.text)), c.key === 'tale' ? [this.btn('Hear them out', () => this.hear(c.id), { key: 'hear', cls: 'main' }), h('div', { class: 'put-off', key: 'off' }, h('span', null, 'Put it off:'), this.btn('Until tomorrow', () => this.putOff(c.id, 1), { key: 'd1' }), this.btn('In 3 days', () => this.putOff(c.id, 3), { key: 'd3' }))] : sim.cardOptions(c).map((o, i) => {
         const why = sim.whyNotAnswer(c.id, i);
         return h('div', { key: `o${i}` }, this.btn([h('b', null, o.label, o.cost ? `, ${usd(o.cost)}` : ''), sim.note(c, o) && h('span', null, sim.note(c, o))], () => { sim.answer(c.id, i); }, { why, cls: `opt-b${i === c.fallback ? ' fall' : ''}` }), this.why(why));
       }), !sim.whyNotPass(c.id) && this.btn('Not interested', () => sim.pass(c.id), { key: 'pass', cls: 'quiet small', title: 'Closes this. Nothing happens.' }), h('p', { class: 'fine' }, urgent && app.autoSpeed > 0 && !sim.speed && 'The clock waits for your answer. ', c.key === 'tale' ? 'You can also call them from the page of the locals.' : c.key === 'moment' || c.key === 'rare' ? 'If you do nothing, the moment passes.' : `If you do nothing: ${lower(c.options[c.fallback]?.label || 'nothing happens')}.`)),
@@ -552,7 +557,7 @@ export class UI {
   noticeView(n) {
     const go = n.go || (n.at && this.toSel(n.at) ? () => this.goAt(n.at) : null), I = { good: 'good', bad: 'warn', tip: 'info' }[n.kind] || 'info';
     return h('article', { class: `alert note ${n.kind || 'info'}`, key: n.id },
-      h('button', { class: 'a-head', onclick: () => { this.drop(n); go?.(); } }, n.face ? portrait(n.face) : n.art ? h('i', { class: 'art', art: n.art }) : icon(I), h('span', { class: 'n-text' }, n.who && h('b', null, n.who), n.face ? `\u201c${n.text}\u201d` : n.text, n.gain && h('small', { class: 'gain' }, n.gain))),
+      h('button', { class: 'a-head', onclick: () => { this.drop(n); go?.(); } }, n.face ? portrait(n.face) : n.art ? h('i', { class: 'art', art: n.art }) : icon(n.icon || I), h('span', { class: 'n-text' }, n.who && h('b', null, n.who), n.face ? `\u201c${n.text}\u201d` : n.text, n.gain && h('small', { class: 'gain' }, n.gain))),
       this.btn('', () => this.drop(n), { icon: 'close', cls: 'n-x', key: 'x', label: 'Close this message' }), n.act ? this.btn(n.act[0], () => { this.drop(n); n.act[1](); }, { cls: 'n-act' }) : null);
   }
   drop(n) { this.notices = this.notices.filter(q => q !== n); this.dirty = true; }
@@ -737,7 +742,7 @@ export class UI {
       const q = sim.sea(k), open = r.tier <= s.tier, boats = s.boats.filter(b => D.BOATS[b.type].routes.includes(k));
       return h('section', { key: k, class: 'dest' }, h('h3', null, r.label), !open ? h('p', null, `Opens at ${D.TIERS[r.tier].name}.`) : [
         h('div', { class: 'r-line' }, this.dots(q), h('span', null, q.black ? `Vivian is here until ${sim.at(q.black)}` : q.full ? 'Full' : `+${q.tomorrow} tomorrow`)),
-        q.busy && h('p', null, h('b', { class: 'busy' }, q.busy.text), ` ${q.busy.why}.`),
+        q.busy && h('p', null, h('b', { class: 'busy' }, q.busy.text), ` ${q.busy.why}.`), sim.trailOn(k) && h('p', { class: 'ok' }, icon('next'), `It goes on: ${lower(sim.trailOn(k).title)}`),
         flag?.route === k && !flag.deal && !q.black && h('p', { class: 'warn' }, h('i', { class: 'flag' }), `Vivian comes at noon ${flag.at - s.now > 720 ? 'tomorrow' : 'today'}, with ${many(flag.n, 'boat')}.`),
         h('p', null, q.black ? 'Trips here pay half until she leaves.' : 'Each dot is a trip at full pay. The more you leave, the more come back in the morning.')],
         !boats.length && h('p', null, `Needs a ${Object.values(D.BOATS).filter(b => b.routes.includes(k)).map(b => lower(b.label)).join(' or ')}.`),
@@ -1346,15 +1351,15 @@ export class UI {
     }
   }
   moveTags(dt) {
-    const { app } = this;
+    const { app } = this, eye = app.camera.position, near = p => eye.y > 13 || Math.hypot(p.x - eye.x, p.z - eye.z) < 170;                        // close to the water, names of far boats would hang in the hills
     for (let i = 0; i < this.tags.length; i++) {
-      const t = this.tags[i], p = t.id && app.fleet.pose(t.id), on = !!p && p.vis && this.project(p, 1);
+      const t = this.tags[i], p = t.id && app.fleet.pose(t.id), on = !!p && p.vis && near(p) && this.project(p, 1);
       if (on !== t.on) { t.on = on; t.el.hidden = !on; }
       if (on) t.el.style.transform = `translate(${this.sx.toFixed(1)}px,${this.sy.toFixed(1)}px) translate(-50%,-100%)`;
     }
     for (let i = 0; i < this.floats.length; i++) {
       const f = this.floats[i]; if (!f.id) continue; f.t += dt;
-      const p = f.t < 2.4 && !app.photo && app.fleet.pose(f.id), on = !!p && this.project(p, 3); f.el.hidden = !on;
+      const p = f.t < 2.4 && !app.photo && app.fleet.pose(f.id), on = !!p && near(p) && this.project(p, 3); f.el.hidden = !on;
       if (on) { f.el.style.opacity = f.t > 1.8 ? ((2.4 - f.t) / 0.6).toFixed(2) : '1'; f.el.style.transform = `translate(${this.sx.toFixed(1)}px,${(this.sy - 24 - (app.settings.reduce ? 0 : f.t * 22)).toFixed(1)}px) translate(-50%,-100%)`; }
       if (f.t >= 2.4) { f.id = null; f.el.hidden = true; }
     }

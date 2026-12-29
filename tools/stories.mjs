@@ -35,9 +35,19 @@ for (const what in C.RARE) play('rare', { what }, `rare ${what}`);
   if (!g.call('mia') || s.cards[0]?.ctx.who !== 'mia' || s.people.mia.later) note('calling a story back'); round(g, 'called'); if (g.pass(s.cards[0].id)) note('a story is not passed'); if (!g.answer(s.cards[0].id, 0)) note('answer after calling');
   const what = Object.keys(C.RARE)[0], x = g._deal('rare', { what }), m = s.money; if (g.postpone(x.id) || !g.pass(x.id) || s.cards.some(q => q.id === x.id) || s.money !== m) note('closing a rare thing'); round(g, 'passed'); }
 // Sights and the collection.
-{ const g = fresh(6), s = g.s; for (const k in C.SIGHTS) { s.sight = null; g.show(k); round(g, 'sight ' + k); if (!g.look()) note('look ' + k); } if (g.look() !== true || s.sets[0] !== 'sight') note('the sights must fill their set'); for (const k in C.FINDS) g.find(k); if (s.sets.length !== 3) note('all sets'); round(g, 'album'); s.sight = null; if (g.look()) note('look at nothing'); }
+{ const g = fresh(6), s = g.s; for (const k in C.SIGHTS) { s.sight = null; g.show(k); round(g, 'sight ' + k); if (!g.look()) note('look ' + k); } if (g.look() !== true || s.sets[0] !== 'sight') note('the sights must fill their set'); for (const k in C.FINDS) g.find(k); if (s.sets.length !== Object.keys(C.SETS).length) note('all sets'); round(g, 'album'); s.sight = null; if (g.look()) note('look at nothing'); }
+// What the skippers come across: every trail from its first part to its last, one part a day, and what tomorrow brings in between.
+for (const [id, X] of Object.entries(C.TRAILS)) {
+  const sim = fresh(9), s = sim.s, b = s.boats[0], heard = [], back = k => sim._trail(X.at[k], b); sim.on('trail', e => heard.push(e)); if (X.tell.length !== X.at.length || X.next.length !== X.tell.length - 1 || !C.FINDS[id]) note(`trail ${id}: parts`);
+  for (const t of [...X.tell, ...X.next]) { text(t, 170, `trail ${id}`); if (t.split(' ').length > 30) note(`trail ${id}: long text, ${t.split(' ').length} words`); }
+  s.trail = null; s.trails = Object.fromEntries(Object.keys(C.TRAILS).filter(k => k !== id).map(k => [k, 1])); s.lastTrail = s.now - 9999; sim._able = () => X.at; const when = X.when, rand = sim.rand; X.when = null; sim.rand = () => 0; back(0); X.when = when; sim.rand = rand;
+  if (heard.length !== 1 || s.trail?.id !== id) { note(`trail ${id} does not begin`); continue; }
+  for (let k = 1; k < X.at.length; k++) { if (sim.tomorrow()[0].text !== X.next[k - 1]) note(`trail ${id}: tomorrow`); back(k); if (heard.length !== k) note(`trail ${id} goes on on the same day`); round(sim, `trail ${id}`); while (s.now < s.trail.from + 60) sim.advance(30); s.cards.length = 0; if (sim.trailOn(X.at[k]) !== X) note(`trail ${id} is not on`); back(k); if (heard.length !== k + 1) note(`trail ${id} part ${k + 1}`); }
+  if (s.trail || !s.trails[id] || s.album[id] === undefined || !heard.at(-1).end || !heard.at(-1).gain) note(`trail ${id}: the end`); round(sim, `trail ${id} after`);
+}
+{ const g = fresh(10), s = g.s; s.trail = { id: 'light', step: 1, from: g.nextMorning() }; g.advance(6 * 1440); if (s.trail?.id === 'light') note('a trail that nobody follows must go quiet'); if (s.trails.light) note('and it can come again'); }
 // Saves from before the stories.
-{ const g = JSON.parse(fresh(7).exportText()); for (const k of ['people', 'album', 'sets', 'told', 'sight', 'show', 'lastTale', 'lastSight', 'lastRare']) delete g[k]; const q = readSave(JSON.stringify(g)); if (!q || !q.people) note('an old save must load'); }
+{ const g = JSON.parse(fresh(7).exportText()); for (const k of ['people', 'album', 'sets', 'told', 'sight', 'show', 'lastTale', 'lastSight', 'lastRare', 'trail', 'trails', 'lastTrail']) delete g[k]; const q = readSave(JSON.stringify(g)); if (!q || !q.people) note('an old save must load'); }
 // The beginning, and every skipper one can hire: somebody with a face.
 for (const [k, lines] of Object.entries(SCENES)) for (const l of lines) if (l.who && !faces(l.who)) note(`${k}: ${l.who} has no portrait`);
 for (const n of C.SKIPPER_NAMES) if (!faces('k:' + n)) note(`skipper ${n} has no portrait`);
@@ -46,6 +56,6 @@ console.log(`${words.length} answers played. ${bad.length ? 'PROBLEMS\n' + bad.j
 // Pacing with the ordinary bot.
 const { Bot } = await import('./bots.mjs'), seeds = +process.argv[2] || 4, days = +process.argv[3] || 40;
 for (let seed = 1; seed <= seeds; seed++) {
-  const b = new Bot('plan', seed, 'standard'), n = {}, first = {}; for (const [e, f] of [['card', x => x.card.key], ['sight', x => 'sight'], ['found', x => 'found'], ['word', () => 'word']]) b.sim.on(e, x => { const k = f(x); n[k] = (n[k] || 0) + 1; first[k] ??= b.sim.day(); if (e === 'sight') b.sim.look(); });
-  b.play(days); const s = b.sim.s; console.log(`seed ${seed}, ${days} days, tier ${s.tier}: chapters ${n.tale || 0} (from day ${first.tale}), moments ${n.moment || 0}, rare ${n.rare || 0}, sights ${n.sight || 0} (from day ${first.sight}), other events ${Object.keys(n).filter(k => C.EVENTS[k]).reduce((a, k) => a + n[k], 0)}, collection ${Object.keys(s.album).length} of ${Object.keys(C.FINDS).length}, finished ${Object.keys(s.people).filter(k => s.people[k].picks.length === 4).join(' ')}`);
+  const b = new Bot('plan', seed, 'standard'), n = {}, first = {}; for (const [e, f] of [['card', x => x.card.key], ['sight', x => 'sight'], ['found', x => 'found'], ['word', () => 'word'], ['trail', x => x.end ? 'trails' : 'parts'], ['evening', () => 'evening']]) b.sim.on(e, x => { const k = f(x); n[k] = (n[k] || 0) + 1; first[k] ??= b.sim.day(); if (e === 'sight') b.sim.look(); });
+  b.play(days); const s = b.sim.s; console.log(`seed ${seed}, ${days} days, tier ${s.tier}: chapters ${n.tale || 0} (from day ${first.tale}), moments ${n.moment || 0}, rare ${n.rare || 0}, sights ${n.sight || 0} (from day ${first.sight}), trails ${n.trails || 0} (from day ${first.parts}), evenings ${n.evening || 0}, other events ${Object.keys(n).filter(k => C.EVENTS[k]).reduce((a, k) => a + n[k], 0)}, collection ${Object.keys(s.album).length} of ${Object.keys(C.FINDS).length}, finished ${Object.keys(s.people).filter(k => s.people[k].picks.length === 4).join(' ')}`);
 }
