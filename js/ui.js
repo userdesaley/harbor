@@ -28,7 +28,8 @@ const fact = (type, level) => FACTS[type](D.BUILDINGS[type], level - 1), next = 
 const MAIN = Object.keys(D.BUILDINGS);
 // Where the first words and the topics of the help lead. The guide then marks the thing itself, when there is one (THING in guide.js).
 const SHOW = {
-  send: u => u.showBoat(b => !b.mine), care: u => u.showBoat(b => !b.mine), skipper: u => u.showBoat(b => !b.mine), refit: u => u.showBoat(b => !b.mine && !b.refit), crew: u => u.showBoat(b => b.mine), repeat: u => u.sim.mayRepeat() ? u.showBoat(b => !b.mine && !b.order.repeat) : u.build('buildings'),
+  again: u => u.showBoat(b => !b.mine && !b.trip),
+  send: u => u.showBoat(b => !b.mine), care: u => u.showBoat(b => !b.mine), skipper: u => u.showBoat(b => !b.mine), refit: u => { u.fold.add('more'); u.showBoat(b => !b.mine && !b.refit); }, crew: u => u.showBoat(b => b.mine), repeat: u => u.sim.mayRepeat() ? u.showBoat(b => !b.mine && !b.order.repeat) : u.build('buildings'),
   map: u => u.openDrawer('map'), sea: u => u.openDrawer('map'), busy: u => u.openDrawer('map'), trouble: u => u.openDrawer('fleet'), skippers: u => u.openDrawer('fleet'), rescue: u => u.openDrawer('fleet'),
   front: u => u.build('buildings'), office: u => u.build('buildings'), special: u => u.build('buildings'), dock: u => u.build('docks'), project: u => u.build('projects'), investments: u => u.build('projects'), verran: u => u.build('projects'), finale: u => u.build('projects'), buyout: u => u.build('projects'),
   jobs: u => u.openDrawer('clients'), service: u => u.openDrawer('services'), clean: u => u.openDrawer('services'), rocks: u => u.openDrawer('services'), call: u => u.openDrawer('town'), town: u => u.openDrawer('town'), goals: u => u.openDrawer('goals'), name: u => u.openDrawer('goals'), stars: u => { u.openDrawer('goals'); u.open.add('stars'); u.dirty = true; },
@@ -567,6 +568,13 @@ export class UI {
     const { sim } = this; if (!sim.mayRepeat()) return null; const w = on ? '' : sim.whyNotSetOrder(b.id, { route, repeat: true });
     return this.btn(on ? 'Repeat is on' : 'Repeat', () => sim.setOrder(b.id, on ? { repeat: false } : { route, repeat: true }), { key: 'rep', pressed: on, icon: 'repeat', why: w, label: route === 'either' ? 'Repeat either trip' : `Repeat ${lower(D.ROUTES[route].label)}`, title: on ? 'Click to stop' : null });
   }
+  // One press for the whole round: repair, fuel and the trip she made last. Not while the guide teaches the single steps.
+  againBtn(b) {
+    const { sim } = this, away = b.nav.st !== 'berth' || !!b.trip; if (b.mine || away || sim.learning() || this.repeats(b)) return null; const small = { key: 'again', cls: 'wide again' };
+    if (b.then) return h('div', { key: 'ready', class: 'again-on' }, h('span', null, `Then she leaves: ${lower(D.ROUTES[b.then].label)}.`), this.btn('Cancel', () => sim.unprepare(b.id), { cls: 'small quiet', key: 'no' }));
+    const r = sim.lastRoute(b), q = sim.careFor(b, r), what = q.repair && q.fuel ? 'Repair, refuel and send' : q.repair ? 'Repair and send' : q.fuel ? 'Refuel and send' : r === b.order.route ? 'Send again' : 'Send her', why = sim.whyNotPrepare(b.id, r);
+    return h('div', { key: 'ready' }, this.btn([h('b', null, what, q.cost > 0 && `, ${usd(q.cost)}`), h('span', null, `${D.ROUTES[r].label}, ${many(Math.max(0, Math.floor(sim.sea(r).free)), 'good trip')} left`)], () => { if (sim.prepare(b.id, r)) this.app.showPath(null); }, { ...small, cls: 'wide again main', why }), this.why(why));
+  }
   boatView(id) {
     const { sim, app } = this, s = sim.s, b = sim.boat(id), T = D.BOATS[b.type], st = sim.status(id), trip = b.trip && !b.trip.helps ? b.trip : null, out = b.nav.st !== 'berth';
     const why = { fuel: sim.whyNotRefuel(id), repair: sim.whyNotRepair(id) }, card = b.trip?.trouble && s.cards.find(c => c.at?.boat === id && c.kind === 'urgent'), flag = sim.flag(), guards = flag?.boats.includes(id);
@@ -577,7 +585,7 @@ export class UI {
     const title = naming ? h('div', { class: 'naming', key: 'naming' }, h('input', { type: 'text', id: 'boat-name', maxlength: 20, 'aria-label': 'Name of the boat', value: tr(b.name),
       onkeydown: e => { if (e.key === 'Enter') save(); else if (e.key === 'Escape') { e.preventDefault(); this.renaming = null; this.dirty = true; } } }), this.btn('Save', save, { cls: 'main' }))
       : this.btn([b.name, icon('edit')], () => { this.renaming = id; this.renameWhy = ''; this.held = null; this.render(); const i = $('boat-name'); if (i) { i.focus(); i.select(); } }, { cls: 'name', key: 'name', title: 'Rename', label: `${b.name}. Rename.` });
-    const routes = sim.quotes(id), able = T.routes.filter(r => D.ROUTES[r].tier <= s.tier), order = b.order, G = sim.gauge(b), tank = G.fuel / D.tankOf(b), wait = this.waitText(b) || this.stormText(b);
+    const routes = sim.quotes(id), able = T.routes.filter(r => D.ROUTES[r].tier <= s.tier), order = b.order, G = sim.gauge(b), tank = G.fuel / D.tankOf(b), again = this.againBtn(b), wait = again && st.key === 'idle' ? '' : this.waitText(b) || this.stormText(b);
     return [
       h('header', { class: 'p-head', key: 'head' }, title, this.btn('', () => this.close(), { icon: 'close', cls: 'x', label: 'Close details' })),
       naming && this.why(this.renameWhy, 'rw'),
@@ -585,16 +593,16 @@ export class UI {
       h('div', { class: `state s-${st.key}`, key: 'state' }, h('b', null, st.text), h('span', null, st.left ? `${hm(st.left)} left` : ''), st.part !== null && st.part !== undefined && h('div', { class: 'track' }, h('i', { style: `width:${clamp(st.part * 100, 0, 100).toFixed(1)}%` })), wait && h('p', null, wait)),
       card && this.btn('Decide what to do', () => { this.openAlert = card.id; if (this.small) app.select(null); requestAnimationFrame(() => this.nextAlert()); }, { cls: 'danger wide', key: 'decide' }),
       guards && h('div', { class: 'state', key: 'guard' }, h('p', null, `On guard at ${flag.place} at noon ${flag.at - s.now > 720 ? 'tomorrow' : 'today'}. She earns nothing that morning.`), this.btn('Take her off guard', () => sim.guard(id, false), { cls: 'small', why: sim.whyNotGuard(id, false) })),
-      this.meter('Fuel', `${Math.round(G.fuel)} of ${D.tankOf(b)} L`, tank, sim.fuelLow(b.busy ? { ...b, fuel: G.fuel } : b), this.btn(sim.refuelCost(id) ? `Refuel ${usd(sim.refuelCost(id))}` : b.fuel < D.tankOf(b) - 0.5 ? 'Refuel for free' : 'Refuel', () => sim.refuel(id), { cls: 'small', why: why.fuel, key: 'rf' })),
-      this.meter('Condition', `${b.trip && b.nav.st !== 'berth' ? G.condition.toFixed(1) : Math.round(G.condition)}%`, G.condition / 100, G.condition < 60, this.btn(sim.repairCost(id) ? `Repair ${usd(sim.repairCost(id))}` : 'Repair', () => sim.repair(id), { cls: 'small', why: why.repair, key: 'rp' })),
+      again,
+      h('div', { class: 'meters', key: 'meters' }, this.meter('Fuel', `${Math.round(G.fuel)} of ${D.tankOf(b)} L`, tank, sim.fuelLow(b.busy ? { ...b, fuel: G.fuel } : b), this.btn(sim.refuelCost(id) ? `Refuel ${usd(sim.refuelCost(id))}` : b.fuel < D.tankOf(b) - 0.5 ? 'Refuel for free' : 'Refuel', () => sim.refuel(id), { cls: 'small', why: why.fuel, key: 'rf' })),
+      this.meter('Condition', `${b.trip && b.nav.st !== 'berth' ? G.condition.toFixed(1) : Math.round(G.condition)}%`, G.condition / 100, G.condition < 60, this.btn(sim.repairCost(id) ? `Repair ${usd(sim.repairCost(id))}` : 'Repair', () => sim.repair(id), { cls: 'small', why: why.repair, key: 'rp' }))),
       h('section', { class: 'routes', key: 'routes', onpointerleave: () => app.showPath(null) }, h('h3', null, out || trip ? 'Next trips ' : 'Trips ', h('span', null, 'pay after fuel and wear')), routes.map(q => this.tripCard(b, q)),
         able.length > 1 && !b.mine && sim.mayRepeat() && h('div', { class: `route both${order.repeat && order.route === 'either' ? ' now' : ''}`, key: 'either' }, h('p', null, h('b', null, 'Either trip. '), `${D.ROUTES[able[0]].label} while there is a good one to spare, otherwise ${lower(D.ROUTES[able[1]].label)}.`), this.repeatBtn(b, 'either', order.repeat && order.route === 'either')),
-        h('p', { key: 'about' }, sim.mayRepeat() ? 'Each dot is one trip at full pay. On Repeat she sails by herself as long as good trips are left. Fuel and repairs are up to you, or to a service contract.' : 'Each dot is one trip at full pay. With a management office a boat can repeat a trip by herself.'),
         order.repeat && sim.mayRepeat() && h('div', { key: 'below', class: 'field' }, h('span', null, 'Stops for a repair below'), this.switcher('Stops for a repair below', [40, 60, 80].map(v => [v, `${v}%`]), order.repairAt, v => sim.setOrder(id, { repairAt: v })))),
       h('div', { class: 'row', key: 'look' }, this.btn(app.following ? 'Stop following' : 'Follow', () => app.toggleFollow(), { pressed: app.following, title: 'Follow (V)' }), this.btn(app.riding ? 'Stop the ride' : 'Ride along', () => app.toggleRide(), { pressed: app.riding }),
         (out || trip) && this.btn('Recall', () => sim.recall(id), { why: sim.whyNotRecall(id), title: 'She turns round and brings home a small part of her pay' })),
       b.mine ? h('section', { class: 'noskipper', key: 'skipper' }, h('h3', null, 'No skipper yet'), this.skipperView(b)) : this.section('skipper', 'Skipper', `${b.skipper.name}, level ${b.skipper.level}`, () => this.skipperView(b)),
-      this.section('refit', 'Refit', [b.refit, b.big && 'tank'].filter(Boolean).map(k => C.REFITS[k].label).join(', ') || 'None', () => [h('p', { key: 'one' }, 'One lasting improvement. A new one replaces the old one. The bigger tank comes on top of it.'), Object.entries(C.REFITS).map(([k, r]) => {
+      this.section('more', 'More', 'Refit, berth, sale', () => [this.section('refit', 'Refit', [b.refit, b.big && 'tank'].filter(Boolean).map(k => C.REFITS[k].label).join(', ') || 'None', () => [h('p', { key: 'one' }, 'One lasting improvement. A new one replaces the old one. The bigger tank comes on top of it.'), Object.entries(C.REFITS).map(([k, r]) => {
         const w = sim.whyNotRefit(id, k);
         return h('div', { class: 'item', key: k }, h('b', null, r.label), h('p', null, r.text), b.refit === k || (k === 'tank' && b.big) ? h('p', { class: 'ok' }, 'Installed') : [this.btn(`Install, ${usd(sim._refitCost(b, k))}`, () => sim.refit(id, k), { why: w }), this.why(w)]);
       })]),
@@ -605,7 +613,7 @@ export class UI {
       this.section('sell', 'Accounts and sale', plus(Math.round(b.earned - b.spent)), () => {
         const w = sim.whyNotSellBoat(id), n = usd(sim.resale(id));
         return [h('p', null, `${many(b.trips, 'trip')}, earned ${usd(b.earned)}, spent ${usd(b.spent)}. Upkeep ${usd(T.upkeep)} a day.`), this.sure(`sell-${id}`, `Sell for ${n}`, b.mine ? `Sell ${b.name} for ${n}?` : `Sell ${b.name} for ${n}? Her skipper leaves too.`, 'Sell her', () => { const name = b.name; if (sim.sellBoat(id)) { app.select(null); this.toast(`${name} is sold for ${n}.`); } }, { why: w }), this.why(w)];
-      }),
+      })]),
     ];
   }
   send(id, route) { if (this.sim.send(id, route)) { this.app.showPath(null); this.say(`${this.sim.boat(id).name}: ${D.ROUTES[route].label}.`); } }

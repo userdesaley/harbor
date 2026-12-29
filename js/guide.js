@@ -23,9 +23,10 @@ const LOOK = {
 };
 // The thing itself on the page that the first words and the help have opened (SHOW in ui.js).
 const THING = {
+  again: g => g.inPanel(p => p.querySelector('.again')),
   send: g => g.inPanel(p => [...p.querySelectorAll('.route button')].find(b => b.__key === 'button send' && free(b))), care: g => g.inPanel(p => p.querySelector('.meter button')),
   repeat: g => g.ui.sim.mayRepeat() ? g.inPanel(p => [...p.querySelectorAll('.route button')].find(b => b.__key === 'button rep' && free(b))) : g.inDrawer('build', 'office', 'go'), office: g => g.inDrawer('build', 'office', 'go'),
-  crew: g => g.inPanel(p => [...p.querySelectorAll('.noskipper .item button')].find(free)), skipper: g => g.inPanel(p => p.querySelector('.noskipper .item button') || g.fold(p, 'skipper')), refit: g => g.inPanel(p => g.fold(p, 'refit')),
+  crew: g => g.inPanel(p => [...p.querySelectorAll('.noskipper .item button')].find(free)), skipper: g => g.inPanel(p => p.querySelector('.noskipper .item button') || g.fold(p, 'skipper')), refit: g => g.inPanel(p => g.fold(p, 'refit') || g.fold(p, 'more')),
   dock: g => g.inDrawer('build', null, null), service: g => g.inDrawer('contracts', 'fuel', 'buy'), clean: g => g.inDrawer('contracts', 'sea', 'buy'), rocks: g => g.inDrawer('contracts', 'sea', 'buy'), pace: g => g.speeds(),
 };
 

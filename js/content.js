@@ -34,8 +34,8 @@ export const FLAWS = {
 };
 export const CLASH = { steady: ['careless', 'roughhand'], thrifty: ['thirsty'], charming: ['gruff'], fishnose: ['impatient'], mechanic: ['roughhand', 'careless'], stormhand: ['careless'] };   // nobody is good and bad at the same thing
 export const SERVICES = {
-  fuel:   { label: 'Fuel contract',   text: 'Boats on Repeat refuel by themselves, in half the time. You pay for the fuel as usual.', over: 'Refuel your boats yourself again.' },
-  repair: { label: 'Repair contract', text: 'Boats on Repeat go to repair by themselves, in half the time. You pay for the repairs as usual.', over: 'Repair your boats yourself again.' },
+  fuel:   { label: 'Fuel contract',   text: 'Every boat with a skipper is refuelled when she lies at the dock, in half the time. You pay for the fuel as usual.', over: 'Refuel your boats yourself again.' },
+  repair: { label: 'Repair contract', text: 'Every worn boat with a skipper is repaired when she lies at the dock, in half the time. You pay for the repairs as usual.', over: 'Repair your boats yourself again.' },
   sea:    { label: 'Sea cleaning contract', text: 'A company sends its cleaning boats. They clear away all rocks, logs and lost crates, so nobody hits anything at sea, neither your skippers nor you.', over: 'The cleaning boats have left, and the rocks, logs and crates are back.' },
 };
 export const REFITS = {
@@ -155,6 +155,7 @@ export const INTROS = {
   rough:  { who: 'tomas', text: sim => `The sea gets rough at ${sim.at(sim.roughAhead().from)}. Passengers pay little for a long way out then, but fish from the deep brings more than twice as much.` },
   fish:   { who: 'tomas', text: 'Fish does not sleep, so a fishing boat may go out at night too. The price changes every morning, and you see it under Money.' },
   dock:   { who: 'tomas', text: 'Every berth is taken. A second dock has room for four more, for our own boats and for guests.' },
+  again:  { who: 'tomas', text: 'Look at the button at the top when you open a boat. One press, and she is repaired if she must be, refuelled if she must be, and sent out again.' },
   office: { who: 'tomas', text: 'You send every boat by hand. With a management office a boat can repeat her trips by herself.' },
   repeat: { who: 'tomas', text: 'The office is ready. Open a boat and press Repeat at one of her trips, then she goes out again and again.' },
   service: { who: 'tomas', text: 'No time for hoses and hammers? A company can refuel or repair our boats for a week. Look under Requests, Services.' },
@@ -176,6 +177,7 @@ export const HELP_PAGES = [
   ]],
   ['Boats', [
     ['care',    'Fuel and repairs', 'Every trip uses fuel and wears the boat. Below 60% she breaks down more often, and with an empty tank only a tug brings her home.'],
+    ['again',   'Get ready and go', 'The button at the top of a boat repairs her below 60%, fills her tank when the trip needs it, and sends her out. It costs the same as doing it one by one.'],
     ['skipper', 'Skippers', 'Each has a strong side and a weak one, and learns with every trip. New ones look for work every morning.'],
     ['refit',   'Refits', 'A boat can have a better engine, a stronger hull or more comfort, one of the three. A bigger tank comes on top.'],
     ['repeat',  'Repeat', 'With a management office a boat repeats her trips by herself, as long as good trips are left.', 2],
