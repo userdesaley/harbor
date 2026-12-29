@@ -71,6 +71,7 @@ export class Wheel {
     if (ev === 'full') app.ui.toast('The net is full. Bring her home.'); else if (ev === 'free') app.ui.toast(app.ui.finger ? NOTES.levers : NOTES.free); else if (ev === 'dry') { app.play('error'); app.ui.toast(NOTES.dry, true); }
     else if (ev === 'bump') { app.play('error'); app.phone?.buzz(60); this.bump = (this.bump + 1) % NOTES.bump.length; app.ui.toast(H.struck ? `${NOTES.hit[H.struck]}${this.own ? `${NOTES.hurt[H.struck]} You will be paid less for this trip.` : ''}` : NOTES.bump[this.bump], true); }
     else if (ev === 'moored') app.play('horn');
+    if (ev === 'bump' && this.own && !H.hearts) { app.ui.toast(NOTES.wreck, true); this.tow(); }            // the third hard hit ends the trip; not while learning
     if (ev) app.ui.dirty = true;
     if (ev === 'done') { const { hearts, reached, used } = H; this.stop(); sim.land({ hearts, reached, used }); return; }
     this.draw();
@@ -85,6 +86,6 @@ export class Wheel {
   info() {
     const H = this.H, T = H.target(), J = JOBS[H.job], d = Math.hypot(T.x - H.x, T.z - H.z);
     const text = this.T ? this.T.t < 0 ? 'The tug is on its way to you' : 'The tug pulls you home' : H.phase === 'dry' ? 'Out of fuel. Call a tug.' : H.phase === 'launch' ? this.own ? 'She backs out of her berth' : 'Tomas pushes you off' : H.phase !== 'sail' ? 'Home' : T.berth ? (d < 40 ? 'Slowly now. Touch the green ring to dock' : 'Back to the dock') : T.hold ? (d < T.r ? (Math.abs(H.v) < 3 ? 'The net is filling' : 'Slow down and stop here') : 'To the fishing spot') : H.i + 1 === H.pts.length ? 'Back through the harbor entrance' : H.i ? J.text : 'Out through the harbor entrance';
-    return { label: J.label, text, left: Math.max(0, Math.round((d - T.r) / 5) * 5), hearts: H.hearts, speed: Math.round(Math.abs(H.v) * 1.94), hold: T.hold ? H.hold / T.hold : null, fuel: this.own ? Math.round(H.left) : null, low: this.own && H.left < H.need * 1.3, dry: H.phase === 'dry', towed: !!this.T };
+    return { label: J.label, text, left: Math.max(0, Math.round((d - T.r) / 5) * 5), hearts: this.own ? H.hearts : null, speed: Math.round(Math.abs(H.v) * 1.94), hold: T.hold ? H.hold / T.hold : null, fuel: this.own ? Math.round(H.left) : null, low: this.own && H.left < H.need * 1.3, dry: H.phase === 'dry', towed: !!this.T };
   }
 }

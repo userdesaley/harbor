@@ -42,7 +42,7 @@ You start with $60, an $8,000 debt, reputation 10 and the boat Sandpiper at 35% 
 | Pay the bank | $1,000 |
 | Hire Nell as skipper | $300 |
 
-- Trips are a bay tour, fishing (stop in a ring until the net is full) and, later, a longer lighthouse trip. Sailing well earns up to 3 hearts, which bring tips and reputation. Being towed home halves the pay.
+- Trips are a bay tour, fishing (stop in a ring until the net is full) and, later, a longer lighthouse trip. There are no hearts yet: Tomas only comments on a hit, and the pay stays the same. Being towed home halves the pay.
 - After Mia's trip the tank is almost empty: you refuel (the first tank is free). After the first $300 you repair. From then on you pay for what you fill in, as far as your money goes, and repairs cost 15% of the usual price. The panel shows what the boat waits for and when she can leave.
 - Only a hard hit costs a heart. Sliding along something or touching your own dock gently does not.
 - If you miss the bank's date, you get three more days.
@@ -136,7 +136,7 @@ Big trips are private charters, island crossings and freight runs.
 - Wages are $100 a day at level 1 and $260 at level 5. They are doubled for tugs and yachts and tripled for ferries and cargo ships.
 - Every skipper has one strong side: half the breakdowns, 20% less fuel, 12% more from passengers, 18% more fish, 25% less wear, or safe from storms.
 - And one weak side: trips 8% longer, 15% more fuel, passengers pay 8% less, 10% less fish, 20% more wear, 40% more breakdowns, or 20% more wages. The two never contradict each other: a steady or careful skipper is never careless or rough, a thrifty one never wastes fuel.
-- **A boat you buy has no skipper.** You steer a small one yourself (Take the wheel), and every heart you lose costs part of the pay; three hearts bring 10% more. Tugs, yachts, ferries and cargo ships stay in port until you hire somebody. The rest of the harbor goes on while you steer.
+- **A boat you buy has no skipper.** You steer a small one yourself (Take the wheel), and every heart you lose costs part of the pay; three hearts bring 10% more. When the third heart is gone a tug brings her home by itself. You pay for it, or your own tug does it, and you are paid for the trip only if you had already been at your place. Tugs, yachts, ferries and cargo ships stay in port until you hire somebody. The rest of the harbor goes on while you steer.
 - **Tanks**: motorboat 120 L, fishing boat 230, service tug 300, yacht 400, ferry 1,000, cargo ship 4,400. The longest trip takes about two thirds of a full tank, and at most 80% with the thirstiest skipper. Every trip shows what it takes. Fuel is marked as low when it is not enough for the trip she is on, for the trips she repeats, or for even her shortest trip.
 - **Bigger tank**: a refit for 10% of the price of the boat (cheaper with a boatyard). It takes 6 hours, holds 50% more fuel for good, and does not take the place of the engine, hull or comfort refit.
 - The gauges of a boat move all the time: fuel and condition fall on the way out, at work and on the way home, and rise while she refuels or is in repair.

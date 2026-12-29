@@ -175,11 +175,11 @@ export class UI {
     on('step', e => { app.play(e.id === 'hire' || e.id === 'bank' ? 'tier' : 'success'); this.dirty = true; });
     on('landed', e => {
       if (e.route) {
-        const n = this.sim.boat(e.id)?.name || 'She', how = !e.reached ? `${n} is back without having been there, so nobody pays.` : `${n} is home. ${['A rough trip, and people noticed.', 'Some of the pay is lost.', 'A few scratches cost you a little.', 'Not a scratch, and a little extra for it.'][e.hearts]} ${usd(e.pay)} for the trip.`;
+        const n = this.sim.boat(e.id)?.name || 'She', how = !e.hearts && e.towed ? `${n} was hit too often and had to be towed home. ${e.reached ? `${usd(e.pay)} for the trip.` : 'Nobody pays for half a trip.'}` : !e.reached ? `${n} is back without having been there, so nobody pays.` : `${n} is home. ${['A rough trip, and people noticed.', 'Some of the pay is lost.', 'A few scratches cost you a little.', 'Not a scratch, and a little extra for it.'][e.hearts]} ${usd(e.pay)} for the trip.`;
         this.notice({ kind: e.reached && e.hearts > 1 && !e.towed ? 'good' : 'bad', text: `${how}${e.storm ? ' The storm cost you half.' : ''}${e.towed ? e.cost ? ` The tug cost ${usd(e.cost)}.` : ' Your own tug brought you in.' : ''}${e.extra ? ` And ${usd(e.extra)} more, because it was you.` : ''}${e.rep ? ` Reputation -${e.rep}.` : ''}`, long: true }); app.visit({ kind: 'boat', id: e.id }); this.dirty = true; return;
       }
-      const text = e.towed ? `Tomas pulls you home. "Everybody needs a rope once." ${usd(e.pay)} for the trip.` : e.job === 'mia' ? 'Mia jumps ashore and pays in coins. Four dollars and a button.' : `${['She is home, more or less.', 'Home, with a few new scratches.', 'Well sailed.', 'Not a scratch. Even Walt looked up.'][e.hearts]} ${usd(e.pay)}${e.tip ? `, with ${usd(e.tip)} on top for good sailing` : ''}.`;
-      this.queue.push({ title: 'Back at the dock', text, hearts: e.hearts }); app.dockView?.(); this.dirty = true;
+      const text = e.towed ? `Tomas pulls you home. "Everybody needs a rope once." ${usd(e.pay)} for the trip.` : e.job === 'mia' ? 'Mia jumps ashore and pays in coins. Four dollars and a button.' : `${['She is home, more or less.', 'Home, with a few new scratches.', 'Well sailed.', 'Not a scratch. Even Walt looked up.'][e.hearts]} ${usd(e.pay)}${e.tip ? `, with ${usd(e.tip)} as a tip` : ''}.`;
+      this.queue.push({ title: 'Back at the dock', text }); app.dockView?.(); this.dirty = true;
     });
     on('handsDone', () => { this.queue.length = 0; this.confirm = null; this.held = null; app.cam.home(); this.dirty = true; });
     on('guide', e => {
@@ -414,7 +414,7 @@ export class UI {
   wheelView() {
     const { app } = this, W = app.wheel, I = W.info();
     return [h('div', { class: 'w-info', key: 'info' }, h('b', null, I.text), I.hold !== null ? h('i', { class: 'hold', key: 'hold' }, h('i', { style: `width:${Math.round(I.hold * 100)}%` })) : null,
-      h('div', { class: 'row' }, this.hearts(I.hearts), h('span', null, `${I.left} m`), h('span', null, `${I.speed} knots`), I.fuel !== null && h('span', { key: 'fuel', class: I.low ? 'neg' : '' }, `Fuel ${I.fuel} L${I.low ? ' (low)' : ''}`), !I.towed && h('span', { class: 'sub keys', key: 'keys' }, 'W go, S back, A and D turn'), !app.riding && this.btn([icon('eye'), 'Back to the boat'], () => W.ride(), { key: 'back', cls: 'main small', title: 'Puts the view behind the boat again (V)' }), I.towed ? this.btn('Skip to the dock', () => W.skip(), { key: 'skip', cls: 'main small' }) : I.fuel === null ? this.btn('Call for a tow', () => W.tow(), { key: 'tow', cls: 'quiet small', title: 'Tomas pulls you home. Half the pay.' }) : this.towBtn(W, I))),
+      h('div', { class: 'row' }, I.hearts !== null && this.hearts(I.hearts), h('span', null, `${I.left} m`), h('span', null, `${I.speed} knots`), I.fuel !== null && h('span', { key: 'fuel', class: I.low ? 'neg' : '' }, `Fuel ${I.fuel} L${I.low ? ' (low)' : ''}`), !I.towed && h('span', { class: 'sub keys', key: 'keys' }, 'W go, S back, A and D turn'), !app.riding && this.btn([icon('eye'), 'Back to the boat'], () => W.ride(), { key: 'back', cls: 'main small', title: 'Puts the view behind the boat again (V)' }), I.towed ? this.btn('Skip to the dock', () => W.skip(), { key: 'skip', cls: 'main small' }) : I.fuel === null ? this.btn('Call for a tow', () => W.tow(), { key: 'tow', cls: 'quiet small', title: 'Tomas pulls you home. Half the pay.' }) : this.towBtn(W, I))),
       !I.towed && h('div', { class: 'pads', key: 'pads' }, lever(W, 'turn', 'Turn', '\u25c0', '\u25b6'), lever(W, 'go', 'Engine', '\u25b2', '\u25bc'))];
   }
   towBtn(W, I) {

@@ -100,6 +100,7 @@ export const NOTES = {
   levers: 'She is yours. The right lever is the engine and stays where you leave it. The left one turns her.',
   bump: ['Tomas: "That was there before you."', 'Tomas: "She has survived worse. Your aunt, for example."', 'Tomas: "Paint is cheap. Go slower."', 'Tomas: "Again? Now it is personal."'],
   hit: { rock: 'You scraped a rock.', log: 'You hit a floating log.', crate: 'You hit a lost crate.' },
+  wreck: 'That was one hit too many. A tug is coming to bring her home.',
   hurt: { rock: ' The tank leaks: some of your fuel is gone.', log: ' The propeller is bent: she is slower until she is home.', crate: '' },
   dry: 'The tank is empty. Only a tug can bring you home now.',
 };
@@ -154,13 +155,13 @@ export function whyNotSail(sim, job) {
   if (b.fuel < CARE.fuel[job]) return 'Not enough fuel. Refuel her first.'; if (b.condition < 15) return 'She is too worn to sail. Repair her first.';
   return lesson(sim) === 'repair' && !sim.whyNotRepair(b.id) ? 'Repair her first. Tomas insists.' : '';
 }
-// result: { hearts: 0..3, towed }. Pays for the trip and moves the story on.
+// result: { hearts: 0..3, towed }. Pays for the trip and moves the story on. While somebody learns to steer a hit costs nothing: the hearts only choose the words at the dock.
 export function land(sim, { hearts = 0, towed = false }) {
   const s = sim.s, H = s.hands, job = sim.helm.job, b = s.boats[0]; sim.helm = null; hearts = Math.max(0, Math.min(3, Math.floor(hearts) || 0));
-  const base = jobPay(H, job) * (job === 'fish' ? 0.9 + sim.rand() * 0.2 : 1), tip = job === 'mia' || towed ? 0 : base * ([0, 0, 0.1, 0.25][hearts] + (H.picks.mia === 1 && job !== 'fish' ? 0.1 : 0));
+  const base = jobPay(H, job) * (job === 'fish' ? 0.9 + sim.rand() * 0.2 : 1), tip = job === 'mia' || towed ? 0 : base * (0.2 + (H.picks.mia === 1 && job !== 'fish' ? 0.1 : 0));
   const pay = sim.earn(job === 'fish' ? 'fish' : 'trips', (towed ? base * 0.5 : base) + tip, JOBS[job].label, { boat: b.id });
   b.fuel = Math.max(0, b.fuel - CARE.fuel[job]); sim.wearBoat(b, CARE.wear[job]);
-  H.trips++; H.earned += pay; b.earned += pay; b.trips++; sim.addRep(towed ? 0 : 0.2 * hearts);
+  H.trips++; H.earned += pay; b.earned += pay; b.trips++; sim.addRep(towed ? 0 : 0.5);
   b.busy = { kind: 'turn', left: 20, total: 20, waiting: false };
   sim._log(`You sailed ${b.name} yourself: ${JOBS[job].label.toLowerCase()}, $${pay}.`, 'good'); sim.emit('landed', { job, pay, tip: Math.round(tip), hearts, towed });
   const T = STEPS[H.step]; if (T.trip === job || (T.earn && H.earned >= T.earn)) done(sim);
