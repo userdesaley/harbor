@@ -202,20 +202,30 @@ There are 8 plots and one of each building. A building helps the whole harbor a 
 
 ## 12. Vivian Black, the rival
 
-She appears at stage 2. About every 4 days she names a place in the morning and arrives there at **noon the next day**.
+She appears at stage 2. About every 4 days she names in the morning what she wants, and comes for it at **noon the next day**. The first time it is always a place.
 
-**Stand guard** with 2 boats at stage 2, 3 at stage 3 and 4 at stages 4 and 5 (a tug counts for 2):
+| She wants | If nobody stops her | If your guard turns her back |
+|---|---|---|
+| A place | It has no good trips for 3 days, so trips there pay half | Trips there pay 3% more for good |
+| The fish market | Your fish brings 25% less for 3 days | Trips to that fishing place pay 3% more for good |
+| One of your guests | The guest leaves, and you pay back the nights that are left | 2 more reputation |
+| The client of a job you have | The job pays half | The job pays 25% more |
+
+If you finish the job before she comes, she stays at home, and that counts as kept away.
+
+**Stand guard** with 2 boats at stage 2, 3 at stage 3 and 4 at stages 4 and 5, one more from stage 3 on when most is at stake (a tug counts for 2):
 - The guards earn nothing that morning.
-- If there are enough of them, she turns back. Trips there pay 3% more for good, you gain 1 reputation, it counts as a goal, and she loses 10 strength.
-- If there are too few, she stays anyway.
+- If there are enough of them, she turns back. You gain 1 reputation, it counts as a goal, and she loses 10 strength.
+- If there are too few, she gets what she wants anyway.
 
-**Let her have it** (also what happens if you do nothing):
-- The place has no good trips for 3 days, so trips there pay half. She gains 5 strength.
+**Let her come** (also what happens if you do nothing):
+- She gets what she wants and 5 strength.
 - The next day one of her guests asks you for a berth, on 3 mornings. The guest does not use up your daily choice and brings 2 reputation.
 - The fee is set to be either clearly lower (35 to 65%) or clearly higher (150 to 210%) than the net gain from guarding. The page shows both sides in dollars.
 
 **Make a deal:**
-- The place stays yours without guards, she keeps away for 8 days, and it counts for the "Vivian kept away" goal.
+- You keep everything without guards, she keeps away for 8 days, and it counts **half** for the "Vivian kept away" goal.
+- It costs 15% of what is at stake, and 15% more for every deal before it. Each time you turn her back, one earlier deal is forgotten.
 - She gains 10 strength, and keeps growing while she is away.
 - When she is strong, she makes no deal. You have to turn her back first.
 - You can change your answer until she arrives.
@@ -235,10 +245,11 @@ At stage 5, when her strength is 20 or less, you can buy her company for $400,00
 - A contract asks for a number of certain trips, or lots of fish, within 2 to 5 days. The reward is paid **on top of** the trips. You can run 3 contracts at once.
 - Stage 1: up to 2 offers are open. The reward is 45% of what the trips normally earn, and 2 to 4 reputation. You may take both.
 - From stage 2: two clients ask every morning, and you can take **only one**. The other goes to another harbor. All offers end the next morning.
-  - "Pays more": the bigger job. The reward is 65% of what its trips normally earn.
-  - "Brings a guest": the smaller job. The reward is 30%, and on the morning after you finish, one more boat asks for a berth and you may welcome one more guest. That is worth nothing without a free berth.
-  - Both bring 3 reputation. With an office 3 clients ask (4 at level 3), and you still take one.
-- Being late or dropping one costs 15% of the reward and 4 reputation. This is free until you have finished 3 contracts.
+  - **In a hurry:** 2 days, 110% of what its trips normally earn, 3 reputation. Being late costs half the reward and 6 reputation.
+  - **A regular:** comes three times and pays 30, 45 and 60%, 1 reputation each time. He counts as one finished contract, at the end. Being late costs nothing, but he does not come back. He keeps one of your 3 places as long as he comes.
+  - **A friend:** 10%, 5 reputation, and on the morning after you finish, one more boat asks for a berth and you may welcome one more guest. That is worth nothing without a free berth.
+  - The clients of one morning have different characters as far as possible. With an office 3 clients ask (4 at level 3), and you still take one.
+- Otherwise being late or dropping one costs 15% of the reward and 4 reputation. This is free until you have finished 3 contracts.
 - For 10 seconds after taking a job, "Undo" gives it back for free, and all clients of the morning are there again.
 - "Send boats on this job" sets suitable boats on Repeat for it.
 
@@ -294,24 +305,25 @@ Every 7 days, at 06:00, three people of the town have a wish. You choose one und
 
 ## 17. What the tests show
 
-Automatic test players, average day the last stage was reached, after Vivian was changed:
+Automatic test players on Standard, average day the last stage was reached, 24 harbors each, 29 December 2026:
 
-| Player | Day | Harbors |
-|---|---|---|
-| Ordinary, Standard | 34.9 | 8 |
-| Always stands guard | 34.1 | 8 |
-| Makes a deal whenever possible | 35.0 | 4 |
-| Always lets Vivian have the place | 38.6 | 8 |
-| Never thinks (Repeat once, no guard, Tomas chooses the guests) | 40.9 | 4 |
-| Ordinary, Hard | 39.9 | 4 |
-| Ordinary, Relaxed | 30.4 | 4 |
+| Player | Day |
+|---|---|
+| Plans all day | 27.1 |
+| Plans once each morning | 30.8 |
+| The same, only friends as clients | 31.4 |
+| The same, always stands guard | 31.5 |
+| The same, only regulars | 32.0 |
+| The same, only clients in a hurry | 32.5 |
+| The same, a deal whenever possible | 32.5 |
+| The same, always lets Vivian come | 35.3 |
+| Never thinks | 39.1 |
 
 In a separate builder's test, well-placed buildings paid for themselves in about 4 to 12 days. These players are programs, not people.
 
 **Known weak points**
 - Choosing the trips every morning, heeding the weather and leaving the last good trip each gain almost nothing over setting Repeat once.
-- Always standing guard against Vivian is still as fast as judging each visit, because the cheapest boats can do it. Most of her weight comes from the goal.
-- Nearly every contract offer can be taken, and few fail, so there is nothing to choose.
+- Always standing guard against Vivian is still nearly as fast as judging each visit, because the cheapest boats can do it. Most of her weight comes from the goal.
 - Sending boats by hand all day is about 16% faster than planning once each morning.
 - Stage 4 is the longest stage and brings little that is new.
 - A second tug never pays for itself.

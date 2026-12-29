@@ -66,6 +66,8 @@ export const SEND_LABEL = { bay: 'Send on bay tour', isle: 'Send to the lighthou
   gull: 'Send to Gull Island', coast: 'Send on coastal freight', ocean: 'Send on ocean freight', salvage: 'Send on salvage patrol' };
 export const WORK_TEXT = { bay: 'Touring', isle: 'Touring', shoal: 'Fishing', deep: 'Fishing', cove: 'On charter', gull: 'Unloading', coast: 'Off the map', ocean: 'Off the map', salvage: 'On salvage' };
 
+// The characters of the clients: a name on the card.
+export const ASK_NAMES = { rush: 'In a hurry', steady: 'A regular', friend: 'A friend', money: 'Pays more', guest: 'Brings a guest' };
 export const contractClient = sim => sim.pickOne(CLIENTS);
 export const contractTitle = (kind, route, need) => kind === 'trips' ? `Sail ${need} ${PLURAL[route]}` : `Land ${need} lots of fish`;
 
@@ -90,7 +92,7 @@ export const frontText = (type, level = 1) => type === 'workshop' ? `Boats here 
 export const GOALS = {
   earned: ['Earned in total', 'Everything your harbor has earned so far.'], boats: ['Boats owned', 'Buy them in the Build menu.'], jobs: ['Contracts done', 'Take them under Contracts.'],
   lots: ['Lots of fish landed', 'Fishing boats bring them in.'], happy: ['Happy guests', 'Give guests the berth they wish for.'], big: ['Charters, crossings and freight', 'Trips by yachts, ferries and cargo ships.'],
-  turned: ['Vivian kept away', 'Turn her back with enough boats, or make a deal with her.'],
+  turned: ['Vivian kept away', 'Turn her back with enough boats. A deal with her counts half.'],
 };
 
 /* ---------- guided start ---------- */
@@ -127,8 +129,8 @@ export const INTROS = {
   name:   { who: 'tomas', text: `People speak well of us. Every ${GUESTS.fame} points of reputation bring one more boat that asks for a berth.` },
   stars:  { who: 'tomas', text: 'A contract done in time gives us a better name, those are the stars. One that is late costs stars, and with fewer stars fewer guests come and they pay less.' },
   front:  { who: 'tomas', text: 'A building helps the dock right in front of it. Think about who lies there before you build.' },
-  flag:   { who: 'vivian', text: sim => `Tomorrow at noon I take ${sim.flag().place}, darling. Meet me there with ${sim.flag().n === 1 ? 'a boat' : `${sim.flag().n} boats`}, let me have it and take one of my guests, or make a deal.` },
-  jobs:   { who: 'tomas', text: 'Clients ask us every morning now, and we can take only one of them. One pays more. Another brings us one more guest the next morning. That is good when a berth is free.' },
+  flag:   { who: 'vivian', text: sim => `Tomorrow at noon I take ${sim.flag().place}, darling. Meet me there with ${sim.flag().n === 1 ? 'a boat' : `${sim.flag().n} boats`}, let me have it and take one of my guests, or pay me for a deal. Next time I may want something else.` },
+  jobs:   { who: 'tomas', text: 'Clients ask us every morning now, and we can take only one of them. One is in a hurry and pays best, but do not be late. A regular comes back and pays more each time. A friend pays little, but brings a guest and a good name.' },
   goals:  { who: 'tomas', text: sim => { const n = ['', 'one', 'two', 'three', 'four', 'five'][sim.goal()?.need ?? 3]; return `The town wants ${n} things from that list, not all of them. Take the ${n} that suit us.`; } },
 };
 

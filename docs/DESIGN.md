@@ -79,18 +79,18 @@ Harbor light, boatyard and beach club are special: you can have one of them, and
 
 ## Vivian's flag
 
-Vivian Black of Blackwater Marine wants your good trips. Every few days she names a place in the morning and comes there at noon the next day (`RIVAL`).
+Vivian Black of Blackwater Marine wants your good trips. Every few days she says in the morning what she wants and comes for it at noon the next day (`RIVAL`): a place, the fish market, one of your guests or the client of a job. What a visit costs depends on what your harbor lives on.
 
 - Stand guard: tick as many boats as she brings. A tug counts for more. They sail there and come home by themselves, and earn nothing that morning. Vivian turns back, gets weaker, it counts as a goal, and trips to that place pay a little more for good.
 - Let her have it: no good trips at that place for some days, trips there pay half. The day after she comes, one of her own guests asks you for a berth, on three mornings. The guest pays clearly less or clearly more than guarding would bring, so read both sides before you answer. A guest with a lot of money comes in a large boat, so you may have to make room first.
-- Make a deal: the place stays yours without guards, she keeps away for some days and it counts for the same goal. But she gets much stronger. A strong Vivian makes no deal (`RIVAL.deal`).
+- Make a deal: the place stays yours without guards, she keeps away for some days and it counts half for the same goal. It costs money, more with every deal. But she gets much stronger. A strong Vivian makes no deal (`RIVAL.deal`).
 - With too few boats she stays, and the guards come home with nothing.
 - Nothing chosen is the same as letting her have it.
 - Her strength is weak, normal or strong, and her page says which. A weak Vivian comes later and with one boat less. A strong one comes sooner, with one boat more, and takes one of your guests every morning. She grows a little every day, faster on Hard. When she is weak enough and you are a Maritime Empire, you can buy her company.
 
 ## Contracts
 
-From stage 2 clients ask every morning (`PAIR`): two, more with an office. You take one and the others are gone. The bigger job pays more; the smaller one brings one more guest the next morning, which is only worth something with a free berth. So the choice depends on your berths, your boats and the numbers of the day. The choice stands first under Contracts while it is open. In stage 1 the offers are simple and both can be taken.
+From stage 2 clients ask every morning (`PAIR`, `ASKS`): two, more with an office. You take one and the others are gone. Each has a character: one in a hurry pays best and is dear when late, a regular comes three times and pays more each time, a friend brings a guest and a good name. So the choice depends on your berths, your boats and the numbers of the day. The choice stands first under Contracts while it is open. In stage 1 the offers are simple and both can be taken.
 
 A contract asks for a number of trips or lots of fish by a time. It pays on top of the trips, and brings reputation. "Send boats on this job" sends the boats that can do it and sets them on Repeat. After the first few jobs, dropping or missing one costs some money and reputation.
 

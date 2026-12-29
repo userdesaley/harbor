@@ -9,7 +9,7 @@ const faces = who => { const f = /faces\/([\w-]+)\.webp/.exec(face(who))[1]; ret
 const bad = [], note = m => { if (!bad.includes(m)) bad.push(m); }, words = [];
 const fresh = (seed, tier = 5) => {
   const sim = new Sim({ seed }); sim.newGame('standard', seed); const s = sim.s; sim.skipGuide(); Object.assign(s, { tier, money: 1e6, rep: 50, cards: [] }); sim.buildDock('s2'); sim.advance(80); sim.buyBoat('fishing'); sim.hire(s.boats.at(-1).id, s.crew[0].id); sim.advance(500);
-  s.cards.length = 0; s.rival ??= { strength: 50, next: s.now + 1e5, gone: false, move: null }; sim.on('word', w => words.push(w)); return sim;
+  s.cards.length = 0; s.rival ??= { strength: 50, next: s.now + 1e5, gone: false, move: null, deals: 0, glut: 0 }; sim.on('word', w => words.push(w)); return sim;
 };
 const text = (t, max, where) => { if (typeof t !== 'string' || !t || t.length > max || /undefined|NaN|null|\[object/.test(t)) note(`${where}: ${t} (${t?.length})`); };
 const round = (sim, where) => { const t = sim.exportText(), e = new Sim({ seed: 1 }).importText(t); if (e) note(`${where}: save refused, ${e}`); };

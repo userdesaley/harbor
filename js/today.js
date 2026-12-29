@@ -45,6 +45,7 @@ function outcomes(sim, T, dry) {
   const s = sim.s, today = (T.day - 1) * DAY, six = today + MORNING, out = [], add = (good, about, text) => out.push({ good, about, text });
   const won = s.log.find(l => l.t >= six - DAY && / turned back/.test(l.text)); if (won) add(true, 'Vivian', won.text);
   for (const [r, end] of Object.entries(s.black)) if (end - D.RIVAL.days * DAY === six - DAY) { const G = T.asks.find(a => a.door); add(false, 'Vivian', `Vivian has ${sim.sea(r).place} until day ${dayOf(end)}.${G ? ` Her guest ${G.name} asks for a berth.` : ''}`); }
+  const took = s.log.find(l => l.t >= six - DAY && /^Vivian (sells cheap fish|talked to your client)|moves to Vivian/.test(l.text)); if (took) add(false, 'Vivian', took.text);
   for (const v of s.visitors) {
     const came = v.leaveAt === null ? T.tomas ? six : six - 1 : v.leaveAt - v.stay; if (!v.fee || !v.wish || came < six - DAY || came >= six) continue;
     add(v.happy || null, v.name, v.happy ? `${v.name} got her wish and paid ${pct(D.GUESTS.happy - 1)} more: ${usd(v.fee)}.` : `${v.name} did not get her wish and paid ${usd(v.fee)}, not ${usd(v.fee * D.GUESTS.happy)}.`);
@@ -149,9 +150,19 @@ function welcomed(sim, v, a) {
 
 /* ---------- Vivian ---------- */
 const SAYS = [F => `${F.place}, noon ${F.when}. I bring ${many(F.n, 'boat')}. What do you bring, darling?`, F => `I have always liked ${F.place}. I take it ${F.when} at noon. Do wave.`, F => `${F.when === 'today' ? 'Today' : 'Tomorrow'} at noon ${F.place} is mine, darling. Unless you are quicker.`];
+// Other things she may be after: what she says, what you keep, what you lose, and how the answer reads when it is given.
+const WANTS = {
+  fish: F => `Everybody loves cheap fish, darling. ${F.when === 'today' ? 'Today' : 'Tomorrow'} at noon I start selling mine, off ${F.place}.`,
+  guest: F => `${F.name} deserves a better harbor. Mine. I fetch her ${F.when} at noon.`,
+  job: F => `I know your client. We have lunch ${F.when} at noon. He will find your price a little high.`,
+};
+const KEEP = { place: F => `You keep ${F.place}${F.trips ? `, worth ${usd(F.worth)}` : ''}.`, fish: F => `Your fish keeps its price, worth ${usd(F.worth)}.`, guest: F => `${F.name} stays, worth ${usd(F.worth)}.`, job: F => `"${F.name}" pays in full, worth ${usd(F.worth)}.` };
+const LOSE = { place: F => `No good trips at ${F.place} for ${F.days} days.`, fish: F => `Your fish brings ${pct(1 - D.RIVAL.fish)} less for ${F.days} days, about ${usd(F.worth)}.`, guest: F => `${F.name} leaves, and you pay back ${usd(F.worth)}.`, job: F => `"${F.name}" pays only half, ${usd(F.worth)} less.` };
+const WON = { place: () => `She gets weaker, and these trips pay ${pct(D.RIVAL.proud)} more for good.`, guest: () => `She gets weaker, and your reputation rises by ${1 + D.RIVAL.name}.`, job: () => `She gets weaker, and the client pays ${pct(D.RIVAL.thanks)} more.` }; WON.fish = WON.place;
+const LEFT = { place: F => `You let her have ${F.place}, ${F.when} at noon.`, fish: F => `You let her sell cheap fish from ${F.when} at noon.`, guest: F => `You let ${F.name} go, ${F.when} at noon.`, job: F => `You let her talk to your client, ${F.when} at noon.` };
 const DEAL = D.RIVAL.deal, WORTH = ['motorboat', 'fishing', 'tug', 'yacht', 'ferry', 'cargo'];
 function vivian(ui, T) {
-  const { sim } = ui, S = ui.todayState, F = { ...T.flag, when: dayOf(T.flag.at) > T.day ? 'tomorrow' : 'today' }, G = F.door, said = T.words.find(w => w.face === 'vivian')?.text || SAYS[Math.floor(F.at / DAY) % SAYS.length](F);
+  const { sim } = ui, S = ui.todayState, F = { ...T.flag, when: dayOf(T.flag.at) > T.day ? 'tomorrow' : 'today' }, G = F.door, said = T.words.find(w => w.face === 'vivian')?.text || (WANTS[F.kind] || SAYS[Math.floor(F.at / DAY) % SAYS.length])(F);
   const boats = sim.s.boats.map(b => ({ b, on: F.boats.includes(b.id), why: sim.whyNotGuard(b.id, !F.boats.includes(b.id)) })).sort((x, y) => WORTH.indexOf(x.b.type) - WORTH.indexOf(y.b.type)), can = boats.filter(x => x.on || !x.why || F.have >= F.n), rest = boats.filter(x => !can.includes(x)), list = [...can, ...rest], show = S.all || list.length < 7 ? list : list.slice(0, 5);
   for (const x of list.slice(show.length)) if (x.on) show.push(x);
   const full = F.have >= F.n, sent = full ? F.boats.length : F.n, goal = sim.goal()?.items.find(g => g.key === 'turned' && !g.done), room = sim.freeBerths(G.size).length, plus = t => h('p', { class: 'ok' }, h('b', null, '+'), h('span', null, t)), minus = t => h('p', { class: 'warn' }, h('b', null, '\u2212'), h('span', null, t));
@@ -160,20 +171,20 @@ function vivian(ui, T) {
   // An answer is given: one line is enough, until the player wants to change it.
   const done = full || F.let, names = sim.s.boats.filter(b => F.boats.includes(b.id)).map(b => b.name), noon = `${F.when} at noon`;
   if (done && !S.viv) return h('section', { class: 't-viv t-told', key: 'viv' }, h('div', { class: 'named' }, portrait('vivian'),
-    h('p', null, h('b', null, 'Vivian Black: '), h('span', null, F.deal ? `You made a deal. She keeps away for ${DEAL.days} days.` : F.let ? `You let her have ${F.place}, ${noon}.` : `You stand guard at ${F.place} with ${names.length > 3 ? many(names.length, 'boat') : listed(names)}, ${noon}.`)),
+    h('p', null, h('b', null, 'Vivian Black: '), h('span', null, F.deal ? `You made a deal. She keeps away for ${DEAL.days} days.` : F.let ? LEFT[F.kind](F) : `You stand guard at ${F.place} with ${names.length > 3 ? many(names.length, 'boat') : listed(names)}, ${noon}.`)),
     ui.btn('Change', () => { S.viv = true; ui.held = null; ui.drawDialog(); ui.$dialog.querySelector('.t-viv button')?.focus({ preventScroll: true }); }, { key: 'change', cls: 'small', label: 'Change your answer to Vivian' })));
   return h('section', { class: 't-viv', key: 'viv' },
-    h('div', { class: 'named' }, portrait('vivian'), h('p', null, h('b', null, 'Vivian Black: '), h('q', null, said), h('small', { class: 't-str' }, `Her strength is ${F.strength} of 100. ${RIVAL_LEVELS[F.level]}`)), done && ui.btn('Keep this answer', () => { S.viv = false; }, { key: 'keep', cls: 'small' })),
+    h('div', { class: 'named' }, portrait('vivian'), h('p', null, h('b', null, 'Vivian Black: '), h('q', null, said), F.kind === 'job' && h('small', { class: 't-str' }, 'If you finish the job before she comes, she stays at home. That counts as kept away.'), h('small', { class: 't-str' }, `Her strength is ${F.strength} of 100. ${RIVAL_LEVELS[F.level]}`)), done && ui.btn('Keep this answer', () => { S.viv = false; }, { key: 'keep', cls: 'small' })),
     h('div', { class: 't-answers' },
       h('div', { class: `t-answer${full ? ' chosen' : ''}`, key: 'guard' }, h('h3', null, full && icon('good'), `Stand guard with ${many(F.n, 'boat')}`, count),
-        plus(`You keep ${F.place}${F.trips ? `, worth ${usd(F.worth)}` : ''}. She gets weaker, and these trips pay ${Math.round(D.RIVAL.proud * 100)}% more for good.`), minus(`${sent === 1 ? 'One boat earns' : `${sent} boats earn`} nothing ${F.when === 'today' ? 'this' : 'tomorrow'} morning: about ${usd(F.cost)}.`),
+        plus([KEEP[F.kind](F), ' ', WON[F.kind](F)]), minus(`${sent === 1 ? 'One boat earns' : `${sent} boats earn`} nothing ${F.when === 'today' ? 'this' : 'tomorrow'} morning: about ${usd(F.cost)}.`),
         ui.btn(open ? `${F.have} of ${F.n} chosen` : 'Choose boats', () => { S.guard = !S.guard; }, { key: 'pick', expanded: !!open })),
-      h('div', { class: `t-answer${F.let && !F.deal ? ' chosen' : ''}`, key: 'let' }, h('h3', null, F.let && !F.deal && icon('good'), 'Let her have it'),
-        plus(`Her guest ${G.name}, a ${lower(TYPE(G.type))}, comes ${F.when === 'today' ? 'tomorrow' : 'the day after'} and pays ${usd(G.fee)}.${room ? '' : ` No ${SIZE[G.size]} berth is free for her now.`}`), minus(`No good trips at ${F.place} for ${F.days} days. She gets a little stronger.`),
-        ui.btn(F.let && !F.deal ? 'Chosen' : 'Let her have it', () => { S.guard = S.viv = false; sim.letGo(); }, { key: 'letgo', pressed: F.let && !F.deal, why: sim.whyNotLetGo() })),
-      h('div', { class: `t-answer${F.deal ? ' chosen' : ''}`, key: 'deal' }, h('h3', null, F.deal && icon('good'), 'Make a deal', count),
-        plus(`You keep ${F.place} without guards, and she keeps away for ${DEAL.days} days.`),
-        F.level === 'strong' && !F.deal ? minus(sim.whyNotDeal()) : minus(`She comes back stronger, with about ${back} of 100.${back > D.RIVAL.strong ? ' That means one boat more, and one guest less for you every morning.' : ''}`),
+      h('div', { class: `t-answer${F.let && !F.deal ? ' chosen' : ''}`, key: 'let' }, h('h3', null, F.let && !F.deal && icon('good'), F.kind === 'place' ? 'Let her have it' : 'Let her come'),
+        plus(`Her guest ${G.name}, a ${lower(TYPE(G.type))}, comes ${F.when === 'today' ? 'tomorrow' : 'the day after'} and pays ${usd(G.fee)}.${room ? '' : ` No ${SIZE[G.size]} berth is free for her now.`}`), minus([LOSE[F.kind](F), ' She gets a little stronger.']),
+        ui.btn(F.let && !F.deal ? 'Chosen' : F.kind === 'place' ? 'Let her have it' : 'Let her come', () => { S.guard = S.viv = false; sim.letGo(); }, { key: 'letgo', pressed: F.let && !F.deal, why: sim.whyNotLetGo() })),
+      h('div', { class: `t-answer${F.deal ? ' chosen' : ''}`, key: 'deal' }, h('h3', null, F.deal && icon('good'), 'Make a deal', goal && h('small', { class: 't-goal' }, icon('star'), 'Counts half for your goal')),
+        plus([KEEP[F.kind](F), ` No guards, and she keeps away for ${DEAL.days} days.`]),
+        F.level === 'strong' && !F.deal ? minus(sim.whyNotDeal()) : minus(`You pay her ${usd(F.price)}, and the next deal costs more. She comes back stronger, with about ${back} of 100.${back > D.RIVAL.strong ? ' That means one boat more, and one guest less for you every morning.' : ''}`),
         ui.btn(F.deal ? 'Chosen' : 'Make a deal', () => { S.guard = S.viv = false; sim.deal(); }, { key: 'deal', pressed: F.deal, why: sim.whyNotDeal() })),
       open && h('div', { class: 't-crew', key: 'crew' }, h('p', null, full ? sent === 1 ? 'She sails there and comes home by herself.' : 'They sail there and come home by themselves.' : `Tick ${many(F.n, 'boat')}. With fewer Vivian stays, and they come home with nothing.`),
         h('div', { class: 't-boats', role: 'group', 'aria-label': `Boats on guard, ${F.have} of ${F.n}` }, show.map(({ b, on, why }) => ui.btn([h('i', { class: 't-tick' }, on && icon('good')), h('span', null, b.name, h('small', null, b.type === 'tug' ? `counts for ${D.RIVAL.tug}` : lower(TYPE(b.type))))], () => { S.viv = false; sim.guard(b.id, !on); }, { key: b.id, pressed: on, why, cls: 't-boat' })),

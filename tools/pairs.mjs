@@ -76,7 +76,7 @@ for (const t of [1, 2, 3, 4, 5]) for (const k of ['rough', 'storm']) TRIES[`${k}
 for (const t of [4, 5]) TRIES[`morrow${t}`] = { ...bad('storm', t), days: 4, sky: (now, seed) => [{ from: now - 1, to: now + (seed & 1 ? 18 : 24) * HOUR + 1 }, { state: 'storm', hours: seed & 2 ? 6 : 12 }] };
 
 // Vivian names a place on the first morning: stand guard, or let her have it. The page of the morning says which is better.
-for (const t of [2, 3, 4, 5]) TRIES[`guard${t}`] = { tier: t, days: 7, quiet: true, both: K => K.fleet({ cargo: 0 }).arrange(), watch: (sim, bot, side) => { sim.s.rival = { strength: 50, next: 0, gone: false }; sim.s.black = {}; bot.o.flag = side ? 'all' : 'no'; const v = bot.vivian.bind(bot); bot.vivian = () => { const f = sim.flag(); if (!f) return; if (!bot.page) bot.page = { ...f, fee: f.door.fee }; sim.s.rival.next = 1e9; if (side) v(); else sim.letGo(); }; } };
+for (const t of [2, 3, 4, 5]) TRIES[`guard${t}`] = { tier: t, days: 7, quiet: true, both: K => K.fleet({ cargo: 0 }).arrange(), watch: (sim, bot, side) => { sim.s.rival = { strength: 50, next: 0, gone: false, deals: 0, glut: 0 }; sim.s.black = {}; bot.o.flag = side ? 'all' : 'no'; const v = bot.vivian.bind(bot); bot.vivian = () => { const f = sim.flag(); if (!f) return; if (!bot.page) bot.page = { ...f, fee: f.door.fee }; sim.s.rival.next = 1e9; if (side) v(); else sim.letGo(); }; } };
 
 /* ================= one copy, played ================= */
 function play({ text, what, side, pair, days, style }) {

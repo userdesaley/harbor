@@ -92,9 +92,15 @@ export const GUESTS = {
   name: [0.75, 0.005],                                   // guests pay more in a harbor with a good name: this, plus this for every point of reputation
 };
 export const JOBS = { offers: 2, slots: 3, pay: 0.45, late: 0.15, rep: 4 };   // contracts on offer in the morning, contracts at once, reward as a share of what the trips bring anyway, what being late costs: a share of the reward, and reputation
-// From stage 2 clients ask every morning (two, more with an office) and only one can be chosen: the bigger jobs pay more, the smaller ones bring one more guest.
-// pay: reward as a share of what the trips bring; share: how much of the good trips she asks for; far: the jobs of one morning differ at most this much in size, if possible
-export const PAIR = { tier: 2, clients: 2, far: 3, money: { pay: 0.65, share: [0.45, 0.6], rep: 3 }, guest: { pay: 0.3, share: [0.3, 0.42], rep: 3 } };
+// From stage 2 clients ask every morning (two, more with an office) and only one can be chosen. Each has a character of its own.
+// pay: reward as a share of what the trips bring; days: time to do it; share: how much of the good trips of those days it asks for, able: and at most how much of what your boats can sail; late and lose: what being late costs, as a share of the reward and in reputation;
+// rounds: a regular comes back by himself, and this is how his reward grows; guest: one more guest asks the next morning, and one more may be welcomed.
+export const PAIR = { tier: 2, clients: 2 };
+export const ASKS = {
+  rush:   { pay: 1.1, days: [2, 2], share: [0.5, 0.65], able: 0.5, rep: 3, late: 0.5, lose: 6 },
+  steady: { pay: 0.3, days: [3, 4], share: [0.3, 0.42], able: 0.4, rep: 1, late: 0, lose: 0, rounds: [1, 1.5, 2] },
+  friend: { pay: 0.1, days: [3, 5], share: [0.25, 0.36], able: 0.4, rep: 5, late: 0.15, lose: 4, guest: 1 },
+};
 // From stage 3 three people of the town have a wish each week, and one can be chosen. Done in time, their thanks helps for a week; there is no penalty.
 // more: how much more than in your last 7 days they ask for (happy: guests more); least: the smallest wish; rest: days without a trip to one place; known: days that must be counted first. The thanks: extra pay, extra good trips, part of a day's income in cash, extra guests.
 export const TOWN = { tier: 3, days: 7, list: 3, known: 4, more: { fish: 1.1, tours: 1.1, salvage: 1.1, happy: 1 }, least: { fish: 60, tours: 6, salvage: 3, happy: 2 }, rest: 5, thanks: { mia: 1.3, vales: 1.15, tomas: 1, rosa: 0.5, bruno: 1 } };
@@ -103,7 +109,10 @@ export const REP = { easy: 50, fade: 0.05 };             // above `easy` gains s
 export const FRIENDS = { mia: 5, bruno: 1.25 };
 // boats = how many she brings, by tier. every = days between flags, first = days after tier 2, days = how long she stays, matters and odds = half the time she wants a place worth at least 0.4 of your best one and her own guest pays 0.35 to 0.65 of what guarding would leave you, half the time a smaller place (down to 0.08 of the best one) and her guest pays 1.5 to 2.1 times as much, waits = mornings her guest asks for a berth, proud = what trips there pay more for good after she turned back, morning = share of a day's income a guard misses, turned and stayed = change of her strength,
 // weak = below this she brings a boat less and comes a day later, strong = above this a day earlier, rich = with more than this many nights' fee her guest comes in a larger boat, fuel and wear = what a guard uses, as a share of the tank and in condition, tug = boats a tug counts for on guard.
-export const RIVAL = { boats: [0, 0, 2, 3, 4, 4], every: 4, first: 2, days: 3, matters: [0.4, 0.08], odds: [[0.35, 0.65], [1.5, 2.1]], proud: 0.03, rich: 12, waits: 3, morning: 0.4, turned: 10, stayed: 5, strength: 50, weak: 35, strong: 65, fuel: 0.15, wear: 2, tug: 2, more: 1, draws: 1, deal: { days: 8, strength: 10 } };   // more = extra boats of a strong Vivian, draws = guests she takes from you every morning
+export const RIVAL = { boats: [0, 0, 2, 3, 4, 4], every: 4, first: 2, days: 3, matters: [0.4, 0.08], odds: [[0.35, 0.65], [1.5, 2.1]], proud: 0.03, rich: 12, waits: 3, morning: 0.4, turned: 10, stayed: 5, strength: 50, weak: 35, strong: 65, fuel: 0.15, wear: 2, tug: 2, more: 1, draws: 1, deal: { days: 8, strength: 10, price: 0.15, step: 0.15, goal: 0.5 },
+  fish: 0.75, half: 0.5, thanks: 0.25, name: 2, least: 0.06, much: 1, muchTier: 3 };
+// What she may want: a place (its good trips), the fish market (fish pays only `fish` of its price as long as she stays), a guest (leaves, and you pay back the nights that are left) or a job (pays `half`). From stage muchTier on she brings `much` more boats when most is at stake. Turned back, a job pays `thanks` more and a guest speaks well of you, `name` reputation. least = not worth her while below this share of your best place.
+// A deal costs this share of what is at stake, and `step` more for every deal before it; each time you turn her back one of them is forgotten. It counts as `goal` of a time she was kept away.   // more = extra boats of a strong Vivian, draws = guests she takes from you every morning
 
 // To reach a tier you need some of its goals, see DIFFICULTY. With guests and Vivian you are fastest. Without one of them the others take a little longer, so that fishing, freight and contracts are a way up too. big = charters, crossings and freight runs, turned = Vivian turned back.
 export const TIERS = [null,

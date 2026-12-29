@@ -178,7 +178,7 @@ body.has-drawer:not(.wide) #alerts { max-height: calc(var(--vh) * 100 - var(--pa
 .talk #chip, .talk #alerts, .talk #nav, .talk #inspector, .photo #scene, .photo #wheel { display: none; }
 
 .busy { padding: 0 0.5rem; border-radius: 3px; background: var(--flag); color: var(--ink); font-weight: 600; }
-.aim { display: flex; flex-wrap: wrap; align-items: center; gap: 0.2rem 0.8rem; } .aim b { padding: 0 0.6rem; border-radius: 3px; background: var(--flag); } .aim b.guest { background: var(--sea); color: var(--on-ink); }
+.aim { display: flex; flex-wrap: wrap; align-items: center; gap: 0.2rem 0.8rem; } .aim b { padding: 0 0.6rem; border-radius: 3px; background: var(--flag); } .aim b.guest, .aim b.friend { background: var(--sea); color: var(--on-ink); } .aim b.steady { background: var(--green); color: #fff; }
 .cards.pick { grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); } .d-contracts h3 small { font-weight: 400; color: var(--ink-2); }
 
 .running { padding: 0.5rem 0.9rem; border-inline-start: 4px solid var(--sea); background: var(--paper-2); color: var(--ink); } .d-contracts > .running { margin-bottom: 0.9rem; } .undo { border-color: var(--sea); }
