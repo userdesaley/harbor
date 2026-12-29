@@ -66,6 +66,12 @@ Nothing in the guide holds anybody up. A step asks for one press at a time, and 
 
 The lines come when their subject first matters, at most one every four hours of the game and never beside an open card. Only what cannot wait is said at once.
 
+### One thing at a time
+
+News do not all arrive at once, although much happens at 06:00. What cannot wait is shown at once: a boat in trouble, a storm warning, and every answer to something you have pressed. Everything else waits for a quiet moment, first the result of yesterday, then what matters most, 12 to 22 seconds apart. Of several news about the same thing only the latest is told. Stories and events come the same way, one after the other, and their time is long enough for it. On a phone a card that nobody answers folds into one line after 25 seconds.
+
+When nothing has happened for 40 seconds, the harbor does something small by itself: somebody in sight says a line, a fish jumps, or two boats greet each other. None of it waits for an answer. The lines can be switched off under Settings, Play. All the time some gulls go along with a fishing boat that brings her catch home, people on the quay wave at boats with passengers, and the church strikes at eight, at noon and at six.
+
 ## 4. Stages and goals
 
 You need **any 3** goals from the list to reach a stage. On Hard you need **any 4** from stage 3 on. Totals count from the start of the game.
@@ -153,7 +159,11 @@ Big trips are private charters, island crossings and freight runs.
 - Every skipper has one strong side: half the breakdowns, 20% less fuel, 12% more from passengers, 18% more fish, 25% less wear, or safe from storms.
 - And one weak side: trips 8% longer, 15% more fuel, passengers pay 8% less, 10% less fish, 20% more wear, 40% more breakdowns, or 20% more wages. The two never contradict each other: a steady or careful skipper is never careless or rough, a thrifty one never wastes fuel.
 - **A boat you buy has no skipper.** You steer a small one yourself (Take the wheel), and every heart you lose costs part of the pay; three hearts bring 10% more. When the third heart is gone a tug brings her home by itself. You pay for it, or your own tug does it, and you are paid for the trip only if you had already been at your place. Tugs, yachts, ferries and cargo ships stay in port until you hire somebody. The rest of the harbor goes on while you steer.
-- **Get ready and go**: the button at the top of a boat repairs her when she is below her limit, fills the tank when her last trip needs it, and sends her there. You press it for every trip, and it costs what the single steps cost. It appears after the guide, and not for a boat on Repeat.
+- **One boat after the other**: after the guide, the boat that waits for you stands in the line at the bottom (at the top on a wide screen), with what she has just brought home, the trip she would make next, and one button. It repairs her when she is below her limit, fills the tank when the trip needs it, and sends her there. You press it for every trip, and it costs what the single steps cost. A press on her name offers another trip, the arrow the next boat.
+  - Only boats that can leave now for full pay stand there: not at night with passengers, not when no good trip is left, and not when a storm would surely catch them. The trip offered is the one she made last, or the best paid one that is open.
+  - The view then moves on to the next boat that waits, and back to where it was when nobody waits any more. A touch of the harbor stops that, and Settings, Play switches it off.
+  - The same button stands at the top of the panel of a boat.
+- **Sail along**: while everybody is out and nothing waits for you, a button takes the view out to sea with one of the boats. The skipper says something now and then. The view comes back when she lies at the dock, or when you press Back to the harbor.
 - **Tanks**: motorboat 120 L, fishing boat 230, service tug 300, yacht 400, ferry 1,000, cargo ship 4,400. The longest trip takes about two thirds of a full tank, and at most 80% with the thirstiest skipper. Every trip shows what it takes. Fuel is marked as low when it is not enough for the trip she is on, for the trips she repeats, or for even her shortest trip.
 - **Bigger tank**: a refit for 10% of the price of the boat (cheaper with a boatyard). It takes 6 hours, holds 50% more fuel for good, and does not take the place of the engine, hull or comfort refit.
 - The gauges of a boat move all the time: fuel and condition fall on the way out, at work and on the way home, and rise while she refuels or is in repair.
@@ -267,7 +277,7 @@ At stage 5, when her strength is 20 or less, you can buy her company for $400,00
   - **A friend:** 10%, 5 reputation, and on the morning after you finish, one more boat asks for a berth and you may welcome one more guest. That is worth nothing without a free berth.
   - The clients of one morning have different characters as far as possible. With an office 3 clients ask (4 at level 3), and you still take one.
 - Otherwise being late or dropping one costs 15% of the reward and 4 reputation. This is free until you have finished 3 contracts.
-- For 10 seconds after taking a job, "Undo" gives it back for free, and all clients of the morning are there again.
+- When a boat that can do the job lies at the dock, the view goes to her, with that trip ready in the line at the bottom. For 10 seconds after taking a job, "Undo" gives it back for free, and all clients of the morning are there again.
 - "Send boats on this job" sets suitable boats on Repeat for it.
 
 ### The wishes of the town (from stage 3)

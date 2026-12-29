@@ -113,6 +113,15 @@ While somebody learns the game a thin amber ring, without blinking, marks what t
 
 Everything else is told when it first matters, in one line from somebody who would say it (`INTROS`), with a button that leads there and marks the thing. `tools/words.mjs` shows on which day each of them comes. All of it can be read again under Settings, Help (`HELP_PAGES`). A new feature needs three things: a line in `INTROS` or `LOOKS`, a topic in `HELP_PAGES`, and the way there in `SHOW` (`ui.js`).
 
+## One continuous day
+
+The game must never feel like a row of screens, waits and messages. Four rules keep it together:
+
+1. **One voice.** The rules may have ten things to say in the same minute. `news.js` turns them into messages and gives each a rank, `teller.js` lets one come after the other, and `tools/flow.mjs` measures the result: before it 38% of the messages came within 4 seconds of another one and 64% of the time lay in silences of more than a minute; now about 4% and 5%. New messages go through `ui.tell()`, never straight to `ui.notice()`, unless they answer the player.
+2. **Stay in the harbor.** What is done often is done in the line at the bottom, with the boat herself in sight (`turn.js`). A page is a sheet, and the harbor goes on above it or beside it. After an order the view moves on to what comes next, never away from what the player looks at by himself: a touch always wins.
+3. **Silence is filled with life, not with cards.** `murmur.js` holds what people say, `small.js`, `life.js` and `folk.js` what can be seen. A line fits what is in sight at that moment, or it is not said.
+4. **The clock stops only for a talk and for what cannot wait.**
+
 ## People, sights and finds
 
 Tomas, Mia, Vivian and four others have stories in five chapters. A card says that somebody wants to talk; the chapter itself is a conversation with portraits, and the clock stands still meanwhile. After four chapters a friend helps the harbor for good. The fifth chapters belong together: they tell what happened on the night the lamp went out, and end with a letter from Aunt Marta. Rare events and sights turn up on their own days. Fishing nets and sights fill a collection. The stories are in `js/tales.js`, the rest in `js/people.js`, and Locals shows it. See [the people of Harbor](PEOPLE.md).
@@ -130,7 +139,7 @@ Every message has a button that closes it. One about a sight stays 12 seconds; t
 ### On a phone
 
 - It can be held either way. Sideways a panel stands beside the harbor, upright it comes up from below. Either way what is selected stays in sight: the view centres on the part that no panel covers.
-- The eight buttons at the bottom have an icon, a word and a number or a mark. Build, Fleet and the other pages take the whole screen.
+- The four buttons at the bottom have an icon, a word and a number or a mark. Build, Fleet and the other pages are sheets: upright they leave the harbor in sight above them until their list is read further down, sideways beside them. A tap on the harbor closes them, and so does pulling them down. Only the map takes the whole screen.
 - The arrow in the head of a panel makes it short. Following a boat does so by itself. Upright the panel can also be pulled down and up.
 - Fingers work as on a map: one moves, two zoom, turn and tilt. A tap chooses, two taps go there, a long press on a place sends the chosen boat. A tap on the name of a boat counts as the boat. Two round buttons show the whole harbor and the view from above.
 - At the wheel there are two levers. The left one turns the boat and goes back to the middle. The right one is the engine and stays where it is left.

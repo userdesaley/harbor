@@ -176,7 +176,7 @@ function vivian(ui, T) {
 export function askPanel(ui, id) {
   const { sim } = ui, T = sim.today(), a = T.asks.find(x => x.id === id); if (!a) return [ui.head('She has sailed on.', () => ui.close())]; const none = !a.berths.length, docks = docksOf(sim, a);
   return [ui.head(a.name, () => ui.close()), h('p', { class: 'sub', key: 'sub' }, `${TYPE(a.type)}, stays ${many(a.nights, 'night')}`), h('p', { class: 'pay', key: 'fee' }, 'She pays ', h('b', null, usd(a.fee)), '.'), h('div', { class: 't-more', key: 'more' }, lines(a, wishOf(sim, a))),
-    none ? h('p', { class: 'why', key: 'none' }, `No ${SIZE[a.size]} berth is free.`) : [h('h3', { key: 'h' }, 'Where shall she lie?'), h('div', { class: 't-docks', key: 'docks' }, docks.map(k => { const why = sim.whyNotWelcome(a.id, k.id); return dockBtn(ui, a, k, why, () => { if (!sim.welcome(a.id, k.id)) return; ui.app.play('success'); ui.toast(`${a.name} comes in.`); const v = sim.s.visitors.find(v => v.name === a.name && v.berth === k.id); ui.app.select(v ? { kind: 'visitor', id: v.id } : null); }); }))],
+    none ? h('p', { class: 'why', key: 'none' }, `No ${SIZE[a.size]} berth is free.`) : [h('h3', { key: 'h' }, 'Where shall she lie?'), h('div', { class: 't-docks', key: 'docks' }, docks.map(k => { const why = sim.whyNotWelcome(a.id, k.id); return dockBtn(ui, a, k, why, () => { if (!sim.welcome(a.id, k.id)) return; ui.app.play('success'); ui.toast(`${a.name} comes in.`); ui.welcomed(sim.s.visitors.find(v => v.name === a.name && v.berth === k.id)); }); }))],
     h('p', { class: 'fine', key: 'fine' }, a.door ? 'From Vivian\u2019s harbor. She does not count for today.' : `You may welcome ${many(T.picks, 'guest')} today. The others sail on.`)];
 }
 export function rivalPanel(ui) {

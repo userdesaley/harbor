@@ -39,6 +39,7 @@ Change numbers in `js/data.js`, never the keys. The screen reads them from there
 node tools/app.mjs                 # the app: every file the game loads must be listed in sw.js
 node tools/bots.mjs check          # rules, saves, refused actions, traffic
 node tools/bots.mjs 60 1,2,3 all   # days, seeds, styles: the day each tier is reached
+node tools/flow.mjs                # the pace: how evenly the harbor speaks, and how long it is silent
 node tools/pairs.mjs               # what one building, boat or choice is worth
 node tools/stories.mjs             # every story with every answer
 node tools/begin.mjs               # the whole beginning with every answer

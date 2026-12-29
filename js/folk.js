@@ -14,7 +14,7 @@ const ROD = { upper: .73, lower: .98 };                                         
 
 // aBody of a vertex: HUE, SHOW * 16 + limb, and how far it follows the upper and the lower joint, 0..255.
 const POSE = `
-attribute vec4 aBody, aPose, aLook; uniform vec4 uLeg, uArm; uniform float uKind;    // aPose: step, how much she walks, sits, gesture (1 holds a rod, 2 talks); aLook: four random numbers; uLeg, uArm: y and z of the upper and the lower joint
+attribute vec4 aBody, aPose, aLook; uniform vec4 uLeg, uArm; uniform float uKind;    // aPose: step, how much she walks, sits, gesture (1 holds a rod, 2 talks, 3 waves); aLook: four random numbers; uLeg, uArm: y and z of the upper and the lower joint
 bool gown(){ return aLook.y > (uKind == 1.0 ? 0.62 : 2.0) && aPose.z < 0.5; }
 void turn(inout vec3 p, inout vec3 n, vec2 at, float a){ float c = cos(a), s = sin(a); mat2 m = mat2(c, -s, s, c); p.yz = m * (p.yz - at) + at; n.yz = m * n.yz; }
 void pose(inout vec3 p, inout vec3 n){
@@ -25,9 +25,10 @@ void pose(inout vec3 p, inout vec3 n){
     turn(p, n, uLeg.zw, -v * mix(walk * (0.10 + 0.85 * max(0.0, cos(foot))), 1.5, sit));
     turn(p, n, uLeg.xy, w * mix(walk * (0.06 + 0.44 * sin(foot)), 1.5, sit));
   } else if (limb > 2) {
-    float talk = step(1.5, act), fish = step(0.5, act) - talk, lift = side > 0.0 ? 0.5 + 0.35 * sin(uTime * 1.9 + aPose.x) : 0.15;
-    turn(p, n, uArm.zw, v * (0.18 + 0.30 * walk + 0.75 * sit + fish * 0.8 + talk * lift * 2.0));
-    turn(p, n, uArm.xy, w * (0.03 - walk * 0.42 * sin(foot) + 0.42 * sit + fish * 0.7 + talk * lift * 0.5));
+    float hail = step(2.5, act), talk = step(1.5, act) - hail, fish = step(0.5, act) - talk - hail, lift = side > 0.0 ? 0.5 + 0.35 * sin(uTime * 1.9 + aPose.x) : 0.15;
+    float up = side > 0.0 ? hail : 0.0;                                             // one arm goes up, and the hand waves
+    turn(p, n, uArm.zw, v * (0.18 + 0.30 * walk + 0.75 * sit + fish * 0.8 + talk * lift * 2.0 + up * (0.25 + 0.45 * sin(uTime * 8.0 + aPose.x))));
+    turn(p, n, uArm.xy, w * (0.03 - walk * 0.42 * sin(foot) + 0.42 * sit + fish * 0.7 + talk * lift * 0.5 + up * 2.75));
   }
   float up = smoothstep(uLeg.x, uArm.x, p.y), a = walk * 0.08 * sin(aPose.x) * up + act * 0.03 * sin(uTime * 0.7 + aPose.x) * up; mat2 m = mat2(cos(a), -sin(a), sin(a), cos(a)); p.xz = m * p.xz; n.xz = m * n.xz;      // the shoulders swing against the legs
   p.y += walk * 0.018 * cos(2.0 * aPose.x) - sit * (uLeg.x - ${SEAT.toFixed(2)});
@@ -78,6 +79,10 @@ export class Folk {
     });
   }
   setQuality(q) { this.q = q; for (const m of this.mesh) m.castShadow = q > 1; }
+  // Whoever stands or walks close to a boat that comes or goes stops for a moment, turns to her and waves.
+  wave(x, z, reach = 34) { let n = 0; for (const w of this.all) if (w.size > .8 && w.act !== 1 && w.act !== 3 && n < 7 && Math.hypot(w.x - x, w.z - z) < reach) { w.hail = 2.6 + Math.random() * 2; w.to = [x, z]; n++; } return n; }
+  // Who can be seen there now, for the small talk: { x, y, z, rod, child, sits, at } where at() is where they are by then.
+  around(x, z, reach) { return this.all.filter(w => w.size > .8 && Math.hypot(w.x - x, w.z - z) < reach).map(w => ({ x: w.x, y: w.y, z: w.z, rod: w.act === 1, child: w.kind === CHILD, sits: w.act === 3, at: () => w.size > .3 ? w : null })); }
 
   // Gives everyone something to do near the open docks: a third of them on the docks, the rest on the promenade.
   assign(open) {
@@ -102,12 +107,12 @@ export class Folk {
     const want = Math.round(share * PEOPLE * [.4, .75, 1][this.q] * (.35 + .65 * (1 - env.night)) * (1 - .55 * env.rain) * (env.look === 'storm' ? .3 : 1)), n = this.mesh.map(() => 0), near = n.map(() => 1e9); if (!n.length) return;
     for (let i = 0; i < PEOPLE; i++) {
       const w = this.all[i], here = i < want && (w.path || env.rain < .3); w.size = clamp(w.size + (here ? dt : -dt) * .8 + (dt === 0 && here ? 1 : 0)); const m = this.mesh[w.kind], P = m.pose.array, k = w.at; if (w.size > 0) { n[w.kind] = k + 1; if (eye) near[w.kind] = Math.min(near[w.kind], Math.hypot(eye.x - w.x, eye.y - w.y, eye.z - w.z)); }
-      let going = 0, foot = i;
-      if (w.path) {
+      let going = 0, foot = i; const hail = w.hail > 0; if (hail) { w.hail -= dt; if (w.path) w.yaw = Math.atan2(w.to[0] - w.x, w.to[1] - w.z); }
+      if (w.path && !hail) {
         w.d += dt * w.sp * hurry; const [ax, az, bx, bz] = w.path, u = w.d % (w.len * 2), back = u > w.len, at = back ? 2 * w.len - u : u, end = Math.min(at, w.len - at), round = (1 - smooth(0, .5, end)) * (at < w.len / 2 === back ? 1 : -1);          // she turns round on the last half metre
         w.x = ax + (bx - ax) * at / w.len; w.z = az + (bz - az) * at / w.len; w.yaw = Math.atan2(bx - ax, bz - az) + (back ? PI : 0) + round * PI / 2; going = Math.min(1, .5 + end) * Math.min(1, w.sp * hurry * .75); foot = w.d * 4.2 / w.h / (w.kind === CHILD ? .7 : 1);
       }
-      P[k * 4] = foot % (PI * 2); P[k * 4 + 1] = going; P[k * 4 + 2] = w.act === 3 ? 1 : 0; P[k * 4 + 3] = w.act % 3;
+      P[k * 4] = foot % (PI * 2); P[k * 4 + 1] = going; P[k * 4 + 2] = w.act === 3 ? 1 : 0; P[k * 4 + 3] = hail ? 3 : w.act % 3;
       o.position.set(w.x, w.y, w.z); o.rotation.set(0, w.yaw, 0); o.scale.setScalar(w.h * w.size); o.updateMatrix(); m.setMatrixAt(k, o.matrix);
     }
     this.mesh.forEach((m, i) => { m.geometry = near[i] < NEAR ? m.close : m.far; m.count = n[i]; m.visible = n[i] > 0; m.instanceMatrix.needsUpdate = m.pose.needsUpdate = true; });

@@ -141,7 +141,7 @@ export class Sim {
     const s = this.s, B = s.boats, h = now / HOUR % 24, led = s.guide.off || s.guide.step >= 8; if (h < 6 || h > 20 || this.learning()) return;
     // What cannot wait is said within the hour, everything else at 06:00, 10:00, 14:00 or 18:00 and never beside an open card, so that there is time for one thing after the other.
     const soon = { flag: s.flag && !s.flag.let, storm: B.length > 0 && this.stormAhead(), rough: led && this.roughAhead() && B.some(b => this._able(b).some(r => D.ROUTES[r].far)) };
-    const calm = h % 4 !== 2 || s.cards.length ? {} : { guests: s.asks.length > 0, jobs: s.contracts.offers.some(c => c.aim), stars: s.contracts.done > 0, sea: !s.past || h === 6, menu: led, again: led && B.some(b => !b.mine && b.trips > 0 && !b.order.repeat), money: h === 6 && s.ledger.days.length > 0, goals: s.tier >= 2,
+    const calm = h % 4 !== 2 || s.cards.length ? {} : { guests: s.asks.length > 0, jobs: s.contracts.offers.some(c => c.aim), stars: s.contracts.done > 0, sea: !s.past || h === 6, turn: led && this.waiting().length > 0, menu: led, money: h === 6 && s.ledger.days.length > 0, goals: s.tier >= 2,
       repeat: this.mayRepeat() && B.some(b => !b.mine) && !B.some(b => b.order.repeat), dock: s.tier >= D.DOCKS.s2.tier && s.docks.length === 1 && !Object.keys(s.dockWork).length && !this.freeBerth('S'),
       office: s.tier >= D.BUILDINGS.office.tier && B.length > 1 && !s.plots.some(p => p?.type === 'office'), people: Object.values(s.people).reduce((n, p) => n + p.picks.length, 0) > (s.past ? 2 : 0),
       front: s.asks.some(a => has(D.BUILDINGS, a.wish)) || s.plots.filter(p => p && p.level > 0).length >= 2, name: s.tier >= 2 && s.rep >= 2 * D.GUESTS.fame, fish: B.some(b => b.type === 'fishing'),
@@ -808,6 +808,15 @@ export class Sim {
   /* one press: repair her if she is worn, fill the tank if the trip needs it, and send her. You pay the same as by hand */
   // The trip she made last. When no good one is left there, another of hers that has some.
   lastRoute(b) { const L = this._able(b), last = L.includes(b.order.route) ? b.order.route : L[0], good = r => (this.free(r, b) >= 1 || this._jobWants(r, b)) && this.quote(b.id, r).net[1] > 0; return good(last) ? last : L.find(good) || last; }
+  // The trips a boat could leave on right now for her full pay, once she has fuel and is in order; the best paid one first. None where a storm would surely catch her.
+  openTrips(b) {
+    if (b.mine || b.then || !this._idle(b) || this._guards(b)) return []; const shut = this.wx().state === 'storm' || !this._paxOpen();
+    return this._able(b).filter(r => !(shut && D.ROUTES[r].pax) && !this.whyNotPrepare(b.id, r)).map(r => this.quote(b.id, r)).filter(q => q.demand >= 1 && q.net[1] > 0 && !q.storm?.sure).sort((x, y) => y.perHour - x.perHour).map(q => q.route);
+  }
+  // Your boats that have nothing to do and somewhere to go.
+  waiting() {
+    const key = `${this.version} ${Math.floor(this.s.now)}`; if (this._waits?.key !== key || this._waits.s !== this.s) this._waits = { key, s: this.s, list: this.learning() ? [] : this.s.boats.filter(b => !b.mine && this.status(b.id).key === 'idle' && this.openTrips(b).length > 0) }; return this._waits.list;
+  }
   careFor(b, route) {
     const at = b.busy?.kind, repair = at !== 'repair' && b.condition < Math.max(b.order.repairAt, 15), fuel = at !== 'fuel' && (this.short(b, route) || this.tight(b, route) || b.fuel < 1);
     return { repair, fuel, cost: (repair ? this.repairCost(b.id) : 0) + (fuel ? this.refuelCost(b.id) : 0) };
@@ -1406,18 +1415,20 @@ export class Sim {
     if (this.wx().state === 'storm') { const w = this.forecast().find(x => x.state === 'storm'); return { kind: 'storm', left: null, part: null, at: w ? w.to : null, text: 'She stays in port until the storm is over' }; }
     return null;
   }
-  hint() {
+  // later: cards that have not been shown yet, so the line does not speak of them.
+  hint(later = null) {
     const s = this.s, urgent = s.cards.find(c => c.kind === 'urgent'); if (urgent) return `${urgent.title}. Decide what happens next.`;
     if (s.hands) return B0.STEPS[s.hands.step].goal;
     if (!s.guide.off && s.guide.step < 8) return this.guideText();
     if (!s.boats.length) return 'Buy a boat to start earning.';
     const job = s.contracts.active.find(c => this.contractIdle(c)); if (job) return `Nobody works on your contract: ${job.title}.`;
-    const idle = s.boats.filter(b => this.status(b.id).key === 'idle'), alone = idle.find(b => b.mine); if (alone) return this.steers(alone) ? `${alone.name} has no skipper. Take the wheel, or hire one.` : `${alone.name} needs a skipper before she can sail.`; if (idle.length === 1) return `${idle[0].name} is waiting for orders.`; if (idle.length) return `${idle.length} boats are waiting for orders.`;
-    if (s.cards.length) return `${s.cards[0].title}: give your answer.`;
+    const idle = s.boats.filter(b => this.status(b.id).key === 'idle'), alone = idle.find(b => b.mine), now = this.waiting(); if (alone) return this.steers(alone) ? `${alone.name} has no skipper. Take the wheel, or hire one.` : `${alone.name} needs a skipper before she can sail.`; if (now.length === 1) return `${now[0].name} is waiting for orders.`; if (now.length) return `${now.length} boats are waiting for orders.`;
+    const card = s.cards.find(c => !later?.has(c.id)); if (card) return `${card.title}: give your answer.`;
     const flag = this.flag(); if (flag && !flag.let && flag.have < flag.n && (s.boats.length > flag.have)) return `Vivian comes to ${flag.place} at noon ${flag.at - s.now > 12 * HOUR ? 'tomorrow' : 'today'}. Her yacht lies outside.`;
     if (s.asks.length && !s.tomas && s.asks.some(a => (a.door || s.picks > 0) && this.freeBerth(a.size))) return 'Guests wait outside the breakwater. Choose who may come in.';
     if (s.call) return `${C.CAST[C.CALLS[s.call.route].who].name} asks for you at the wheel.`;
     const wait = this.allHeld(); if (wait) return { storm: `Your boats wait for the storm to pass, until ${this.at((this.forecast().find(w => w.state === 'storm') || this.wx()).to)}.`, night: 'Passengers sleep now. Your boats leave at 06:00.' }[wait] || 'No good trips are left for your boats today. New ones come at 06:00.';
+    if (idle.length) { const k = this.wx().state === 'storm' ? 'storm' : !this._paxOpen() ? 'night' : ''; if (k) return k === 'night' ? 'Passengers sleep now. The boats can leave again at 06:00.' : `Your boats wait for the storm to pass, until ${this.at((this.forecast().find(w => w.state === 'storm') || this.wx()).to)}.`; }
     if (s.contracts.active.length < this.contractSlots() && s.contracts.offers.length) return s.contracts.offers[0].aim ? `Choose a contract. ${plural(s.contracts.offers.length, 'client')} ${s.contracts.offers.length > 1 ? 'ask' : 'asks'} today.` : `Take a contract. ${plural(s.contracts.offers.length, 'offer')} open.`;
     const g = this.goal(); if (!g) return 'The Grand Harbor is finished. Sail on.';
     if (g.tier === 6) return s.finale.left ? `Stage ${s.finale.stage + 1} of ${D.FINALE.label} is being built.` : s.finale.stage === D.FINALE.stages - 1 && s.finale.contracts < D.FINALE.contracts ? `${D.FINALE.label}: ${plural(D.FINALE.contracts - s.finale.contracts, 'more contract')} needed.` : this.whyNotBuildFinale() ? `${D.FINALE.label}: save ${usd(D.FINALE.stage)} for the next stage.` : `Build the next stage of ${D.FINALE.label}.`;

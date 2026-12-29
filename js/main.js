@@ -3,7 +3,7 @@
 let tr = t => t;                                                        // the language, once it is loaded
 const fail = (title, text) => window.harborFail ? window.harborFail(tr(title), tr(text), tr('Reload the page')) : (document.body.textContent = tr(title));
 const URL_HELP = 'http://localhost/AIgames/harbor/';
-const DEFAULTS = { quality: 'auto', master: 0.7, ambience: 0.6, effects: 0.8, scale: 100, reduce: false, autoPause: true, invert: false, fastNights: true, full: true, held: 'any' };
+const DEFAULTS = { quality: 'auto', master: 0.7, ambience: 0.6, effects: 0.8, scale: 100, reduce: false, autoPause: true, invert: false, fastNights: true, talk: true, glide: true, full: true, held: 'any' };
 const SAVE_EVERY = 15;
 
 function openStorage() {
@@ -88,7 +88,7 @@ async function start() {
   const KEPT = 'harbor-save-kept', kept = () => { try { return storage?.getItem(KEPT) || ''; } catch { return ''; } };
   const app = {
     wheel: null, phone: null, THREE, sim, world, fleet, audio, cam, camera, renderer, dom: canvas, settings, storage, broken, ui: null,
-    playing: false, skipping: false, skipTo: 0, guided: null, placement: null, selection: null, selectedBoat: null, following: false, riding: false, photo: false,
+    playing: false, skipping: false, skipTo: 0, guided: null, placement: null, selection: null, selectedBoat: null, aboard: null, following: false, riding: false, photo: false,
     lastSpeed: 1, night: 0, awake: -1, holds: 0, resume: 0, autoSpeed: 0, frameMs: 0, fps: 0,
 
     // --- time
@@ -119,6 +119,8 @@ async function start() {
         && !sim.s.boats.some(b => { const k = sim.status(b.id).key; return k === 'trouble' || (k === 'idle' && data.BOATS[b.type].routes.some(r => data.ROUTES[r].lots)); });
       if (this.night ? !free : free && sim.speed && sim.speed < 4) { if (this.night) this.endNight(); else { this.night = sim.speed; sim.setSpeed(4); ui.dirty = true; } }
     },
+    // The church on the hill at eight, at noon and at six.
+    chime() { const h = Math.floor(sim.s.now / 60) % 24; if (h === this.hour) return; const first = this.hour === undefined; this.hour = h; if (!first && [8, 12, 18].includes(h) && this.playing && sim.speed && sim.speed < 4 && !this.skipping && !sim.s.hands) this.play('bell'); },
     endNight() { if (!this.night) return; const v = this.night; this.night = 0; if (sim.speed) sim.setSpeed(v); this.ui.dirty = true; },
     wake() { if (this.night) { this.endNight(); this.awake = Math.floor(sim.s.now / 1440 + 1 / 12); } },
     unhold() { if (this.holds && !--this.holds) sim.setSpeed(this.resume); },
@@ -172,7 +174,12 @@ async function start() {
     above() { if (this.wheel?.on || sim.s.hands || this.placement) return; this.stopFollow(); cam.above(); },
     // Close to the old dock, where the beginning is told.
     dockView(seconds = 1.4) { if (this.wheel?.on) return; this.stopFollow(); cam.idle = false; cam.saved = null; cam.glideTo({ x: 1, y: 3, z: 14, yaw: -0.42, pitch: 0.24, dist: 62 * cam.far }, seconds); },
-    stopFollow() { this.following = this.riding = false; cam.follow(null); cam.ride(null); this.ui.dirty = true; },
+    stopFollow() { this.following = this.riding = false; this.leave(); cam.follow(null); cam.ride(null); this.ui.dirty = true; },
+    // Out to sea with a boat, with no panel over the view, until she lies at the dock again or the player has seen enough.
+    along(id) { const p = fleet.pose(id); if (!p?.vis) return; this.ui.closeDrawer(false); this.select(null); this.stopFollow(); this.ui.turn.stop(); this.aboard = this.selectedBoat = id; this.landing = 2.5; this.riding = true; cam.ride(() => { const q = fleet.pose(id); return q && q.vis ? q : null; }); this.ui.dirty = true; },
+    leave() { if (!this.aboard) return false; this.aboard = null; if (!this.selection) this.selectedBoat = null; return true; },
+    ashore() { this.leave(); this.home(); },
+    sailing(dt) { if (this.aboard && sim.boat(this.aboard)?.nav.st === 'berth' && (this.landing -= dt) <= 0) this.ashore(); },
     toggleFollow() {
       const id = this.selectedBoat; if (!id) return this.ui.toast('Select a boat first, then press V to follow it.');
       if (this.following) return this.stopFollow();
@@ -324,7 +331,7 @@ async function start() {
   }
 
   cam.groundHeight = (x, z) => world.groundHeight(x, z);
-  cam.onFollowEnd = () => { app.following = app.riding = false; if (app.ui) app.ui.dirty = true; };
+  cam.onFollowEnd = () => { app.following = app.riding = false; if (app.leave()) cam.home(); if (app.ui) app.ui.dirty = true; };
   progress(0.86, 'Opening the office');
   const ui = app.ui = new Ui.UI(app); app.phone = new Ph.Phone(app); app.phone.sheet(); try { app.wheel = new Hands.Wheel(scene, app); } catch (e) { console.error('Harbor: the wheel could not be made.', e); }
   const input = app.input = new In.Input(app);
@@ -343,7 +350,9 @@ async function start() {
     app.endNight(); if (card.kind === 'urgent') app.phone?.buzz(40); if (card.kind !== 'urgent' || !settings.autoPause || !sim.speed) return;
     const v = sim.speed; sim.setSpeed(0); app.autoSpeed = v; ui.dirty = true;
   });
-  world.onBoom = () => app.play('boom');
+  world.onBoom = () => app.play('boom'); world.spray = (...a) => fleet.fx?.spray(...a); if (world.small) world.small.onSplash = () => app.play('plop');
+  // People on the quay wave when a boat with passengers comes or goes.
+  const wave = e => { const m = sim.mover(e.id), p = m && sim.speed < 4 && fleet.pose(e.id); if (p?.vis && (e.own === false || m.trip && data.ROUTES[m.trip.route]?.pax || !m.trip)) world.wave?.(p.x, p.z); }; sim.on('depart', wave); sim.on('arrive', wave);
   sim.on('cardClosed', () => {
     if (app.autoSpeed && !sim.speed && !sim.s.cards.some(c => c.kind === 'urgent')) { const v = app.autoSpeed; app.autoSpeed = 0; if (app.holds) app.resume = v; else sim.setSpeed(v); }
   });
@@ -371,9 +380,9 @@ async function start() {
     const real = Math.max(0, (t - last) / 1000), dt = Math.min(0.1, real), began = performance.now(); last = t;
     const hidden = ui.covers() && !quality.due; if (quality.due) quality.use();
     renderer.info.reset();
-    try { app.nightly(); sim.tick(dt); if (app.skipping) app.skipOn(dt); } catch (e) { bad('rules', e); }
+    try { app.nightly(); app.chime(); app.sailing(dt); sim.tick(dt); if (app.skipping) app.skipOn(dt); } catch (e) { bad('rules', e); }
     try { app.wheel?.update(dt); } catch (e) { bad('boats', e); }
-    try { fleet.update(dt, sim, world.env, camera, app.selectedBoat || (['ask', 'rival'].includes(app.selection?.kind) ? app.selection.id : null)); } catch (e) { bad('boats', e); }      // before the camera, which follows them
+    try { fleet.update(dt, sim, world.env, camera, app.riding ? null : app.selectedBoat || (['ask', 'rival'].includes(app.selection?.kind) ? app.selection.id : !app.selection && app.playing && ui.turn.id || null)); } catch (e) { bad('boats', e); }      // before the camera, which follows them
     cam.update(dt);
     if (!hidden) try { world.update(dt, sim, camera, cam.target); } catch (e) { bad('scenery', e); }
     try { audio.update(dt, sim, world.env, camera, cam.target); } catch (e) { bad('sound', e); }

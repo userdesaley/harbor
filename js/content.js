@@ -155,7 +155,7 @@ export const INTROS = {
   rough:  { who: 'tomas', text: sim => `The sea gets rough at ${sim.at(sim.roughAhead().from)}. Passengers pay little for a long way out then, but fish from the deep brings more than twice as much.` },
   fish:   { who: 'tomas', text: 'Fish does not sleep, so a fishing boat may go out at night too. The price changes every morning, and you see it under Money.' },
   dock:   { who: 'tomas', text: 'Every berth is taken. A second dock has room for four more, for our own boats and for guests.' },
-  again:  { who: 'tomas', text: 'Look at the button at the top when you open a boat. One press, and she is repaired if she must be, refuelled if she must be, and sent out again.' },
+  turn:   { who: 'tomas', text: 'A boat that waits for you stands at the bottom. One press gets her ready and sends her, and a press on her name offers another trip.' },
   menu:   { who: 'tomas', text: 'Today, Money and Locals are in the menu at the top, beside the settings. A dot there tells you that something is new.' },
   office: { who: 'tomas', text: 'You send every boat by hand. With a management office a boat can repeat her trips by herself.' },
   repeat: { who: 'tomas', text: 'The office is ready. Open a boat and press Repeat at one of her trips, then she goes out again and again.' },
@@ -178,7 +178,7 @@ export const HELP_PAGES = [
   ]],
   ['Boats', [
     ['care',    'Fuel and repairs', 'Every trip uses fuel and wears the boat. Below 60% she breaks down more often, and with an empty tank only a tug brings her home.'],
-    ['again',   'Get ready and go', 'The button at the top of a boat repairs her below 60%, fills her tank when the trip needs it, and sends her out. It costs the same as doing it one by one.'],
+    ['turn',    'One boat after the other', 'The boat that waits stands in the line at the bottom. The button repairs her below 60%, fills her tank when the trip needs it, and sends her out. A press on her name offers another trip, and the arrow the next boat.'],
     ['skipper', 'Skippers', 'Each has a strong side and a weak one, and learns with every trip. New ones look for work every morning.'],
     ['refit',   'Refits', 'A boat can have a better engine, a stronger hull or more comfort, one of the three. A bigger tank comes on top.'],
     ['repeat',  'Repeat', 'With a management office a boat repeats her trips by herself, as long as good trips are left.', 2],

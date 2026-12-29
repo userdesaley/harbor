@@ -72,6 +72,16 @@ export class Phone {
     el.addEventListener('pointerdown', e => { const head = e.target.closest?.('.p-head'); if (!ui.small || !head || id !== null || e.target.closest('input')) return; id = e.pointerId; y0 = e.clientY; dy = 0; button = !!e.target.closest('button'); });
     window.addEventListener('pointermove', e => { if (e.pointerId !== id) return; dy = ui.tall ? e.clientY - y0 : 0; if (Math.abs(dy) > 8) { el.style.transition = 'none'; el.style.transform = `translateY(${Math.max(ui.short ? -30 : 0, dy)}px)`; } });
     window.addEventListener('pointerup', e => { if (e.pointerId === id) end(true); }); window.addEventListener('pointercancel', e => { if (e.pointerId === id) end(false); });
+    this.page(ui);
+  }
+  // Upright a page is a sheet too: the harbor stays in sight above it. Pulled up, or once its list is read further down, it takes all the room; pulled down it closes.
+  page(ui) {
+    const el = ui.$drawer; let id = null, y0 = 0, dy = 0;
+    const end = keep => { if (id === null) return; id = null; el.style.translate = el.style.transition = ''; if (!keep) return; if (dy > 60) ui.closeDrawer(); else if (dy < -25) ui.raise(true); };
+    el.addEventListener('pointerdown', e => { if (!ui.tall || id !== null || !e.target.closest?.('.p-head') || e.target.closest('button, input, select')) return; id = e.pointerId; y0 = e.clientY; dy = 0; });
+    window.addEventListener('pointermove', e => { if (e.pointerId !== id) return; dy = e.clientY - y0; if (Math.abs(dy) > 8) { el.style.transition = 'none'; el.style.translate = `0 ${Math.max(0, dy)}px`; } });
+    window.addEventListener('pointerup', e => { if (e.pointerId === id) end(true); }); window.addEventListener('pointercancel', e => { if (e.pointerId === id) end(false); });
+    el.addEventListener('scroll', e => { if (ui.tall && !ui.raised && e.target.classList?.contains('d-body') && e.target.scrollTop > 30) ui.raise(true); }, { capture: true, passive: true });
   }
 }
 

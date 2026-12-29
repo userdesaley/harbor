@@ -96,6 +96,8 @@ export class HarborAudio {
       return h.f.flatMap(f => [this.osc('sawtooth', f, t, lp), this.osc('sawtooth', f * 1.006, t, lp)]);
     });
   }
+  // Two boats that pass each other: one toots, the other answers. With only one the harbor answers.
+  greet([a, b = 'tug']) { this.horn(a, -0.3, 0.16); setTimeout(() => { try { if (this.ctx?.state === 'running') this.horn(b, 0.35, 0.12); } catch { /* silence */ } }, 1300); }
   gull(pan, loud) {
     const calls = 2 + (Math.random() * 3 | 0), base = 1050 + Math.random() * 350;
     this.shot(calls * 0.32 + 0.2, 0.09 * loud, pan, this.ambience, (g, t) => Array.from({ length: calls }, (_, i) => {
@@ -165,15 +167,13 @@ export class HarborAudio {
     });
     on('money', e => { if (e.amount > 0) this.play('coin'); });
     on('built', () => this.play('build'));
-    on('card', e => this.play(e.card?.kind === 'urgent' ? 'urgent' : 'alert'));
     on('tier', () => this.play('tier'));
-    on('contract', e => e.state !== 'progress' && this.play(e.state === 'done' ? 'success' : e.state === 'failed' ? 'error' : 'open'));
-    on('ending', () => this.play('tier')); on('found', () => this.play('find')); on('word', e => this.play(e.face === 'vivian' ? 'radio' : 'word')); on('sight', () => this.play('find'));
+    on('ending', () => this.play('tier'));                                          // cards and messages sound when they are shown, see news.js
   }
 }
 function set(p, v, t, tc) { p.setTargetAtTime(v, t, tc); }
 
-const GAP = { find: 0.6, word: 0.3, radio: 0.5, boom: 0.12, coin: 0.25, spend: 0.2, build: 0.4, alert: 0.4, urgent: 0.8, success: 0.4, tier: 2, error: 0.15, horn: 0.5 };
+const GAP = { plop: 0.3, mutter: 1, bell: 6, find: 0.6, word: 0.3, radio: 0.5, boom: 0.12, coin: 0.25, spend: 0.2, build: 0.4, alert: 0.4, urgent: 0.8, success: 0.4, tier: 2, error: 0.15, horn: 0.5 };
 const SOUND = {
   click() { this.shot(0.06, 0.16, 0, this.effects, (g, t) => { const o = this.osc('triangle', 720, t, this.env(g, t, 0.7, 0.002, 0.05)); o.frequency.exponentialRampToValueAtTime(420, t + 0.05); return [o]; }); },
   open() { this.shot(0.18, 0.14, 0, this.effects, (g, t) => { const s = this.hiss(t, this.env(g, t, 0.8, 0.03, 0.17), 'bandpass', 700, 1.2); s.filter.frequency.exponentialRampToValueAtTime(2200, t + 0.15); return [s]; }); },
@@ -182,6 +182,9 @@ const SOUND = {
   word() { this.notes([[440, 0, 0.12, 0.4], [554, 0.09, 0.2, 0.4]], 0.13, 'triangle'); },
   radio() { this.shot(0.4, 0.09, 0, this.effects, (g, t) => [this.hiss(t, this.env(g, t, 0.9, 0.01, 0.12), 'bandpass', 1800, 1.5), this.hiss(t, this.env(g, t + 0.26, 0.7, 0.01, 0.1), 'bandpass', 1500, 1.5)]); },
   boom() { this.shot(1.4, 0.2, Math.random() - 0.5, this.ambience, (g, t) => [this.hiss(t, this.env(g, t, 0.9, 0.01, 1.1), 'lowpass', 420, 0.6)]); },
+  plop() { this.shot(0.4, 0.1, Math.random() - 0.5, this.ambience, (g, t) => { const o = this.osc('sine', 520, t, this.env(g, t, 0.6, 0.004, 0.12)); o.frequency.exponentialRampToValueAtTime(190, t + 0.09); return [o, this.hiss(t + 0.03, this.env(g, t + 0.03, 0.5, 0.01, 0.3), 'highpass', 1800, 0.4)]; }); },
+  mutter() { this.notes([[330, 0, 0.09, 0.4], [392, 0.08, 0.13, 0.35]], 0.05, 'triangle'); },
+  bell() { this.shot(8, 0.075, 0.2, this.ambience, (g, t) => [0, 1.9, 3.8].flatMap(d => [[196, 0.55, 3.8], [392, 0.4, 2.6], [466, 0.22, 2], [588, 0.2, 1.4], [784, 0.1, 0.9]].map(([f, a, l]) => this.osc('sine', f, t + d, this.env(g, t + d, a, 0.008, l))))); },          // the church on the hill
   spend() { this.notes([[620, 0, 0.12, 0.5], [465, 0.07, 0.2, 0.5]], 0.16, 'triangle'); },
   build() { this.shot(0.75, 0.42, 0, this.effects, (g, t) => [0, 0.2, 0.4].flatMap((d, i) => { const o = this.osc('triangle', 190 + i * 25, t + d, this.env(g, t + d, 0.7, 0.002, 0.14)); o.frequency.exponentialRampToValueAtTime(90, t + d + 0.12); return [o, this.hiss(t + d, this.env(g, t + d, 0.5, 0.001, 0.07), 'bandpass', 1900, 1)]; })); },
   alert() { this.notes([[784, 0, 0.3, 0.5], [1047, 0.14, 0.45, 0.45]], 0.24, 'sine', 0.2); },

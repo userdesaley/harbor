@@ -65,7 +65,8 @@ export class Input {
     for (const [a, b] of [[0, 0], ...RING]) { const p = app.world.pick(this.ray(x + a, y + b)); if (p) return p; } return null;
   }
   tap(x, y, t) {
-    const { app } = this, T = this.tapped, twice = t - T.t < TWICE_MS && Math.hypot(x - T.x, y - T.y) < 34; Object.assign(T, { t: twice ? 0 : t, x, y }); if (!app.playing || app.wheel?.on) return;
+    const { app } = this; if (app.ui.small && app.ui.drawer && !app.placement) return app.ui.closeDrawer(false);           // the harbor beside a page: a tap leads back to it
+    const T = this.tapped, twice = t - T.t < TWICE_MS && Math.hypot(x - T.x, y - T.y) < 34; Object.assign(T, { t: twice ? 0 : t, x, y }); if (!app.playing || app.wheel?.on) return;
     if (twice) return this.focus(x, y); const p = this.pickNear(x, y); if (app.placement) return app.placementClick(p);
     app.clickWorld(p); if (p && app.selection) app.ui.unhide(p);
   }

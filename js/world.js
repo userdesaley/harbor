@@ -10,6 +10,7 @@ import { Terrain, groundHeight, shoreMap } from './terrain.js';
 import { BERTH_BOX, Buildings, DEST_BOX, FINALE_SITE, berthBox } from './buildings.js';
 import { Life } from './life.js';
 import { Buoys } from './buoys.js';
+import { Small } from './small.js';
 import { Sights } from './sights.js';
 
 const pause = () => new Promise(r => setTimeout(r, 0));
@@ -28,7 +29,7 @@ export class World {
     await step(.6, 'Laying the quay'); T.build3(); T.finishQuay();
     await step(.75, 'Filling the bay'); this.water = new Water(this.scene, shoreMap());
     await step(.88, 'Opening the harbor'); this.buildings = new Buildings(this.scene); this.buildings.dockModel = (k, d, look) => T.dock(k, d, look);
-    this.life = new Life(this.scene, T.beamAt, this.water.ripU, T.seats); this.sights = new Sights(this.scene); this.buoys = new Buoys(this.scene, this.life.lu); this.sights.onBoom = () => this.onBoom?.(); this.ready = true; this.setQuality(this.q); this.setReducedMotion(this.sky.reduced);
+    this.life = new Life(this.scene, T.beamAt, this.water.ripU, T.seats); this.sights = new Sights(this.scene); this.small = new Small(this.scene); this.buoys = new Buoys(this.scene, this.life.lu); this.sights.onBoom = () => this.onBoom?.(); this.ready = true; this.setQuality(this.q); this.setReducedMotion(this.sky.reduced);
     this.setPlacement(this.place); this.setSelected(this.sel);
     await step(1, 'Ready');
   }
@@ -43,7 +44,7 @@ export class World {
     this.water.update(dt, this.env, this.sky.sun, target, this.sky.cur[5]);
     if (jump || this.version !== sim.version || this.frame % 12 === 0) { this.version = sim.version; this.sync(sim); }
     this.frame++;
-    this.buildings.update(this.env); this.life.update(dt, this.env, sim, camera, this.renderer); this.sights.update(dt, this.env, sim); this.buoys.update(dt, sim, this.env, camera);
+    this.buildings.update(this.env); this.life.update(dt, this.env, sim, camera, this.renderer); this.sights.update(dt, this.env, sim); this.small.update(dt, this.env, this.spray); this.buoys.update(dt, sim, this.env, camera);
     this.water.reflect(dt, this.renderer, camera, this.env, this.sky.sun);
   }
   // Redraws only what differs from the last look.
@@ -104,6 +105,10 @@ export class World {
   // mirror: whether the sea reflects the harbor; it costs the most and is the first thing to go
   setQuality(q, mirror = this.mirror) { this.q = q; this.mirror = mirror; this.sky.setQuality(q); if (this.ready) { this.water.setQuality(q, mirror); this.terrain.setQuality(q); this.life.setQuality(q); this.buoys.setQuality(q); } }
   setReducedMotion(on) { this.sky.setReducedMotion(on); if (this.ready) { this.life.setReducedMotion(on); this.sights.setReducedMotion(on); this.buoys.setReducedMotion(on); } }
+  /* small things that happen by themselves: people wave, somebody can be heard, a fish jumps */
+  wave(x, z) { return this.ready ? this.life.folk.wave(x, z) : 0; }
+  around(x, z, reach) { return this.ready ? this.life.folk.around(x, z, reach) : []; }
+  jump(x, z, size) { const p = this.ready && Small.place(x, z); return !!p && this.small.jump(p.x, p.z, size); }
   sightPoint(kind) { const s = this.lastSim?.s; return this.sights.point(kind, s?.sight, s ? s.now : 0); }
   focusPoint(sel) {
     const v = new THREE.Vector3(0, QUAY.y, 0); if (!sel) return v;

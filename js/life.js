@@ -3,12 +3,13 @@ import * as THREE from 'three';
 import { BERTH, DESTS, PIER_Y, QUAY } from './layout.js';
 import { Folk } from './folk.js';
 import { WAVE_GLSL, waveHeight } from './waves.js';
+import { poseAt } from './nav.js';
 import { MIRRORED } from './gfx.js';
 import { S, clamp, landMaterial, seeded, skyU } from './sky.js';
 import { COL, Kit, ROAD_Z, roadY } from './terrain.js';
 import { RIPPLE_GLSL } from './water.js';
 
-const PI = Math.PI, MAX_LAMPS = 200, GULLS = 36, CRANE = [192, -8.6], ROAD0 = -740, ROAD1 = 760;
+const PI = Math.PI, MAX_LAMPS = 200, GULLS = 36, CREW = [4, 11], CRANE = [192, -8.6], ROAD0 = -740, ROAD1 = 760;
 
 export class Life {
   constructor(scene, beamAt, water, seats) {
@@ -128,6 +129,11 @@ export class Life {
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([1, -1, 0, 1, 1, 0, 1, -1, 1, 1, 1, 1, -1, -1, 0, -1, 1, 0, -1, -1, 1, -1, 1, 1], 3)); g.setIndex([0, 1, 2, 1, 3, 2, 4, 5, 6, 5, 7, 6]);   // two ribbons turned to the camera: x = side of the lamp, y = across, z = along
     this.beamU = { uA: { value: 0 } }; this.beam = this.inst(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, fog: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, uniforms: this.beamU, vertexShader: 'varying vec2 vD; void main(){ vec3 o = instanceMatrix[3].xyz, d = normalize(instanceMatrix[0].xyz) * position.x; float L = 230.0 * length(instanceMatrix[0].xyz); vec3 p = o + d * L * position.z, s = normalize(cross(d, cameraPosition - o)); p += s * position.y * (0.9 + 13.0 * position.z); vD = vec2(position.y * (0.9 + 13.0 * position.z), position.z); gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0); }', fragmentShader: 'uniform float uA; varying vec2 vD; void main(){ float c = clamp(1.0 - abs(vD.x) / (0.9 + 13.0 * vD.y), 0.0, 1.0); gl_FragColor = vec4(vec3(1.0, 0.86, 0.58) * uA * c * c * pow(1.0 - vD.y, 1.6), 1.0);\n#include <colorspace_fragment>\n}' }), 2); this.beam.renderOrder = 13;
   }
+  // The fishing boat that brings her catch home, nearest to the camera: some of the gulls go along with her.
+  host(s, camera, dt) {
+    if ((this.look = (this.look ?? 0) - dt) <= 0) { this.look = 1; let best = 700; this.hostId = null; for (const b of s.boats) if (b.nav.st === 'back' && b.trip?.lots > 0) { const p = poseAt(b, s.now, this.hp0 ??= {}), d = p.vis ? Math.hypot(p.x - camera.position.x, p.z - camera.position.z) : 1e9; if (d < best) { best = d; this.hostId = b.id; } } }
+    const b = this.hostId && s.boats.find(b => b.id === this.hostId && b.nav.st === 'back'); if (!b) return null; const p = poseAt(b, s.now, this.hp0 ??= {}); return p.vis ? p : null;
+  }
   setQuality(q) { this.q = q; const m = this.streak.material, t = q ? 2 : 1; if (m.defines.TAPS !== t) { m.defines.TAPS = t; m.needsUpdate = true; } this.folk.setQuality(q); this.cars.castShadow = this.trucks.castShadow = q > 0; }
   setReducedMotion(on) { this.reduced = on; }
 
@@ -137,7 +143,11 @@ export class Life {
     this.folk.update(dt, env, s, camera.position);
     // gulls
     const birds = Math.round(GULLS * (this.reduced ? .35 : 1) * [.4, .8, 1][this.q] * (1 - env.night) * (1 - .8 * env.rain)); this.flock.count = birds; this.flock.visible = birds > 0;
-    for (let i = 0; i < birds; i++) { const b = this.bird[i], a = b.ph + t * b.sp, r = b.r * (1 + .3 * Math.sin(t * .07 + b.ph)); o.position.set(b.x + Math.cos(a) * r, b.y + Math.sin(t * .23 + b.ph * 2) * 4, b.z + Math.sin(a) * r); o.rotation.set(0, b.sp > 0 ? -a : PI - a, b.sp > 0 ? -.3 : .3); o.scale.setScalar(b.s * .7); o.updateMatrix(); this.flock.setMatrixAt(i, o.matrix); }
+    const host = birds > CREW[0] && this.host(s, camera, dt);
+    for (let i = 0; i < birds; i++) {
+      const b = this.bird[i], mine = host && i >= CREW[0] && i <= CREW[1], X = mine ? host.x : b.x, Z = mine ? host.z : b.z, far = Math.hypot(X - (b.cx ??= b.x), Z - (b.cz ??= b.z)), k = far > .1 ? Math.min(1, 34 * dt / far, 1.6 * dt) : 0; b.cx += (X - b.cx) * k; b.cz += (Z - b.cz) * k; b.near = clamp((b.near ?? 0) + (mine && far < 60 ? dt : -dt) * .4);
+      const a = b.ph + t * b.sp * (1 + b.near * 3), r = b.r * (1 + .3 * Math.sin(t * .07 + b.ph)) * (1 - b.near * .72), y = b.y * (1 - b.near * .45); o.position.set(b.cx + Math.cos(a) * r, y + Math.sin(t * .23 + b.ph * 2) * 4 * (1 - b.near * .6), b.cz + Math.sin(a) * r); o.rotation.set(0, b.sp > 0 ? -a : PI - a, b.sp > 0 ? -.3 : .3); o.scale.setScalar(b.s * .7); o.updateMatrix(); this.flock.setMatrixAt(i, o.matrix);
+    }
     if (birds) this.flock.instanceMatrix.needsUpdate = true;
     // vehicles keep one speed per lane, so none runs into another
     const span = ROAD1 - ROAD0; for (let i = 0; i < 10; i++) {

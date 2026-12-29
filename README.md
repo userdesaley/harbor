@@ -58,6 +58,7 @@ On a phone, held sideways or upright:
 | Two fingers | Zoom, turn and tilt |
 | A tap, two taps | Choose a boat or a place, go there |
 | A long press on a place | Sends the chosen boat there |
+| A tap on the harbor beside a page | Closes the page |
 
 Harbor saves by itself in your browser. To take your harbor to another device, use **Settings > Save**. You can change the language on the title screen or in **Settings > Play**. Everything the guide teaches can be read again under **Settings > Help**.
 
