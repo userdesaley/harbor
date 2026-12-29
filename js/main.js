@@ -142,8 +142,9 @@ async function start() {
       fleet.preview(null); world.setSelected(sel && !this.selectedBoat && !['ask', 'rival'].includes(sel.kind) ? sel : null);
       this.ui.selected();
     },
-    clickWorld(p) {
-      if (p) this.play('click');
+    // ray: where nothing was hit. With nothing chosen and no page open the harbor itself answers.
+    clickWorld(p, x, y, ray) {
+      if (p) this.play('click'); else if (ray && !this.selection && !this.ui.drawer) quietly('touch', () => this.touch.at(x, y, ray));
       this.select(this.resolve(p));
     },
     // What a vessel in the picture is: yours, a guest, somebody who asks for a berth, or Vivian.

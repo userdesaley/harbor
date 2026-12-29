@@ -15,7 +15,7 @@ const HORN = {
   motorboat: { f: [494, 587], len: 0.28, cut: 2600, gain: 0.32 }, sailboat: { f: [587], len: 0.3, cut: 2400, gain: 0.26 }, fishing: { f: [294, 370], len: 0.55, cut: 1700, gain: 0.42 }, tug: { f: [196, 247], len: 0.8, cut: 1300, gain: 0.55 },
   yacht: { f: [392, 494, 587], len: 0.6, cut: 1900, gain: 0.4 }, ferry: { f: [147, 185, 220], len: 1.5, cut: 900, gain: 0.65 }, liner: { f: [98, 123, 147], len: 2.2, cut: 700, gain: 0.8 }, cargo: { f: [73.4, 92.5, 110], len: 2.4, cut: 560, gain: 0.85 },
 };
-const clamp01 = x => Math.min(1, Math.max(0, +x || 0)), MUSIC = 0.8;                       // how loud the music is at full volume: beside the sea, not above it
+const clamp01 = x => Math.min(1, Math.max(0, +x || 0)), MUSIC = 0.7;                       // how loud the music is at full volume: beside the sea, not above it
 
 export class HarborAudio {
   constructor() {
@@ -91,6 +91,11 @@ export class HarborAudio {
       const now = this.ctx.currentTime; if (now - (this.last[name] ?? -9) < (GAP[name] ?? 0.05)) return; this.last[name] = now;
       SOUND[name]?.call(this);
     } catch { /* a missing sound is no reason to stop */ }
+  }
+  // A finger on the water. k: from the left (0) to the right (1) of the screen, from low to high; always a note of the chord that is being played.
+  drop(k) {
+    if (!this.ctx) return; try { const T = this.ctx.currentTime; if (T - (this.last.drop ?? -9) < GAP.drop) return; this.last.drop = T; const [f] = this.tones(330 * 4 ** clamp01(k), 1);
+      this.shot(1.3, 0.13, (clamp01(k) - 0.5) * 0.8, this.effects, (g, t) => { const o = this.osc('sine', f * 1.5, t, this.env(g, t, 0.75, 0.004, 1.2)); o.frequency.exponentialRampToValueAtTime(f, t + 0.035); return [o, this.osc('sine', f * 2.01, t, this.env(g, t, 0.16, 0.003, 0.5)), this.hiss(t, this.env(g, t, 0.22, 0.003, 0.09), 'highpass', 2600, 0.5)]; }); } catch { /* the water stays silent */ }
   }
   horn(type, pan = 0, loud = 1) {
     const h = HORN[type] || HORN.motorboat, len = h.len + 0.35;
@@ -185,7 +190,7 @@ export class HarborAudio {
 }
 function set(p, v, t, tc) { p.setTargetAtTime(v, t, tc); }
 
-const GAP = { plop: 0.3, mutter: 1, bell: 6, find: 0.6, word: 0.3, radio: 0.5, boom: 0.12, coin: 0.25, spend: 0.2, build: 0.4, alert: 0.4, urgent: 0.8, success: 0.4, tier: 2, error: 0.15, horn: 0.5 };
+const GAP = { toll: 0.7, drop: 0.06, plop: 0.3, mutter: 1, bell: 6, find: 0.6, word: 0.3, radio: 0.5, boom: 0.12, coin: 0.25, spend: 0.2, build: 0.4, alert: 0.4, urgent: 0.8, success: 0.4, tier: 2, error: 0.15, horn: 0.5 };
 const SOUND = {
   click() { this.shot(0.06, 0.16, 0, this.effects, (g, t) => { const o = this.osc('triangle', 720, t, this.env(g, t, 0.7, 0.002, 0.05)); o.frequency.exponentialRampToValueAtTime(420, t + 0.05); return [o]; }); },
   open() { this.shot(0.18, 0.14, 0, this.effects, (g, t) => { const s = this.hiss(t, this.env(g, t, 0.8, 0.03, 0.17), 'bandpass', 700, 1.2); s.filter.frequency.exponentialRampToValueAtTime(2200, t + 0.15); return [s]; }); },
@@ -195,6 +200,7 @@ const SOUND = {
   radio() { this.shot(0.4, 0.09, 0, this.effects, (g, t) => [this.hiss(t, this.env(g, t, 0.9, 0.01, 0.12), 'bandpass', 1800, 1.5), this.hiss(t, this.env(g, t + 0.26, 0.7, 0.01, 0.1), 'bandpass', 1500, 1.5)]); },
   boom() { this.shot(1.4, 0.2, Math.random() - 0.5, this.ambience, (g, t) => [this.hiss(t, this.env(g, t, 0.9, 0.01, 1.1), 'lowpass', 420, 0.6)]); },
   plop() { this.shot(0.4, 0.1, Math.random() - 0.5, this.ambience, (g, t) => { const o = this.osc('sine', 520, t, this.env(g, t, 0.6, 0.004, 0.12)); o.frequency.exponentialRampToValueAtTime(190, t + 0.09); return [o, this.hiss(t + 0.03, this.env(g, t + 0.03, 0.5, 0.01, 0.3), 'highpass', 1800, 0.4)]; }); },
+  toll() { this.shot(4, 0.1, 0.1, this.ambience, (g, t) => [[164.8, 0.55, 3.8], [329.6, 0.4, 2.6], [392, 0.22, 2], [494, 0.2, 1.4], [659, 0.1, 0.9]].map(([f, a, l]) => this.osc('sine', f, t, this.env(g, t, a, 0.008, l)))); },          // one stroke of the same bell
   mutter() { const [a, b] = this.tones(330, 2); this.notes([[a, 0, 0.09, 0.4], [b, 0.08, 0.13, 0.35]], 0.05, 'triangle'); },
   bell() { this.shot(8, 0.075, 0.2, this.ambience, (g, t) => [0, 1.9, 3.8].flatMap(d => [[164.8, 0.55, 3.8], [329.6, 0.4, 2.6], [392, 0.22, 2], [494, 0.2, 1.4], [659, 0.1, 0.9]].map(([f, a, l]) => this.osc('sine', f, t + d, this.env(g, t + d, a, 0.008, l))))); },          // the church on the hill
   spend() { const [a, b] = this.tones(440, 2); this.notes([[b, 0, 0.12, 0.5], [a, 0.07, 0.2, 0.5]], 0.16, 'triangle'); },

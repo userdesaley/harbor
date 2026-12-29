@@ -20,6 +20,7 @@ Three.js and plain ES modules. There is no build step: change a file, reload the
 | `js/news.js`, `js/teller.js` | Turns events into messages, and lets one come after the other |
 | `js/turn.js` | The line at the bottom: one boat after the other, and the way of the view |
 | `js/murmur.js`, `js/small.js` | Small talk and small things for quiet moments |
+| `js/touch.js` | What answers a touch of the water, the people and the church |
 | `js/tunes.js`, `js/music.js` | The tunes, written as notes, and the five small instruments that play them. `node tools/tunes.mjs` checks them on paper |
 | `js/sim.js` | The rules and the save. Runs without a browser |
 | `js/layout.js`, `js/nav.js` | Where everything is, boat paths and harbor control |

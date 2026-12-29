@@ -1,6 +1,7 @@
 // Mouse, touch and keyboard. Decides what was meant and calls the app; the camera handles its own dragging.
 import * as THREE from 'three';
 import { coarse } from './phone.js';
+import { Touch } from './touch.js';
 
 const HOVER_MS = 70, HOLD_MS = 520, TWICE_MS = 320;
 const RING = [12, 22].flatMap(r => Array.from({ length: 8 }, (_, i) => [Math.cos(i * Math.PI / 4) * r, Math.sin(i * Math.PI / 4) * r]));      // what a finger may have meant, near to far
@@ -10,7 +11,7 @@ const DRAWERS = { KeyB: 'build', KeyF: 'fleet', KeyC: 'contracts', KeyG: 'goals'
 
 export class Input {
   constructor(app) {
-    this.app = app; this.caster = new THREE.Raycaster(); this.ndc = new THREE.Vector2(); this.ground = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0); this.spot = new THREE.Vector3();
+    this.app = app; app.touch = new Touch(app); this.caster = new THREE.Raycaster(); this.ndc = new THREE.Vector2(); this.ground = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0); this.spot = new THREE.Vector3();
     this.keys = new Set(); this.byKeyboard = false; this.touch = coarse(); document.body.classList.toggle('touch', this.touch);
     this.mx = 0; this.my = 0; this.moved = false; this.over = false; this.lastHover = 0; this.pressed = -1; this.tapped = { t: 0, x: 0, y: 0 }; this.long = 0;
     const dom = app.dom;
@@ -68,7 +69,7 @@ export class Input {
     const { app } = this; if (app.ui.small && app.ui.drawer && !app.placement) return app.ui.closeDrawer(false);           // the harbor beside a page: a tap leads back to it
     const T = this.tapped, twice = t - T.t < TWICE_MS && Math.hypot(x - T.x, y - T.y) < 34; Object.assign(T, { t: twice ? 0 : t, x, y }); if (!app.playing || app.wheel?.on) return;
     if (twice) return this.focus(x, y); const p = this.pickNear(x, y); if (app.placement) return app.placementClick(p);
-    app.clickWorld(p); if (p && app.selection) app.ui.unhide(p);
+    app.clickWorld(p, x, y, p ? null : this.ray(x, y)); if (p && app.selection) app.ui.unhide(p);
   }
   // A long press on a place sends the selected boat there.
   longPress(x, y) {
@@ -78,7 +79,7 @@ export class Input {
   click(x, y) {
     const { app } = this; if (!app.playing || app.wheel?.on) return;              // at the wheel a click on the sea leaves the view where it is
     const p = this.pick(x, y);
-    if (app.placement) app.placementClick(p, this.touch); else app.clickWorld(p);
+    if (app.placement) app.placementClick(p, this.touch); else app.clickWorld(p, x, y, p ? null : this.ray(x, y));
   }
   order(x, y) {
     const { app } = this; if (!app.playing) return;

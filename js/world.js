@@ -107,8 +107,11 @@ export class World {
   setQuality(q, mirror = this.mirror) { this.q = q; this.mirror = mirror; this.sky.setQuality(q); if (this.ready) { this.water.setQuality(q, mirror); this.terrain.setQuality(q); this.life.setQuality(q); this.buoys.setQuality(q); } }
   setReducedMotion(on) { this.sky.setReducedMotion(on); if (this.ready) { this.life.setReducedMotion(on); this.sights.setReducedMotion(on); this.buoys.setReducedMotion(on); } }
   /* small things that happen by themselves: people wave, somebody can be heard, a fish jumps */
-  wave(x, z) { return this.ready ? this.life.folk.wave(x, z) : 0; }
+  wave(x, z, reach) { return this.ready ? this.life.folk.wave(x, z, reach) : 0; }
   around(x, z, reach) { return this.ready ? this.life.folk.around(x, z, reach) : []; }
+  // A touch of the water: a ring, and a fish that jumps just there.
+  ripple(x, z, size) { if (this.ready) this.small.ring(x, z, size); }
+  leap(x, z, size) { return this.ready && this.small.jump(x, z, size); }
   jump(x, z, size) { const p = this.ready && Small.place(x, z); return !!p && this.small.jump(p.x, p.z, size); }
   trailPoint() { return this.ready ? this.props.point() : null; }
   sightPoint(kind) { const s = this.lastSim?.s; return this.sights.point(kind, s?.sight, s ? s.now : 0); }

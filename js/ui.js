@@ -39,7 +39,7 @@ const SHOW = {
   front: u => u.build('buildings'), office: u => u.build('buildings'), special: u => u.build('buildings'), dock: u => u.build('docks'), project: u => u.build('projects'), investments: u => u.build('projects'), verran: u => u.build('projects'), finale: u => u.build('projects'), buyout: u => u.build('projects'),
   jobs: u => u.openDrawer('clients'), service: u => u.openDrawer('services'), clean: u => u.openDrawer('services'), rocks: u => u.openDrawer('services'), call: u => u.openDrawer('town'), town: u => u.openDrawer('town'), goals: u => u.openDrawer('goals'), name: u => u.openDrawer('goals'), stars: u => { u.openDrawer('goals'); u.open.add('stars'); u.dirty = true; },
   weather: u => u.weather(), rough: u => u.weather(), storm: u => u.weather(), guests: u => u.showGuests(), flag: u => u.sim.s.flag ? u.showRival() : u.build('projects'),
-  people: u => u.openDrawer('locals'), finds: u => { u.openDrawer('locals'); u.localTab = 'finds'; u.dirty = true; }, money: u => u.openDrawer('money'), loan: u => u.openDrawer('money'), fish: u => u.openDrawer('money'), warehouse: u => u.openDrawer('money'), pace: () => {},
+  people: u => u.openDrawer('locals'), finds: u => { u.openDrawer('locals'); u.localTab = 'finds'; u.dirty = true; }, trail: u => { u.openDrawer('locals'); u.localTab = 'finds'; u.dirty = true; }, money: u => u.openDrawer('money'), loan: u => u.openDrawer('money'), fish: u => u.openDrawer('money'), warehouse: u => u.openDrawer('money'), pace: () => {},
 };
 const COSTS = { wages: 'wages', upkeep: 'upkeep', fuel: 'fuel', repair: 'repairs', interest: 'bank loan', other: 'other' }, INCOME = { trips: 'Trips', fish: 'Fish', visitors: 'Guests', contracts: 'Contracts' };
 const sum = o => { let n = 0; for (const k in o) n += o[k] || 0; return n; };
@@ -52,7 +52,7 @@ const UNLOCKS = {
 const KEYS = [['Space', 'pause'], ['1 2 3', 'speed'], ['Y', 'Today'], ['B F C G M N L', 'open panels'], ['Tab', 'next alert'], ['W A S D, arrows', 'move'], ['Q E', 'turn'], ['R T', 'tilt'], ['+ -', 'zoom'], ['H', 'whole harbor'], ['O', 'from above'], ['V', 'follow the boat'], ['P', 'photo mode'], ['F3', 'performance'], ['Esc', 'close']];
 // The list of requests has a tab for each kind. A name that leads straight to one of them can be opened like a drawer.
 const ASKS = [['clients', 'Clients'], ['services', 'Services'], ['town', 'Town'], ['goals', 'Goals'], ['log', 'Log']], ASK_TAB = { contracts: 'clients', clients: 'clients', services: 'services', town: 'town', goals: 'goals' };
-const FINGERS = [['One finger', 'moves the view'], ['Two fingers', 'zoom and turn the view'], ['Two fingers up or down', 'tilt the view'], ['A tap', 'chooses a boat, a berth or a building'], ['Two taps', 'go there'], ['A long press on a place', 'sends the chosen boat there'], ['One finger, when you follow a boat', 'looks around her']];
+const FINGERS = [['One finger', 'moves the view'], ['Two fingers', 'zoom and turn the view'], ['Two fingers up or down', 'tilt the view'], ['A tap', 'chooses a boat, a berth or a building; water, people and the church answer'], ['Two taps', 'go there'], ['A long press on a place', 'sends the chosen boat there'], ['One finger, when you follow a boat', 'looks around her']];
 const RESCUE = { ask: ['Ask me', 'A card stops the clock and asks what to do.'], tow: ['Send a tug', 'Your own tug goes when one is free, otherwise a hired one.'], limp: ['Limp home', 'She comes home at half speed and earns less.'] };
 // Four buttons for what is used all the time. The other pages are in the menu at the top; money, stars and weather also open theirs.
 const NAV = [['build', 'Build', 'B'], ['fleet', 'Fleet', 'F'], ['contracts', 'Requests', 'C'], ['map', 'Map', 'M']], MENU = [['today', 'Today', 'Y'], ['locals', 'Locals', 'L'], ['money', 'Money', 'N'], ['settings', 'Settings', '']];
@@ -160,9 +160,11 @@ export class UI {
     const some = (r < 0.68 ? [talk, fish, greet] : r < 0.88 ? [fish, talk, greet] : [greet, fish, talk]).some(f => f()); this.calm = some ? 0 : HUSH - 6; if (some) this.teller.since = Math.min(this.teller.since, 14);
   }
   // Somebody who can be seen says one line. A boat that is followed speaks first.
-  whisper() {
+  // one: only this person, who has just been touched.
+  whisper(one = null) {
     const { app, sim } = this, C = app.camera.position, far = p => Math.hypot(p.x - C.x, p.y - C.y, p.z - C.z), list = [], add = (p, reach, o) => { const d = far(p); if (d < reach && this.clearAt(p, 2)) list.push({ ...o, near: clamp(1.15 - d / reach, 0.1, 1) }); };
-    if (app.following || app.riding) { const b = sim.boat(app.selectedBoat); if (b) list.push({ boat: b, near: 1 }); }
+    if (one) list.push({ ...one, top: 1.8, person: one, near: 1 });
+    else if (app.following || app.riding) { const b = sim.boat(app.selectedBoat); if (b) list.push({ boat: b, near: 1 }); }
     else {
       for (const m of sim.movers()) { const p = app.fleet.pose(m.id); if (p?.vis) add(p, 320, sim.boat(m.id) ? { boat: m } : { visitor: m }); }
       for (const w of (app.world.around?.(app.cam.target.x, app.cam.target.z, 70) || []).sort(() => Math.random() - 0.5).slice(0, 8)) add({ ...w, top: 1.8 }, 120, { person: w });
