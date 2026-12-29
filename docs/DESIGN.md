@@ -6,25 +6,24 @@ This page says what the rules are and why. The numbers are in `js/data.js`, the 
 
 ## The morning page
 
-At 06:00 the clock stops and the page "Today" opens. It can also be opened at any time with Y or the button Today. Settings can make it wait until asked.
+The day begins in the harbor, not on a page. The clock runs on at 06:00, a short message says what yesterday brought, and the guests lie outside the breakwater with their name and fee over them (`js/offshore.js`). The page "Today" is a summary: Y or the button opens it, and Settings can make it open every morning.
 
 | Part | What it says | What you decide |
 |---|---|---|
 | Yesterday | What you earned, and what your choices of the day before led to: Vivian turned back or stayed, a guest got her wish, a place was emptied, a storm caught a boat | Nothing. It is there to learn from |
 | Weather | The next 48 hours, and what they mean for your own trips | Which boats go out, and how far |
-| At sea | From stage 2 one line: good trips, boats and only what is special today. "All places" opens the list with a dot for every trip at full pay and how many come back tomorrow | One switch for the whole harbor, "Take all good trips today". The list has one for every place |
+| At sea | From stage 2 only what is special today. "All places" opens the list with a dot for every trip at full pay and how many come tomorrow | Nothing |
 | Guests | The boats that ask for a berth, their pay, wish and present | Whom to welcome, and at which dock |
-| Vivian | What she wants, on the days she comes. One short line of gain and one of loss for each answer; "Details" shows the rest | Stand guard with ticked boats, let her have it, or make a deal |
+| Vivian | One line: when she comes and what she wants | A button turns to her yacht |
 | Foot | What is still open: guests, Vivian, boats without orders, contracts on offer | Links lead there. "Start the day" always starts the clock |
 
-Escape closes an open guest card first, then the page. A harbor saved just after 06:00 opens with this page again.
+Escape closes an open guest card first, then the page.
 
 ## Good trips
 
 - Every place has a number of good trips. Each trip uses one. A few come back every morning, up to a limit (`ROUTES.grow`, `SEA`).
 - When none is left, a trip pays half.
-- A boat on Repeat leaves the last good trip, so that more come back in the morning. An emptied place brings back only one.
-- "Take all today" lets the boats take the last one too. More money today, less tomorrow: good before a deadline, a storm or Vivian.
+- The more is left in a place, the more comes back in the morning (`SEA.back`, `SEA.more`). An emptied place recovers a little slower. The earlier rule, one trip had to stay or only one came back, was a trap with a switch to explain; measured over twelve harbors the speed of the game stayed the same.
 - Trips under a contract always pay in full.
 - Yellow buoys at sea show the same number. A black one with a flag shows where Vivian is or will be.
 - **Busy place** (`BUSY`, from stage 2): every trip that leaves there pays 50% more for two days. Tomas names it at 06:00 the day before, and the place carries a yellow label on the Today page and the map. Then comes a quiet day, and the next one is named the morning after. It is a place one of your boats can sail to, never the same twice in a row, and never where Vivian is or will be. Repeat does not react to it: sparing trips the day before and moving boats there is the player's choice.
@@ -72,7 +71,7 @@ Harbor light, boatyard and beach club are special: you can have one of them, and
 
 ## Choosing on screen
 
-- Today: Vivian's three answers stand side by side above the sea and the guests, so that all of them are visible on a laptop. The next stage and its nearest goals are in the head of the page.
+- Vivian's black yacht comes in from the sea when she has a plan, lies off the harbor, and sails to the place at noon. Press her: tick boats to meet her, call her for a deal, or do nothing. Doing nothing is an answer too.
 - A click on a plot only chooses it. The button below builds, and one plot is marked "Best now".
 - A contract shows its pay and its button first. A new job is marked and scrolled to.
 - The guide says how much money is missing, ends the contract step when a boat works on the job, and asks before it is skipped.
@@ -118,7 +117,7 @@ Every message has a button that closes it. One about a sight stays 12 seconds; t
 
 ## Screen
 
-- Top: money, stars, day and clock, weather, speed. Left: cards and messages. Right: what you have selected. Bottom: Today, Build, Fleet, Contracts, Map, Money, Locals.
+- Top: money, stars, day and clock, weather, speed. Left: cards and messages. Right: what you have selected. Bottom: Today, Build, Fleet, Requests, Map, Money, Locals. Requests holds everything somebody wants from you: a person who asks for you at the wheel, clients, the wish of the town, and the goals of the next stage.
 - One dialog at a time. Another waits underneath and is shown when the first is closed. The clock stands still while a dialog is open and goes on when it is closed.
 - Everything works with mouse, touch and keyboard, on a computer, a tablet and a phone from 640 x 360 up.
 

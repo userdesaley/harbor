@@ -234,3 +234,8 @@ html { background: var(--ink); } .howto { margin: 0; padding-inline-start: 2.4re
 
 .note { position: relative; } .note .a-head { padding-inline-end: 4rem; } .note .n-x { position: absolute; top: 0; inset-inline-end: 0; width: 3.6rem; height: 3.6rem; min-height: 0; padding: 0; justify-content: center; background: none; border: 0; box-shadow: none; } .note .n-x .ic { width: 1.6rem; height: 1.6rem; color: var(--ink-2); }
 .put-off { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem; font-size: 1.3rem; } .put-off span { color: var(--ink-2); }
+.gain { display: flex; align-items: center; gap: 0.5rem; color: var(--green); font-size: 1.3rem; } .gain .ic { width: 1.5rem; height: 1.5rem; flex: none; } small.gain { display: block; }
+#tags .ask { background: var(--paper); color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); font-weight: 600; } #tags .rival { background: #17181d; color: #fff; font-weight: 600; }
+#inspector .t-docks { display: grid; gap: 0.6rem; } #inspector .t-docks button { justify-content: space-between; text-align: start; width: 100%; } #inspector .t-docks small, #inspector .t-more > span { display: block; } #inspector .t-more { display: grid; gap: 0.3rem; font-size: 1.4rem; } #inspector .t-more b { display: inline; } #inspector .t-boats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.5rem; } #inspector .t-docks .likes { border-color: var(--green); }
+.d-goals { border-top: 2px solid var(--line); padding-top: 1rem; display: grid; gap: 1rem; scroll-margin-top: 1rem; }
+.d-contracts .wishes + h3, .d-contracts .wishes + .d-goals, .d-contracts .cards + .wishes { margin-top: 1.4rem; }

@@ -8,6 +8,7 @@ import { MIRRORED } from './gfx.js';
 import { Effects } from './effects.js';
 import { tugAt } from './tow.js';
 import { CLEANERS, cleanerAt } from './cleaners.js';
+import { Offshore } from './offshore.js';
 
 const MAX = 32, MAX_BOXES = 8 * CONTAINER_SPOTS.length;
 const FUNNEL = { fishing: 2.2, tug: 3.5, ferry: 5, liner: 5, cargo: 6 };      // smoke puffs per second under way
@@ -22,7 +23,7 @@ const hashId = id => { let h = 7; for (let i = 0; i < id.length; i++) h = (h * 3
 export class Fleet {
   constructor(scene) {
     this.scene = scene; this.views = new Map(); this.ships = {}; this.ready = false; this.frame = 0; this.now = null; this.reduced = false; this.quality = 2;
-    this.fx = new Effects(scene);
+    this.fx = new Effects(scene); this.offshore = new Offshore();
   }
 
   async init() {
@@ -64,7 +65,7 @@ export class Fleet {
   // Exact path position plus a leftover error that dies away, so a correction never shows as a jump.
   place(v, m, now, gdt, dt, fresh) {
     const r = v.raw, was = v.seen, W = this.helm, E = m.tow || m.clean !== undefined || m.trip?.helps ? this.escort(m, now) : null; if (E) { r.x = E.x; r.z = E.z; r.h = E.h; r.v = E.v; r.vis = E.vis; r.fade = E.fade; r.st = 'back'; }
-    else if (W && W.boat === m.id) { const q = W.pose; r.x = q.x; r.z = q.z; r.h = q.h; r.v = q.v; r.vis = true; r.fade = 1; r.st = 'out'; } else poseAt(m, now, r);      // the helm is the player's
+    else if (W && W.boat === m.id) { const q = W.pose; r.x = q.x; r.z = q.z; r.h = q.h; r.v = q.v; r.vis = true; r.fade = 1; r.st = 'out'; } else { if (!m.off) poseAt(m, now, r); this.offshore.pose(m, now, r); }      // the helm is the player's
     v.seen = r.vis;
     if (!r.vis) { v.trail.n = 0; return; }
     const dx = r.x - v.rx, dz = r.z - v.rz, d = Math.hypot(dx, dz), dh = wrap(r.h - v.rh);
@@ -95,7 +96,7 @@ export class Fleet {
   update(dt, sim, env, camera, selectedId) {
     if (!this.ready) return;
     this.sim = sim; this.helm = sim.helm && sim.helm.pose ? sim.helm : null;
-    const fx = this.fx, s = sim.s, now = s.now, movers = this.tugs(sim.movers(), s, now), jump = this.now === null || now < this.now - 0.01 || now - this.now > 240;
+    const fx = this.fx, s = sim.s, now = s.now, jump = this.now === null || now < this.now - 0.01 || now - this.now > 240, movers = [...this.tugs(sim.movers(), s, now), ...this.offshore.update(s, now, this.now === null || now < this.now - 0.01)];
     const gdt = jump ? 0 : Math.max(0, now - this.now) / MIN_PER_SEC, stamp = ++this.frame; this.now = now;
     const night = clamp((env.night - 0.12) * 2.2, 0, 1), cx = camera.position.x, cy = camera.position.y, cz = camera.position.z, calm = this.reduced ? 0.35 : 1;
     fx.begin(env, dt); const full = s.hands && s.hands.step === 0 ? 1 : 0;       // full of water
@@ -104,7 +105,7 @@ export class Fleet {
     for (const m of movers) {
       let v = this.views.get(m.id), fresh = 0;
       if (v && v.type !== m.type) v = null;                                       // another harbor was loaded
-      if (!v) { v = this.view(m); fresh = jump ? 2 : 1; } else if (jump) fresh = 2;
+      if (!v) { v = this.view(m); fresh = jump || this.offshore.spots.has(m.id) && !m.off ? 2 : 1; } else if (jump) fresh = 2;
       v.stamp = stamp; this.place(v, m, now, gdt, dt, fresh);
       const r = v.raw, p = v.pose, H = v.H, ship = this.ships[v.type]; p.st = r.st; p.v = r.v; p.vis = r.vis; if (!r.vis) continue;
       const x = p.x = r.x + v.ox, z = p.z = r.z + v.oz, h = p.h = wrap(r.h + v.oh), sx = Math.sin(h), sz = Math.cos(h), t = env.time, amp = env.amp, speed = Math.abs(r.v), rel = Math.min(1, speed / H.vs), trouble = m.trip?.trouble || null;

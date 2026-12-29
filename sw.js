@@ -78,6 +78,7 @@ const KEEP = 'harbor-files', FILES = [
   'js/life.js',
   'js/main.js',
   'js/nav.js',
+  'js/offshore.js',
   'js/people.js',
   'js/phone.js',
   'js/plants.js',

@@ -104,7 +104,7 @@ async function start() {
       if (this.autoSpeed) this.autoSpeed = 1; if (this.holds) this.resume = 1; else if (sim.speed) sim.setSpeed(1);
     },
     skipOn(dt) { for (let i = 0; i < 9 && this.skipping; i++) { 
-      const there = this.skipTo && sim.s.now >= this.skipTo; if (this.holds || !sim.speed || there || (this.skipTo ? sim.whyNotDawn(this.skipTo) : sim.whyNotSkip())) { this.endSkip(); if (there && !this.holds) sim.setSpeed(0); }      // a new day begins with a look at it
+      const there = this.skipTo && sim.s.now >= this.skipTo; if (this.holds || !sim.speed || there || (this.skipTo ? sim.whyNotDawn(this.skipTo) : sim.whyNotSkip())) { this.endSkip(); if (there && !this.holds) sim.setSpeed(this.ui.stored('harbor-today') === 'open' ? 0 : 1); }      // the new day goes on at normal speed
       else sim.tick(dt);
     } },
     // Nights with nothing to decide run at 4x from 22:00 to 05:30. night = the speed to go back to, awake = the night the player wants to see at their own speed.
@@ -129,13 +129,15 @@ async function start() {
       if (old && sel && old.kind === sel.kind && old.id === sel.id) { this.ui.dirty = true; return; }
       if ((this.following || this.riding) && !this.wheel?.on) this.stopFollow();
       this.selection = sel || null; this.selectedBoat = sel && (sel.kind === 'boat' || sel.kind === 'visitor') ? sel.id : null;
-      fleet.preview(null); world.setSelected(sel && !this.selectedBoat ? sel : null);
+      fleet.preview(null); world.setSelected(sel && !this.selectedBoat && !['ask', 'rival'].includes(sel.kind) ? sel : null);
       this.ui.selected();
     },
     clickWorld(p) {
       if (p) this.play('click');
       this.select(this.resolve(p));
     },
+    // What a vessel in the picture is: yours, a guest, somebody who asks for a berth, or Vivian.
+    kindOf(id) { return sim.boat(id) ? 'boat' : id === 'rival' ? 'rival' : sim.s.asks.some(a => a.id === id) ? 'ask' : 'visitor'; },
     // A berth with a vessel in it means the vessel; a berth of an unbuilt dock means the dock.
     resolve(p) {
       if (p?.kind !== 'berth') return p;
@@ -147,9 +149,9 @@ async function start() {
     // Looks at something. Returns false when it cannot be seen now.
     focus(sel, seconds = 0.8) {
       sel = this.resolve(sel);
-      if (sel.kind === 'boat' || sel.kind === 'visitor') {
+      if (['boat', 'visitor', 'ask', 'rival'].includes(sel.kind)) {
         const p = fleet.pose(sel.id); if (!p || !p.vis) return false;
-        const m = sim.mover(sel.id); cam.focus(p, 42 + layout.HULLS[m.type].len * 1.7, seconds, () => { const q = fleet.pose(sel.id); return q && q.vis ? q : null; }); return true;
+        cam.focus(p, 42 + layout.HULLS[fleet.views.get(sel.id).type].len * 1.7, seconds, () => { const q = fleet.pose(sel.id); return q && q.vis ? q : null; }); return true;
       }
       cam.focus(world.focusPoint(sel), { plot: 95, berth: 75, dock: 135, dest: 190, finale: 150 }[sel.kind] || 120, seconds); return true;
     },
@@ -366,7 +368,7 @@ async function start() {
     renderer.info.reset();
     try { app.nightly(); sim.tick(dt); if (app.skipping) app.skipOn(dt); } catch (e) { bad('rules', e); }
     try { app.wheel?.update(dt); } catch (e) { bad('boats', e); }
-    try { fleet.update(dt, sim, world.env, camera, app.selectedBoat); } catch (e) { bad('boats', e); }      // before the camera, which follows them
+    try { fleet.update(dt, sim, world.env, camera, app.selectedBoat || (['ask', 'rival'].includes(app.selection?.kind) ? app.selection.id : null)); } catch (e) { bad('boats', e); }      // before the camera, which follows them
     cam.update(dt);
     if (!hidden) try { world.update(dt, sim, camera, cam.target); } catch (e) { bad('scenery', e); }
     try { audio.update(dt, sim, world.env, camera, cam.target); } catch (e) { bad('sound', e); }

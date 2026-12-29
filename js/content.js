@@ -122,16 +122,23 @@ export const TIPS = {
 };
 
 // One spoken line when something new turns up. who: a name from the cast. Each is said once, in at most two sentences.
+// Requests for you in person, one for each trip of a small boat. Said by somebody of the cast.
+export const CALLS = {
+  bay: { who: 'mia', title: 'A tour with you at the wheel', text: 'My whole class wants to see the bay. I told them that the boss steers. So now you have to.' },
+  isle: { who: 'vales', title: 'To the lighthouse, with you', text: 'We would like to see the lighthouse once more. Not with a skipper, dear. With you.' },
+  shoal: { who: 'tomas', title: 'Fishing with Tomas', text: 'The fish are at Fisher Bank. I bring the coffee, and you steer. Like in the old days.' },
+  deep: { who: 'rosa', title: 'Out to the deep with Rosa', text: 'I want to look at something out at Deep Grounds. I trust nobody at the wheel but you.' },
+};
 export const INTROS = {
-  sea:    { who: 'tomas', text: 'The yellow dots are good trips, and every trip uses one up. Leave the ringed one and more come back tomorrow, take it too and only one does.' },
+  sea:    { who: 'tomas', text: 'The yellow dots are good trips, and every trip uses one up. The more you leave in a place, the more come back in the morning.' },
   storm:  { who: 'tomas', text: sim => `A storm comes at ${sim.at(sim.stormAhead().from)}. Whoever is still at sea brings home only ${Math.round(STORM.pay * 100)}% of the money and a bent hull.` },
-  guests: { who: 'tomas', text: 'Boats have started to ask for a berth, and we may take one a day. Look at what she wants, and at what she brings.' },
+  guests: { who: 'tomas', text: 'Boats have started to ask for a berth, and we may take one a day. They lie outside the breakwater. Press one, and choose a berth for her.' },
   name:   { who: 'tomas', text: `People speak well of us. Every ${GUESTS.fame} points of reputation bring one more boat that asks for a berth.` },
   stars:  { who: 'tomas', text: 'A contract done in time gives us a better name, those are the stars. One that is late costs stars, and with fewer stars fewer guests come and they pay less.' },
   front:  { who: 'tomas', text: 'A building helps the dock right in front of it. Think about who lies there before you build.' },
-  flag:   { who: 'vivian', text: sim => `Tomorrow at noon I take ${sim.flag().place}, darling. Meet me there with ${sim.flag().n === 1 ? 'a boat' : `${sim.flag().n} boats`}, let me have it and take one of my guests, or pay me for a deal. Next time I may want something else.` },
+  flag:   { who: 'vivian', text: sim => `Do you see my black yacht out there, darling? Tomorrow at noon I take ${sim.flag().place}. Send ${sim.flag().n === 1 ? 'a boat' : `${sim.flag().n} boats`} to meet me, or call me about a deal. Or do nothing at all. I like that best.` },
   jobs:   { who: 'tomas', text: 'Clients ask us every morning now, and we can take only one of them. One is in a hurry and pays best, but do not be late. A regular comes back and pays more each time. A friend pays little, but brings a guest and a good name.' },
-  goals:  { who: 'tomas', text: sim => { const n = ['', 'one', 'two', 'three', 'four', 'five'][sim.goal()?.need ?? 3]; return `The town wants ${n} things from that list, not all of them. Take the ${n} that suit us.`; } },
+  goals:  { who: 'tomas', text: sim => { const n = ['', 'one', 'two', 'three', 'four', 'five'][sim.goal()?.need ?? 3]; return `Under Requests you see what the town needs before it lets us grow. It wants ${n} things from that list, not all of them. Take the ${n} that suit us.`; } },
 };
 
 // Why a place is busy. Said by Tomas, with the days behind it.

@@ -52,7 +52,7 @@ export class Input {
     const { app } = this, r = this.ray(x, y);
     if (!app.placement) {
       const id = app.fleet.pick(r, app.camera);
-      if (id) return { kind: app.sim.boat(id) ? 'boat' : 'visitor', id };
+      if (id) return { kind: app.kindOf(id), id };
     }
     const p = app.world.pick(r);
     if (app.placement?.mode === 'dock' && p?.kind === 'berth') return { kind: 'dock', id: p.id.split('.')[0] };
@@ -61,7 +61,7 @@ export class Input {
   // The same for a finger: the name over a boat counts as the boat, and near misses count too.
   pickNear(x, y) {
     const { app } = this; if (app.placement) { for (const [a, b] of [[0, 0], ...RING]) { const p = this.pick(x + a, y + b); if (p?.kind === app.placement.kind) return p; } return null; }
-    const id = app.ui.tagAt(x, y) || app.fleet.pick(this.ray(x, y), app.camera, 26); if (id) return { kind: app.sim.boat(id) ? 'boat' : 'visitor', id };
+    const id = app.ui.tagAt(x, y) || app.fleet.pick(this.ray(x, y), app.camera, 26); if (id) return { kind: app.kindOf(id), id };
     for (const [a, b] of [[0, 0], ...RING]) { const p = app.world.pick(this.ray(x + a, y + b)); if (p) return p; } return null;
   }
   tap(x, y, t) {

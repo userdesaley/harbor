@@ -105,9 +105,13 @@ const val = (v, ...a) => typeof v === 'function' ? v(...a) : v;
 const plain = list => list.map(o => ({ label: o.label, note: o.note, cost: o.cost }));
 // The lines of a chapter, in order: { who, text, name, letter, face }. who is a name from the cast, 'k:' and a skipper, or null for the narrator; face is the picture beside a letter.
 export const linesOf = (sim, c) => c.key === 'tale' ? val(scene(c).lines, sim, sim.s.people[c.ctx.who]).filter(Boolean) : [];
+// What an answer brings is not said beforehand: only its price, and what kind of answer it is. Afterwards the rest is told.
+const GAIN = /\d|reputation|keepsake|learn|weaker|calls you|condition|fireworks|berth/i, parts = note => (note || '').split(/(?<=\.) /).filter(Boolean), odds = t => /% to win/.test(t);
+export const hint = o => parts(o.note).filter(t => odds(t) || !GAIN.test(t)).join(' ').replace(/\.$/, '');
+export const gained = o => (o.note || '').includes('% to win') ? '' : parts(o.note).filter(t => GAIN.test(t)).join(' ').replace(/\.$/, '');
 const tell = (sim, c, o, face) => {
-  const say = typeof o.say === 'function' ? o.say(sim) : o.say, boat = c.ctx.boat && sim.boat(c.ctx.boat), lines = (Array.isArray(say) ? say : [say]).map(l => typeof l === 'string' ? { who: face, text: l } : l); o.act?.(sim, boat);
-  sim.emit('word', { face: lines[0].who, text: lines[0].text, name: lines[0].name || (lines[0].who ? sim.faceName(lines[0].who) : ''), lines, story: c.key === 'tale' });
+  const say = typeof o.say === 'function' ? o.say(sim) : o.say, boat = c.ctx.boat && sim.boat(c.ctx.boat), lines = (Array.isArray(say) ? say : [say]).map(l => typeof l === 'string' ? { who: face, text: l } : l); const gain = gained(o); if (gain) lines[lines.length - 1] = { ...lines.at(-1), gain }; o.act?.(sim, boat);
+  sim.emit('word', { face: lines[0].who, text: lines[0].text, gain, name: lines[0].name || (lines[0].who ? sim.faceName(lines[0].who) : ''), lines, story: c.key === 'tale' });
 };
 export const STORY_CARDS = {
   tale: {

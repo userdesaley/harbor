@@ -1,6 +1,6 @@
 // All balance numbers. Money in dollars, time in game minutes unless a name says otherwise.
 export const START = { money: 6000, minute: 7 * 60 + 30, rep: 20 };
-export const MIN_PER_DAY = 1440;
+export const MIN_PER_DAY = 1440, DAYLIGHT = 0.6;   // how fast the clock runs between 06:00 and 20:00, compared with the night
 export const SPEEDS = [0, 1, 2, 4];
 // goals = how many goals of the list a stage needs. One of the list can always be left out, so the first stage asks for 3 on Hard too.
 export const DIFFICULTY = {
@@ -50,7 +50,9 @@ export const ROUTES = {
   ocean: { label: 'Ocean freight',    dest: 'ocean', tier: 4, work: 1560, pay: 39000, fuel: 2900, wear: 16, grow: 1, far: true, big: true },
 };
 export const PAX_HOURS = [6, 20];                       // passenger trips may leave between these hours
-export const SEA = { max: 2, thin: 0.5, empty: 1, gift: 2, use: 0.85 };   // a place holds at most max x grow; pay when no good trip is left; what comes back to an empty place; what one guest adds; share of the good trips a harbor really uses
+// Somebody asks you to steer yourself: every so many days, open for so many hours; the extra pay as a share of a small gift of this stage, by hearts, and the reputation.
+export const CALL = { tier: 2, every: 4, open: 34, pay: [0.4, 0.8, 1.3, 2], rep: [0, 0.5, 1, 1.5] };
+export const SEA = { max: 2, thin: 0.5, back: 0.8, more: 0.1, gift: 2, use: 0.85 };   // a place holds at most max x grow; pay when no good trip is left; the share of grow that comes back to an empty place, and how much more for every good trip that is left; what one guest adds; share of the good trips a harbor really uses
 export const BUSY = { pay: 1.5, days: 2, rest: 2, tier: 2 };           // a busy place: pay of every trip there, how many days it lasts, the days of rest after it, from which stage on. It is named the morning before
 export const ROUGH = { pax: 0.3, fish: 2.6, freight: 0.6 };            // pay on far routes in rough sea
 export const STORM = { pay: 0.25, wear: 40 };            // a boat caught at sea by a storm

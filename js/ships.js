@@ -6,7 +6,7 @@ import { HULLS } from './layout.js';
 import { SKY_GLSL, skyU } from './sky.js';
 
 // Boat colours, index = livery 0..5.
-export const LIVERIES = ['#1f4a70', '#b0352a', '#1f7a75', '#d99a2b', '#2f6440', '#5b9cc0'];
+export const LIVERIES = ['#1f4a70', '#b0352a', '#1f7a75', '#d99a2b', '#2f6440', '#5b9cc0', '#17181d'];   // the last one is Vivian's
 
 const WHITE = '#f1eee4', CREAM = '#e8dfc6', OFF = '#d9d6cb', DARK = '#262c31', BLACK = '#15181b', STEEL = '#8b9499', GLASS = '#16232d', TEAK = '#a97a4c', PLANK = '#8d6b48',
   UNDER = '#6f2620', GREEN_DECK = '#4c6b5c', RED_DECK = '#8a4a3b', GREY_DECK = '#7d868a', ORANGE = '#e0702a', YELLOW = '#e3aa2f', SEAT = '#c9643a', FRAME = '#98a1a3', RUBBER = '#1d1f21';

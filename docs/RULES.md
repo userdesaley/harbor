@@ -14,7 +14,7 @@ You inherit a broken harbor, one bad boat and a debt. You sail the first trips y
 - You steer a boat only in the beginning.
 
 **The basic loop**
-1. At 06:00 the clock stops and the "Today" page shows the weather, trips, guests and Vivian's plans.
+1. At 06:00 a new day begins and the clock runs on. Guests who ask for a berth lie outside the breakwater; press one and choose her berth. The "Today" page sums up the weather, trips, guests and Vivian's plans whenever you want it.
 2. You make a few choices and start the day.
 3. Boats sail, earn money, use fuel and wear out.
 4. You spend the money on boats, docks and buildings.
@@ -22,7 +22,7 @@ You inherit a broken harbor, one bad boat and a debt. You sail the first trips y
 
 ## 2. Time
 
-- At 1x speed, one real second is 3 game minutes, so a day takes 8 real minutes. Speeds: pause, 1x, 2x, 4x. Nights can be set to pass faster.
+- At 1x speed, one real second is 1.8 game minutes between 06:00 and 20:00 and 3 at night. A day takes about 11 real minutes, nearly 8 of them in daylight. The first days on Sandpiper keep the faster pace. Speeds: pause, 1x, 2x, 4x. Nights can be set to pass faster.
 - **Skip to morning**: when all your boats are in port, the clock can run to 06:00 in a few seconds, whether the boats have orders or not. Boats on Repeat go on with their orders meanwhile. It stops for an urgent card or one that runs out before the morning, and you first have to answer Vivian if she comes before then.
 - The clock stops while a dialog is open or an urgent card waits for an answer.
 - Passenger trips may leave only from 06:00 to 20:00. Fishing, freight and salvage also go at night.
@@ -105,8 +105,8 @@ Big trips are private charters, island crossings and freight runs.
 **Good trips (the central resource)**
 - Each place holds a number of good trips, shown as yellow dots and as yellow buoys at sea. Each trip uses one.
 - When none is left, a trip pays **half**.
-- Every morning the daily number comes back, up to twice that number. If the place was emptied, only **1** comes back.
-- Boats on Repeat therefore leave the last good trip. It is drawn with a ring. "Take all" lets them take it as well for this day: the ring goes, more money today, less tomorrow. One switch on the Today page does this for the whole harbor, and the list of places has one for each. They are only shown where a boat repeats trips.
+- Every morning new ones come, up to twice the daily number. An emptied place gets 80% of the daily number back, and 10% more for every good trip that was left (rounded).
+- Boats on Repeat take every good trip and then wait for the morning. Nothing has to be set.
 - Trips that a contract asks for always pay in full.
 
 **Fish:** a lot sells for about $90. The price moves daily between $63 and $117. Without a warehouse, fish is sold at once.
@@ -255,7 +255,7 @@ At stage 5, when her strength is 20 or less, you can buy her company for $400,00
 
 ### The wishes of the town (from stage 3)
 
-Every 7 days, at 06:00, three people of the town have a wish. You choose one under Locals and have the rest of that week to do it. You cannot change it. There is no penalty if you do not manage it. The thanks comes as soon as it is done. A person you chose does not come again the week after.
+Every 7 days, at 06:00, three people of the town have a wish. You choose one under Requests and have the rest of that week to do it. You cannot change it. There is no penalty if you do not manage it. The thanks comes as soon as it is done. A person you chose does not come again the week after.
 
 | Who | Wish | Thanks |
 |---|---|---|
@@ -292,6 +292,8 @@ Every 7 days, at 06:00, three people of the town have a wish. You choose one und
 
 - Everyday events offer a choice, at most about one a day. Examples: a big shoal, a festival, a school trip, a rescue, cheap fuel, a journalist.
 - Rare events are for fun: a stowaway cat, a seal on the pier, a ring in a fish, a film crew.
+- **Only you**: from stage 2 on, about every 4 days somebody asks for you in person at the wheel, for one trip on a small boat. Her skipper has the day off. It pays the trip and, by your hearts, 0.4, 0.8, 1.3 or 2 times a small gift of the stage, and up to 1.5 reputation. It stays open for 34 hours and costs nothing to refuse.
+- The answers in stories name only their price. What they bring is said afterwards.
 - A story can be put off until tomorrow or for 3 days without any cost, and heard earlier from the page of the locals.
 - Fishing finds, rare sights and gifts from friends fill a collection of 23 items. Each complete set pays a prize.
 - Cards without an urgent mark can be ignored safely.
