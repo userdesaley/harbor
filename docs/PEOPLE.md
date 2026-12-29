@@ -23,7 +23,7 @@ Who lives in the harbor, how their stories are told, and how their pictures and 
 
 `lines` and `options` may be functions of the game, so people can remember earlier answers. A chapter needs two or three answers, and none of them may be a trap: the note under each says what it brings. The reply can be one text or several lines.
 
-On the screen the card shows only the hook. "Hear them out" opens the conversation (`ui.hear`), which stops the clock and shows one line after the other with the portrait of the speaker. "Later" puts it off, and they come back.
+On the screen the card shows only the hook. "Hear them out" opens the conversation (`ui.hear`), which stops the clock and shows one line after the other with the portrait of the speaker. "Put it off" on the card and "Another day" in the talk do it at no cost (`sim.postpone`), and `sim.call` brings them back at once.
 
 ### Writing for them
 

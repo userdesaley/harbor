@@ -126,3 +126,6 @@ body.small.small #drawer { inset: var(--top) 0 0 0; width: auto; max-width: none
 .small .t-boat { min-height: 4.4rem; } .small .t-sea li { grid-template-columns: minmax(0, 11rem) minmax(0, 1fr) auto; gap: 0 0.6rem; } .small .t-line { gap: 0.25rem; } .small .t-sea .t-switch { min-width: 6.6rem; } .small .t-sea.tight .t-switch { flex-direction: column-reverse; } .small .t-sea.tight .t-low { white-space: normal; }
 .small.talk #nav { display: none; }
 .small .s-text .later, .touch .s-text .later { min-height: 4rem; padding: 0 1.2rem; margin: -0.3rem -1.2rem -0.9rem; }
+
+.small .note .n-x { width: 4.4rem; height: 4.4rem; } .small .note .a-head { padding-inline-end: 4.6rem; } .small .put-off button { min-height: 4rem; } .small .t-viv .named > button, .small .t-sea header > button { min-height: 4rem; } .small .t-sea .t-fold .t-switch.t-switch { flex-direction: row-reverse; font-size: 1.4rem; }
+.small:not(.tall) .t-aim { max-width: 21rem; } .small:not(.tall) .t-aim small { display: none; }

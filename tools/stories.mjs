@@ -29,6 +29,11 @@ for (const what in C.MOMENTS) play('moment', { what, boat: 'b', skipper: 'k' }, 
 for (const what in C.RARE) play('rare', { what }, `rare ${what}`);
 // Ignored cards come back or go away without harm.
 { const g = fresh(5); g.s.people.mia = { picks: [], next: 0 }; g._deal('tale', { who: 'mia', step: 0 }); g._dropCards('x'); g._close(g.s.cards[0], 1, true); if (g.s.people.mia.picks.length || g.s.people.mia.next <= g.s.now) note('an ignored chapter must come back later'); }
+// A story can be put off and called back; rare things and moments can be closed.
+{ const g = fresh(8), s = g.s; s.people.mia = { picks: [], next: 0, later: false }; const c = g._deal('tale', { who: 'mia', step: 0 }); if (!g.whyNotCall('mia')) note('nobody waits yet');
+  if (!g.postpone(c.id, 3) || s.cards.length || !s.people.mia.later || s.people.mia.next !== s.now + 3 * 1440 || s.people.mia.picks.length) note('putting a story off'); round(g, 'put off');
+  if (!g.call('mia') || s.cards[0]?.ctx.who !== 'mia' || s.people.mia.later) note('calling a story back'); round(g, 'called'); if (g.pass(s.cards[0].id)) note('a story is not passed'); if (!g.answer(s.cards[0].id, 0)) note('answer after calling');
+  const what = Object.keys(C.RARE)[0], x = g._deal('rare', { what }), m = s.money; if (g.postpone(x.id) || !g.pass(x.id) || s.cards.some(q => q.id === x.id) || s.money !== m) note('closing a rare thing'); round(g, 'passed'); }
 // Sights and the collection.
 { const g = fresh(6), s = g.s; for (const k in C.SIGHTS) { s.sight = null; g.show(k); round(g, 'sight ' + k); if (!g.look()) note('look ' + k); } if (g.look() !== true || s.sets[0] !== 'sight') note('the sights must fill their set'); for (const k in C.FINDS) g.find(k); if (s.sets.length !== 3) note('all sets'); round(g, 'album'); s.sight = null; if (g.look()) note('look at nothing'); }
 // Saves from before the stories.

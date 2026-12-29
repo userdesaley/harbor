@@ -231,3 +231,6 @@ body.has-drawer:not(.wide) #alerts { max-height: calc(var(--vh) * 100 - var(--pa
 .meter .track i { transition: width 250ms linear; }
 html { background: var(--ink); } .howto { margin: 0; padding-inline-start: 2.4rem; display: grid; gap: 0.8rem; font-size: 1.6rem; }
 [dir=rtl] .route.both { grid-template-columns: minmax(0, 1fr); }
+
+.note { position: relative; } .note .a-head { padding-inline-end: 4rem; } .note .n-x { position: absolute; top: 0; inset-inline-end: 0; width: 3.6rem; height: 3.6rem; min-height: 0; padding: 0; justify-content: center; background: none; border: 0; box-shadow: none; } .note .n-x .ic { width: 1.6rem; height: 1.6rem; color: var(--ink-2); }
+.put-off { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem; font-size: 1.3rem; } .put-off span { color: var(--ink-2); }

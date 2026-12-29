@@ -106,7 +106,7 @@ Big trips are private charters, island crossings and freight runs.
 - Each place holds a number of good trips, shown as yellow dots and as yellow buoys at sea. Each trip uses one.
 - When none is left, a trip pays **half**.
 - Every morning the daily number comes back, up to twice that number. If the place was emptied, only **1** comes back.
-- Boats on Repeat therefore leave the last good trip. It is drawn with a ring. "Take all" lets them take it as well for this day: the ring goes, more money today, less tomorrow. The switch is only shown where a boat repeats trips.
+- Boats on Repeat therefore leave the last good trip. It is drawn with a ring. "Take all" lets them take it as well for this day: the ring goes, more money today, less tomorrow. One switch on the Today page does this for the whole harbor, and the list of places has one for each. They are only shown where a boat repeats trips.
 - Trips that a contract asks for always pay in full.
 
 **Fish:** a lot sells for about $90. The price moves daily between $63 and $117. Without a warehouse, fish is sold at once.
@@ -292,6 +292,7 @@ Every 7 days, at 06:00, three people of the town have a wish. You choose one und
 
 - Everyday events offer a choice, at most about one a day. Examples: a big shoal, a festival, a school trip, a rescue, cheap fuel, a journalist.
 - Rare events are for fun: a stowaway cat, a seal on the pier, a ring in a fish, a film crew.
+- A story can be put off until tomorrow or for 3 days without any cost, and heard earlier from the page of the locals.
 - Fishing finds, rare sights and gifts from friends fill a collection of 23 items. Each complete set pays a prize.
 - Cards without an urgent mark can be ignored safely.
 

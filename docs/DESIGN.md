@@ -12,9 +12,9 @@ At 06:00 the clock stops and the page "Today" opens. It can also be opened at an
 |---|---|---|
 | Yesterday | What you earned, and what your choices of the day before led to: Vivian turned back or stayed, a guest got her wish, a place was emptied, a storm caught a boat | Nothing. It is there to learn from |
 | Weather | The next 48 hours, and what they mean for your own trips | Which boats go out, and how far |
-| At sea | One dot for every trip at full pay, and how many come back tomorrow | Where to "Take all today" |
+| At sea | From stage 2 one line: good trips, boats and only what is special today. "All places" opens the list with a dot for every trip at full pay and how many come back tomorrow | One switch for the whole harbor, "Take all good trips today". The list has one for every place |
 | Guests | The boats that ask for a berth, their pay, wish and present | Whom to welcome, and at which dock |
-| Vivian | The place she wants, on the days she comes | Stand guard with ticked boats, or let her have it |
+| Vivian | What she wants, on the days she comes. One short line of gain and one of loss for each answer; "Details" shows the rest | Stand guard with ticked boats, let her have it, or make a deal |
 | Foot | What is still open: guests, Vivian, boats without orders, contracts on offer | Links lead there. "Start the day" always starts the clock |
 
 Escape closes an open guest card first, then the page. A harbor saved just after 06:00 opens with this page again.
@@ -112,7 +112,9 @@ A new harbor starts with the first days, before anybody works for you (`js/begin
 
 Tomas, Mia, Vivian and four others have stories in five chapters. A card says that somebody wants to talk; the chapter itself is a conversation with portraits, and the clock stands still meanwhile. After four chapters a friend helps the harbor for good. The fifth chapters belong together: they tell what happened on the night the lamp went out, and end with a letter from Aunt Marta. Rare events and sights turn up on their own days. Fishing nets and sights fill a collection. The stories are in `js/tales.js`, the rest in `js/people.js`, and Locals shows it. See [the people of Harbor](PEOPLE.md).
 
-A card with a red edge stops the clock until it is answered. All others can wait: without an answer the harmless last option is taken, or they come back another day.
+A card with a red edge stops the clock until it is answered. All others can wait: without an answer the harmless last option is taken, or they come back another day. A story can be put off until tomorrow or for 3 days, on its card or in the middle of the talk, at no cost, and called back at any time on the page of the locals. Rare things and small moments can be closed.
+
+Every message has a button that closes it. One about a sight stays 12 seconds; the sight itself stays for hours and can be looked at from the page of the locals.
 
 ## Screen
 

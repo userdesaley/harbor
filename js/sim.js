@@ -1106,7 +1106,7 @@ export class Sim {
         const T = C.CAST[k], p = s.people[k], t = T.tale[p ? p.picks.length : 0]; if (!t || (p ? now < p.next : open >= 3 || !T.when(this))) return false;
         return !t.when || t.when(this, p);
       });
-      if (list.length) { const who = this.pickOne(list), p = s.people[who] ??= { picks: [], next: 0 }; s.lastTale = now; this._deal('tale', { who, step: p.picks.length }); return; }
+      if (list.length) { const who = this.pickOne(list), p = s.people[who] ??= { picks: [], next: 0, later: false }; s.lastTale = now; p.later = false; this._deal('tale', { who, step: p.picks.length }); return; }
     }
     // rare things, and moments with your own skippers
     if (now - s.lastRare > 40 * HOUR && !s.cards.some(c => c.key === 'rare' || c.key === 'moment') && this.rand() < 0.15) {
@@ -1116,6 +1116,17 @@ export class Sim {
       s.lastRare = s.told[what] = now; if (own) this._deal('moment', { what, boat: b.id, skipper: b.skipper.id }); else this._deal('rare', { what });
     }
   }
+  // A story can wait: they come back after so many days, and until then one can call them from the page of the locals.
+  whyNotPostpone(id, days = 1) { const c = this.s.cards.find(c => c.id === id); return !c || c.key !== 'tale' ? 'There is no story to put off.' : days >= 1 && days <= 30 ? '' : 'Choose 1 to 30 days.'; }
+  postpone(id, days = 1) {
+    if (this.whyNotPostpone(id, days)) return false; const s = this.s, c = s.cards.find(c => c.id === id), p = s.people[c.ctx.who]; s.cards.splice(s.cards.indexOf(c), 1);
+    p.next = s.now + days * DAY; p.later = true; this.emit('cardClosed', { id, option: null, auto: true }); return this._done();
+  }
+  whyNotCall(who) { const p = this.s.people[who], t = p && C.CAST[who].tale[p.picks.length]; return !t || !p.later ? 'Nobody is waiting to tell you something.' : this.s.cards.some(c => c.key === 'tale') ? 'Somebody else is at your door. Hear them out first.' : t.when && !t.when(this, p) ? 'This story has to wait a little.' : ''; }
+  call(who) { if (this.whyNotCall(who)) return false; const s = this.s, p = s.people[who]; p.later = false; s.lastTale = s.now; this._deal('tale', { who, step: p.picks.length }); return this._done(); }
+  // Rare things and small moments may simply pass, as they do when nobody answers.
+  whyNotPass(id) { const c = this.s.cards.find(c => c.id === id); return c && ['rare', 'moment'].includes(c.key) ? '' : 'This needs an answer.'; }
+  pass(id) { if (this.whyNotPass(id)) return false; const c = this.s.cards.find(c => c.id === id); this._close(c, c.fallback, true); return this._done(); }
   faceName(face) { return face.startsWith('k:') ? face.slice(2) : C.CAST[face]?.name || ''; }
   // Who speaks on a card: a name from the cast, 'k:' and the name of a skipper, or null.
   cardFace(card) { return card.key === 'tale' ? card.ctx.who : card.key === 'moment' ? (b => b ? `k:${b.skipper.name}` : null)(this.boat(card.ctx.boat)) : null; }
@@ -1701,7 +1712,7 @@ const STATE = obj({
   mods: arr(obj({ key: one('fuelprice', 'pay', 'guest', 'perk', 'thanks', 'sea'), route: nul(key(D.ROUTES)), value: range(0, 100), until: nul(num), uses: nul(irange(0, 1000)) }), 60), tally: byRoute(arr(num, 5, 1)),
   ledger: obj({ today: LEDGER, days: arr(LEDGER, 7) }), stats: obj({ trips: irange(0, 1e9), lots: range(0, 1e12), visitors: irange(0, 1e9), happy: irange(0, 1e9), big: irange(0, 1e9), turned: irange(0, 1e9), deals: irange(0, 1e9), incidents: irange(0, 1e9), contracts: irange(0, 1e9) }), guide: obj({ step: irange(0, 8), off: bool, fuel: bool, repair: bool }), service: obj({ fuel: nul(num), repair: nul(num), sea: nul(num) }),
   tips: arr(str(20), 40), lentAt: nul(num), lastEvent: num, ended: bool, log: arr(obj({ t: num, text: str(300), kind: one('info', 'good', 'bad') }), 40),
-  people: map(key(C.CAST), obj({ picks: arr(irange(0, 2), 5), next: num })), album: map(key(C.FINDS), num), sets: arr(key(C.SETS), 3), told: map(k => k === 'net' || has(C.RARE, k) || has(C.MOMENTS, k), num),
+  people: map(key(C.CAST), obj({ picks: arr(irange(0, 2), 5), next: num, later: bool })), album: map(key(C.FINDS), num), sets: arr(key(C.SETS), 3), told: map(k => k === 'net' || has(C.RARE, k) || has(C.MOMENTS, k), num),
   sight: nul(obj({ kind: key(C.SIGHTS), from: num, until: num, seen: bool })), show: nul(num), lastTale: num, lastSight: num, lastRare: num,
   hands: nul(obj({ step: irange(0, 7), scene: nul(key(B0.SCENES)), line: irange(0, 9), picks: map(k => ['vivian', 'mia', 'nell'].includes(k), irange(0, 1)), trips: irange(0, 1e6), earned: num, due: num, late: bool, fueled: bool, mended: bool })), past: nul(obj({ vivian: irange(0, 1), mia: irange(0, 1), nell: irange(0, 1) })),
 });
@@ -1744,7 +1755,7 @@ function older(s) {
   for (const k of [...s.boats.map(b => b.skipper), ...s.crew]) k.flaw ??= null;
   for (const k of [...s.boats.map(b => b.skipper), ...s.crew]) if (C.CLASH[k.trait]?.includes(k.flaw)) k.flaw = ['slow', 'dear'][(+k.id.slice(1) || 0) % 2];   // sides that turned out to contradict each other
   s.rescue ??= 'ask'; if (!s.people) for (const m of s.mods) if (m.key === 'pay') m.until ??= s.now + 2 * DAY;
-  s.people ??= {}; s.album ??= {}; s.sets ??= []; s.told ??= {}; s.sight ??= null; s.show ??= null; s.lastTale ??= 0; s.lastSight ??= 0; s.lastRare ??= 0;
+  s.people ??= {}; for (const p of Object.values(s.people)) p.later ??= false; s.album ??= {}; s.sets ??= []; s.told ??= {}; s.sight ??= null; s.show ??= null; s.lastTale ??= 0; s.lastSight ??= 0; s.lastRare ??= 0;
   for (const b of s.boats) { if (b.trip) b.trip.bonus ??= 1; b.mine ??= false; b.big ??= false; } s.hands ??= null; s.past ??= null;
   if (!s.sea) toGoodTrips(s); for (const v of s.visitors) v.wish ??= null; for (const a of [...s.asks, s.door, s.flag?.door]) if (a) a.left ??= 1;
   for (const c of [...s.contracts.active, ...s.contracts.offers]) { c.aim ??= null; c.round ??= 0; } if (s.rival) { s.rival.deals ??= 0; s.rival.glut ??= 0; } if (s.flag) { s.flag.kind ??= 'place'; s.flag.ref ??= null; s.flag.price ??= null; } s.busy ??= null; s.wish ??= null; s.week ??= [noWeek()]; s.stats.deals ??= 0; if (s.flag) s.flag.deal ??= false;

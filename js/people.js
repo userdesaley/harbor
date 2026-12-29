@@ -116,7 +116,7 @@ export const STORY_CARDS = {
     live(sim, c) { return plain(this.list(sim, c)); },
     apply(sim, c, i, auto) {
       const p = sim.s.people[c.ctx.who], T = CAST[c.ctx.who];
-      if (auto) { p.next = sim.s.now + 1.5 * DAY; return; }                      // nobody is lost: they come back with the same chapter
+      p.later = false; if (auto) { p.next = sim.s.now + 1.5 * DAY; return; }                      // nobody is lost: they come back with the same chapter
       const o = this.list(sim, c)[i]; p.picks.push(i); p.next = sim.s.now + (T.tale[p.picks.length]?.after || 0) * DAY;
       sim._log(`${T.name}: ${c.title}.`); tell(sim, c, o, c.ctx.who);
     },
