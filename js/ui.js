@@ -35,6 +35,8 @@ const UNLOCKS = {
   5: ['Deep quay 3', 'Buying out Blackwater Marine', 'The Grand Harbor, in four stages'],
 };
 const KEYS = [['Space', 'pause'], ['1 2 3', 'speed'], ['Y', 'Today'], ['B F C G M N L', 'open panels'], ['Tab', 'next alert'], ['W A S D, arrows', 'move'], ['Q E', 'turn'], ['R T', 'tilt'], ['+ -', 'zoom'], ['H', 'whole harbor'], ['O', 'from above'], ['V', 'follow the boat'], ['P', 'photo mode'], ['F3', 'performance'], ['Esc', 'close']];
+// The list of requests has a tab for each kind. A name that leads straight to one of them can be opened like a drawer.
+const ASKS = [['clients', 'Clients'], ['services', 'Services'], ['town', 'Town'], ['goals', 'Goals'], ['log', 'Log']], ASK_TAB = { contracts: 'clients', services: 'services', town: 'town', goals: 'goals' };
 const FINGERS = [['One finger', 'moves the view'], ['Two fingers', 'zoom and turn the view'], ['Two fingers up or down', 'tilt the view'], ['A tap', 'chooses a boat, a berth or a building'], ['Two taps', 'go there'], ['A long press on a place', 'sends the chosen boat there'], ['One finger, when you follow a boat', 'looks around her']];
 const RESCUE = { ask: ['Ask me', 'A card stops the clock and asks what to do.'], tow: ['Send a tug', 'Your own tug goes when one is free, otherwise a hired one.'], limp: ['Limp home', 'She comes home at half speed and earns less.'] };
 const NAV = [['today', 'Today', 'Y'], ['build', 'Build', 'B'], ['fleet', 'Fleet', 'F'], ['contracts', 'Requests', 'C'], ['map', 'Map', 'M'], ['money', 'Money', 'N'], ['locals', 'Locals', 'L']];
@@ -51,7 +53,7 @@ const MAX_TAGS = 12, FLOATS = 4;
 export class UI {
   constructor(app) {
     this.app = app; this.sim = app.sim; this.dirty = true; this.clock = 0; this.seen = -1; this.held = null;
-    this.drawer = null; this.opener = null; this.tab = 'docks'; this.goalTab = 'goals'; this.moneyDay = null; this.localTab = 'town'; this.find = null; this.open = new Set(); this.filter = 'all'; this.forBerth = null; this.fleetShown = [];
+    this.drawer = null; this.opener = null; this.tab = 'docks'; this.askTab = 'clients'; this.moneyDay = null; this.localTab = 'town'; this.find = null; this.open = new Set(); this.filter = 'all'; this.forBerth = null; this.fleetShown = [];
     this.fold = new Set(); this.confirm = null; this.renaming = null; this.renameWhy = '';
     this.notices = []; this.noticeId = 0; this.openAlert = null; this.alertOrder = []; this.moreAlerts = false;
     this.dialogs = []; this.text = { sure: '', data: '', dataWhy: '' }; this.setTab = 'picture'; this.small = this.tall = this.narrow = false; this.short = false; this.told = false; this.floats = []; this.todayDue = false; this.time = 0;
@@ -161,7 +163,7 @@ export class UI {
       const n = this.notices.find(q => q.text === e.text); if (n) Object.assign(n, { key: e.kind === 'flag' ? 'flag' : undefined, go: () => this.showRival(), act: e.kind === 'flag' ? ['Look at her', () => this.showRival()] : undefined, left: 20 });
     });
     on('report', e => { if (e.text && this.stored('harbor-today') !== 'open') this.notice({ key: 'report', kind: e.net < 0 ? 'bad' : 'info', text: e.text, life: 12, go: () => this.openToday() }); });
-    on('call', e => { const Q = C.CALLS[e.route]; this.notice({ key: 'call', kind: 'word', face: e.who, who: sim.faceName(e.who), text: Q.text, life: 20, act: ['See the request', () => this.openDrawer('contracts')], go: () => this.openDrawer('contracts') }); });
+    on('call', e => { const Q = C.CALLS[e.route]; this.notice({ key: 'call', kind: 'word', face: e.who, who: sim.faceName(e.who), text: Q.text, life: 20, act: ['See the request', () => this.openDrawer('town')], go: () => this.openDrawer('town') }); });
     on('card', ({ card }) => {
       if (card.kind === 'urgent' || !this.sim.s.cards.some(c => c.id === this.openAlert)) this.openAlert = card.id;
       this.say(`${card.title}. ${card.text}`); this.dirty = true;
@@ -194,15 +196,15 @@ export class UI {
   /* ---------- layers: drawer, dialogs, placement, photo ---------- */
   selected() { this.confirm = this.renaming = null; this.short = false; if (this.small && this.app.selection && this.drawer) this.closeDrawer(false); this.$inspector.scrollTop = 0; this.forBerth = null; this.dirty = true; }
   openDrawer(name) {
-    const goals = name === 'goals'; if (goals) name = 'contracts';
+    const tab = ASK_TAB[name]; if (tab) name = 'contracts';
     if (this.app.wheel?.on) return this.toast('Both hands on the wheel.');
     if (this.sim.s.hands && !['map', 'weather'].includes(name)) return this.toast('First the dock. The rest comes later.');
     if (this.app.placement) this.app.endPlacement();
     const a = document.activeElement; if (!this.drawer) this.opener = a && a.closest?.('.ui') && !a.closest('#drawer') ? a : null;
-    const fresh = this.drawer !== name; if (name === 'locals') { this.localTab = 'town'; this.find = null; } if (fresh) { this.goalTab = 'goals'; this.moneyDay = null; this.open.clear(); this.$drawer.scrollTop = 0; this.app.play('open'); }
+    const fresh = this.drawer !== name; if (name === 'locals') { this.localTab = 'town'; this.find = null; } const turned = tab && tab !== this.askTab; if (tab) this.askTab = tab; if (fresh) { this.moneyDay = null; this.open.clear(); this.$drawer.scrollTop = 0; this.app.play('open'); }
     this.drawer = name; this.confirm = null; this.chartKey = ''; this.chartOn = null;
     this.$drawer.setAttribute('aria-label', tr(DRAWER_TITLE[name]));
-    this.held = null; this.render(); const body = this.$drawer.querySelector('.d-body'); if (fresh && body) body.scrollTop = 0; this.$drawer.focus({ preventScroll: true }); if (goals) this.$drawer.querySelector('.d-goals')?.scrollIntoView({ block: 'start' });
+    this.held = null; this.render(); const body = this.$drawer.querySelector('.d-body'); if ((fresh || turned) && body) body.scrollTop = 0; this.$drawer.focus({ preventScroll: true });
   }
   closeDrawer(focus = true) {
     if (!this.drawer) return;
@@ -211,7 +213,7 @@ export class UI {
     if (focus && had) (this.opener?.isConnected && !this.opener.closest('[hidden]') ? this.opener : this.$nav.querySelector(`[data-d="${name}"]`))?.focus({ preventScroll: true });
     this.opener = null;
   }
-  toggleDrawer(name) { if (this.drawer === name) this.closeDrawer(); else { this.forBerth = null; this.openDrawer(name); } }
+  toggleDrawer(name) { if (this.drawer === name || this.drawer === 'contracts' && ASK_TAB[name] === this.askTab) this.closeDrawer(); else { this.forBerth = null; this.openDrawer(name); } }
   build(tab, berth = null) { this.tab = tab; this.forBerth = berth; this.openDrawer('build'); this.forBerth = berth; this.dirty = true; }
 
   dialogOpen() { return this.dialogs.length > 0; }
@@ -340,7 +342,7 @@ export class UI {
     const knob = v => this.btn(v ? `${v}x` : '', () => app.setSpeed(v), { key: `s${v}`, pressed: speed === v, icon: v ? null : 'pause', label: v ? `Speed ${v}` : 'Pause', title: v ? `Speed ${v}x` : 'Pause (Space)' });
     return [
       this.btn([h('b', { class: s.money < 0 ? 'neg' : '' }, usd(s.money)), h('span', { class: 'opt' }, `${plus(net)}${s.ledger.days.length ? '/day' : ' today'}`)], () => this.toggleDrawer('money'), { cls: 'money', key: 'money', title: 'Money' }),
-      this.btn([h('span', { class: 'stars', style: `--p:${clamp(s.rep, 0, 100)}%` }, h('span', null, '\u2605\u2605\u2605\u2605\u2605'), h('span', { class: 'on' }, '\u2605\u2605\u2605\u2605\u2605'))], () => { this.toggleDrawer('goals'); if (this.drawer === 'contracts') this.$drawer.querySelector('.g-stars')?.scrollIntoView({ block: 'center' }); },
+      this.btn([h('span', { class: 'stars', style: `--p:${clamp(s.rep, 0, 100)}%` }, h('span', null, '\u2605\u2605\u2605\u2605\u2605'), h('span', { class: 'on' }, '\u2605\u2605\u2605\u2605\u2605'))], () => { this.toggleDrawer('goals'); if (this.drawer === 'contracts') { this.open.add('stars'); this.held = null; this.render(); this.$drawer.querySelector('.g-stars')?.scrollIntoView({ block: 'start' }); } },
         { cls: 'rep opt', key: 'rep', label: `Reputation ${Math.round(s.rep)} of 100. What it does.`, title: `Reputation ${Math.round(s.rep)} of 100. It brings more guests, who pay more` }),
       h('span', { class: 'when', key: 'when' }, `Day ${sim.day()} `, h('b', null, sim.clock())),
       this.btn([icon(now.look === 'cloudy' ? 'cloudy' : now.state), h('span', null, W(now.state)), next && h('span', { class: 'opt then' }, `then ${next.sure === false ? 'maybe ' : ''}${lower(W(next.state))} ${dayOf(next.from) > sim.day() ? 'tomorrow ' : ''}${at(next.from)}`)], () => this.weather(), { cls: 'wx', key: 'wx', title: 'Weather. Opens the Today page' }),
@@ -686,7 +688,7 @@ export class UI {
       const s = this.sim.s;
       return this.switcher('Show', [['town', 'Town'], ['finds', `Collection ${Object.keys(s.album).length} of ${Object.keys(C.FINDS).length}`], ['crew', 'Skippers']], this.localTab, k => { this.localTab = k; this.$drawer.querySelector('.d-body').scrollTop = 0; });
     }
-    if (name === 'contracts') return this.switcher('Show', [['goals', 'Requests'], ['log', 'Harbor log']], this.goalTab, k => { this.goalTab = k; this.$drawer.querySelector('.d-body').scrollTop = 0; });
+    if (name === 'contracts') { const s = this.sim.s, free = s.contracts.active.length < this.sim.contractSlots(), n = { clients: free ? s.contracts.offers.length : 0, town: (s.call ? 1 : 0) + (s.wish && !s.wish.pick && s.wish.list.length ? 1 : 0) }; return this.switcher('Show', ASKS.map(([k, t]) => [k, n[k] ? [t, h('em', { class: 'new' }, String(n[k]))] : t]), this.askTab, k => { this.askTab = k; this.$drawer.querySelector('.d-body').scrollTop = 0; }); }
     return null;
   }
   buildDrawer() { return this[{ docks: 'docksTab', buildings: 'buildingsTab', boats: 'boatsTab', projects: 'projectsTab' }[this.tab]](); }
@@ -815,14 +817,17 @@ export class UI {
 
   // Contracts you buy: the harbor refuels or repairs by itself until they run out.
   servicesView() {
-    const { sim } = this, s = sim.s; return [h('h3', { key: 'h3' }, 'Service contracts'), h('div', { class: 'cards', key: 'services' }, Object.entries(C.SERVICES).map(([k, S]) => {
+    const { sim } = this, s = sim.s; return [h('p', { key: 'h3' }, 'They look after the boats for you as long as they run.'), h('div', { class: 'cards', key: 'services' }, Object.entries(C.SERVICES).map(([k, S]) => {
       const on = sim.serviceOn(k), w = sim.whyNotBuyService(k);
       return h('div', { class: `card${on ? ' have' : ''}`, key: k }, h('b', null, S.label, h('span', null, on ? `${hm(s.service[k] - s.now)} left` : many(D.SERVICE.days, 'day'))), h('p', null, S.text),
         h('div', { class: 'c-top' }, this.btn(`${on ? 'Renew' : 'Buy'} for ${usd(sim.servicePrice(k))}`, () => { if (sim.buyService(k)) this.app.play('build'); }, { why: w, key: 'buy', label: `${S.label}: ${usd(sim.servicePrice(k))}` }), this.why(w)));
     }))];
   }
-  // Everything that somebody wants from you, in one list: people, the town, clients, and the next stage.
-  contractsDrawer() { return this.goalTab === 'log' ? this.logTab() : [this.callCard(), this.jobsView(), this.wishCard(), h('section', { class: 'd-goals', key: 'goals' }, this.goalsView())]; }
+  // Everything that somebody wants from you, one tab for each kind.
+  contractsDrawer() { return h('div', { class: `asks-${this.askTab}`, key: this.askTab }, this[{ clients: 'jobsView', services: 'servicesView', town: 'wantsTab', goals: 'goalsView', log: 'logTab' }[this.askTab]]()); }
+  wantsTab() { const call = this.callCard(), wish = this.wishCard(); return call || wish ? [call, wish] : [h('p', { key: 'none' }, this.sim.s.tier < 3 ? 'Nobody in town wants anything yet. The weekly wishes begin when you run a bigger harbor.' : 'Nobody in town wants anything now.')]; }
+  // A part that is only read now and then: its title opens it.
+  foldLine(id, title, kids) { const on = this.open.has(id); return [this.btn([h('span', null, title), h('span', { class: 'f-sign' }, on ? '\u2212' : '+')], () => { if (on) this.open.delete(id); else this.open.add(id); }, { key: `f-${id}`, cls: 'fold-line', expanded: on }), on && kids]; }
   // Somebody asks for you in person at the wheel.
   callCard() {
     const { sim, app } = this, c = sim.s.call; if (!c) return null; const Q = C.CALLS[c.route], b = sim.callBoats()[0], why = b ? sim.whyNotSteer(b.id, c.route) : 'You have no small boat for this trip.', most = usd(C.purse(sim) * D.CALL.pay[3]);
@@ -839,11 +844,11 @@ export class UI {
     const open = pair && s.contracts.active.length < slots, mine = [
       h('h3', { key: 'h1' }, `Under contract, ${s.contracts.active.length} of ${Math.max(slots, s.contracts.active.length)}`), !s.contracts.active.length && h('p', { key: 'n1' }, 'No job yet. Take one below. It pays on top of the trips, and its trips always pay in full.'),
       h('div', { class: 'cards jobs', key: 'active' }, s.contracts.active.map(c => h('div', { class: `card have${this.fresh === c.id ? ' fresh' : ''}`, key: c.id }, h('b', null, c.title, h('span', null, c.due > s.now ? `${hm(c.due - s.now)} left` : '')), c.aim && h('div', { class: 'aim' }, kind(c)), pay(c), c.aim === 'steady' && h('p', { class: 'pay' }, about(c)), s.flag?.kind === 'job' && s.flag.ref === c.id && !s.flag.deal && h('p', { class: 'warn' }, h('i', { class: 'flag' }), `Vivian wants this client. Finish it before ${sim.at(s.flag.at)}, and she stays at home.`),
-        h('div', { class: 'c-top' }, !sim.contractWorking(c) && this.btn('Send boats on this job', () => { if (sim.workContract(c.id)) this.toast(sim.mayRepeat() ? 'Done. The boats repeat this trip by themselves.' : 'Done. The boats leave now. Send them again when they are back.'); }, { key: 'work', cls: 'main', why: sim.whyNotWorkContract(c.id), label: `Work on: ${c.title}` }), !sim.contractWorking(c) && this.why(sim.whyNotWorkContract(c.id), 'why'), !sim.whyNotUndoContract(c.id) && performance.now() < (this.undoTill || 0) && this.btn('Undo', () => { if (sim.undoContract(c.id)) { this.fresh = null; this.toast('Taken back. All clients are here again.'); } }, { key: 'undo', cls: 'undo', label: `Take back: ${c.title}` })), this.meter('Progress', `${Math.floor(c.have)} of ${c.need}`, c.have / c.need), h('p', null, h('b', null, sim.contractInfo(c.id).now)), h('p', null, sim.contractInfo(c.id).how), h('div', { class: 'c-end' }, this.sure(`drop-${c.id}`, 'Drop this job', c.aim === 'steady' ? 'Drop it? It costs nothing, but he does not come back.' : sim.failCost(c.id).money ? `Drop it? You pay ${usd(sim.failCost(c.id).money)} and lose ${sim.failCost(c.id).rep} reputation.` : 'Drop it? It costs nothing during your first jobs.', 'Drop it', () => sim.dropContract(c.id), { cls: 'small', why: sim.whyNotDropContract(c.id) })))))], offers = [
+        h('div', { class: 'c-top' }, !sim.contractWorking(c) && this.btn('Send boats on this job', () => { if (sim.workContract(c.id)) this.toast(sim.mayRepeat() ? 'Done. The boats repeat this trip by themselves.' : 'Done. The boats leave now. Send them again when they are back.'); }, { key: 'work', cls: 'main', why: sim.whyNotWorkContract(c.id), label: `Work on: ${c.title}` }), !sim.contractWorking(c) && this.why(sim.whyNotWorkContract(c.id), 'why'), !sim.whyNotUndoContract(c.id) && performance.now() < (this.undoTill || 0) && this.btn('Undo', () => { if (sim.undoContract(c.id)) { this.fresh = null; this.toast('Taken back. All clients are here again.'); } }, { key: 'undo', cls: 'undo', label: `Take back: ${c.title}` })), this.meter('Progress', `${Math.floor(c.have)} of ${c.need}`, c.have / c.need), h('p', null, h('b', null, sim.contractInfo(c.id).now)), this.more(c.id), this.open.has(c.id) && h('p', { key: 'how' }, sim.contractInfo(c.id).how), this.open.has(c.id) && h('div', { class: 'c-end' }, this.sure(`drop-${c.id}`, 'Drop this job', c.aim === 'steady' ? 'Drop it? It costs nothing, but he does not come back.' : sim.failCost(c.id).money ? `Drop it? You pay ${usd(sim.failCost(c.id).money)} and lose ${sim.failCost(c.id).rep} reputation.` : 'Drop it? It costs nothing during your first jobs.', 'Drop it', () => sim.dropContract(c.id), { cls: 'small', why: sim.whyNotDropContract(c.id) })))))], offers = [
       h('h3', { key: 'h2' }, pair && s.contracts.offers.length > 1 ? ['Choose one for today. ', h('small', null, `The ${s.contracts.offers.length > 2 ? 'others go' : 'other goes'} to another harbor.`)] : 'Offers'), !s.contracts.offers.length && h('p', { key: 'n2' }, s.tier >= D.PAIR.tier ? 'No more jobs today. New clients ask at 06:00.' : 'Nothing on the board. New offers come at 06:00.'),
-      h('div', { class: `cards${pair ? ' pick' : ''}`, key: 'offers' }, s.contracts.offers.map(c => { const w = sim.whyNotAcceptContract(c.id); return h('div', { class: 'card', key: c.id }, h('b', null, c.title, h('span', null, many(c.days, 'day'))), c.aim && h('div', { class: 'aim' }, kind(c)), c.aim ? h('p', { class: 'pay' }, h('b', null, usd(c.reward)), ['guest', 'friend'].includes(c.aim) && ' + 1 guest', `, reputation +${+sim.repGain(c.rep).toFixed(1)}`) : pay(c), h('div', { class: 'c-top' }, this.btn('Take the job', () => take(c), { why: w, cls: w ? '' : 'main', label: `Take the job: ${c.title}` }), this.why(w)), c.aim && why(c) && h('p', { class: 'pay' }, why(c)), h('p', null, sim.contractInfo(c.id).how), h('p', null, `For ${c.client}. Offer open for ${hm(c.expires - s.now)}. `, late(c))); }))];
+      h('div', { class: `cards${pair ? ' pick' : ''}`, key: 'offers' }, s.contracts.offers.map(c => { const w = sim.whyNotAcceptContract(c.id); return h('div', { class: 'card', key: c.id }, h('b', null, c.title, h('span', null, many(c.days, 'day'))), c.aim ? h('p', { class: 'pay aim' }, kind(c), h('span', null, h('b', null, usd(c.reward)), ['guest', 'friend'].includes(c.aim) && ' + 1 guest', `, reputation +${+sim.repGain(c.rep).toFixed(1)}`)) : pay(c), h('div', { class: 'c-top' }, this.btn('Take the job', () => take(c), { why: w, cls: w ? '' : 'main', label: `Take the job: ${c.title}` }), this.more(c.id), this.why(w)), c.aim && why(c) && (this.open.has(c.id) || !room && ['guest', 'friend'].includes(c.aim)) && h('p', { class: 'pay', key: 'why' }, why(c)), this.open.has(c.id) && h('p', { key: 'how' }, sim.contractInfo(c.id).how), this.open.has(c.id) && h('p', { key: 'late' }, `For ${c.client}. Offer open for ${hm(c.expires - s.now)}. `, late(c))); }))];
     const running = s.contracts.active.length > 0 && h('p', { key: 'run', class: 'running' }, h('b', null, 'Running: '), s.contracts.active.map(c => `${c.title}, ${Math.floor(c.have)} of ${c.need}`).join('. '), '.');
-    const care = this.servicesView(); return open ? [running, offers, s.contracts.active.length > 0 && mine, care] : [mine, offers, care];
+    return open ? [running, offers, s.contracts.active.length > 0 && mine] : [mine, offers];
   }
 
   // How much do I earn, where does it come from, and what must I pay next? One day or the average, chosen in the chart.
@@ -885,13 +890,13 @@ export class UI {
     const go = { earned: ['Money', () => this.openDrawer('money')], boats: ['Boats to buy', () => this.build('boats')], jobs: ['Contracts', () => this.openDrawer('contracts')], lots: ['Fleet', () => this.openDrawer('fleet')], big: ['Fleet', () => this.openDrawer('fleet')], happy: ['Guests', () => this.showGuests()], turned: ['Map', () => this.openDrawer('map')], stages: ['Projects', () => this.build('projects')], money: ['Money', () => this.openDrawer('money')] };
     const items = g ? [...g.items].sort((a, b) => b.done - a.done || part(b) - part(a)) : [];
     return [h('div', { class: 'g-top', key: 'top' }, h('h3', null, g ? `Next: ${g.name}` : 'All goals reached'), h('p', null, !g ? 'The harbor is yours. Play on as long as you like.' : pick ? `Reach any ${g.need} of these ${g.items.length}. ${items.filter(i => i.done).length} done.${items.some(i => !i.done && near.includes(i)) ? ' A star marks the nearest.' : ''}` : 'You need all of these.')),
-      brings && h('div', { class: 'brings', key: 'brings' }, h('b', null, 'What it brings'), h('ul', null, brings.map(t => h('li', { key: t }, t)))),
       g && h('div', { class: 'g-grid', key: 'goals' }, items.map(i => h('button', { type: 'button', key: i.key, class: `goal${i.done ? ' done' : near.includes(i) && pick ? ' near' : ''}`, title: `Open ${go[i.key][0]}`, onclick: go[i.key][1] }, icon(i.done ? 'good' : 'star'), h('div', null, this.meter(i.label, i.done ? 'Done' : this.amount(i), i.done ? 1 : part(i)), !i.done && C.GOALS[i.key] && g.tier < 6 && h('p', null, C.GOALS[i.key][1]))))),
-      h('div', { class: 'g-stars', key: 'stars' }, h('h3', null, 'Your stars: the reputation of the harbor'), h('p', null, h('span', { class: 'stars', style: `--p:${clamp(s.rep, 0, 100)}%`, 'aria-hidden': 'true' }, h('span', null, '\u2605\u2605\u2605\u2605\u2605'), h('span', { class: 'on' }, '\u2605\u2605\u2605\u2605\u2605')), ' ', h('b', null, `${Math.round(s.rep)} of 100`)),
+      brings && this.foldLine('brings', 'What it brings', h('div', { class: 'brings', key: 'brings' }, h('ul', null, brings.map(t => h('li', { key: t }, t))))),
+      this.foldLine('stars', 'Your stars: the reputation of the harbor', h('div', { class: 'g-stars', key: 'stars' }, h('p', null, h('span', { class: 'stars', style: `--p:${clamp(s.rep, 0, 100)}%`, 'aria-hidden': 'true' }, h('span', null, '\u2605\u2605\u2605\u2605\u2605'), h('span', { class: 'on' }, '\u2605\u2605\u2605\u2605\u2605')), ' ', h('b', null, `${Math.round(s.rep)} of 100`)),
         h('p', null, `Every ${D.GUESTS.fame} points bring one more boat that asks for a berth, and guests pay more.`),
         h('div', { class: 'updown' }, h('div', null, h('b', { class: 'pos' }, 'Goes up'), h('ul', null, ['Contracts done in time', 'Guests at the end of their stay', 'Trips, most of all with passengers', 'Finds for your collection'].map(t => h('li', { key: t }, t)))),
-          h('div', null, h('b', { class: 'neg' }, 'Goes down'), h('ul', null, [s.contracts.done < 3 ? `Late or dropped contracts: -${D.JOBS.rep}, once you have finished three` : `Late or dropped contracts: -${D.JOBS.rep}`, 'Limping home after a breakdown: -2', `Hitting something with passengers on board: -${D.HIT.rep}`, s.rep > D.REP.easy ? `Above ${D.REP.easy} it fades a little every day` : null].filter(Boolean).map(t => h('li', { key: t }, t)))))),
-      h('div', { class: 'g-far', key: 'far' }, h('h3', null, 'So far'), h('p', null, `${D.TIERS[s.tier].name}, reputation ${Math.round(s.rep)} of 100. ${many(s.stats.trips, 'trip')}, ${many(s.stats.visitors, 'guest')}, ${many(s.stats.contracts, 'contract')}, ${many(s.stats.incidents, 'breakdown')}. Earned ${usd(s.earned)}.`)  )];
+          h('div', null, h('b', { class: 'neg' }, 'Goes down'), h('ul', null, [s.contracts.done < 3 ? `Late or dropped contracts: -${D.JOBS.rep}, once you have finished three` : `Late or dropped contracts: -${D.JOBS.rep}`, 'Limping home after a breakdown: -2', `Hitting something with passengers on board: -${D.HIT.rep}`, s.rep > D.REP.easy ? `Above ${D.REP.easy} it fades a little every day` : null].filter(Boolean).map(t => h('li', { key: t }, t))))))),
+      this.foldLine('far', 'So far', h('div', { class: 'g-far', key: 'far' }, h('p', null, `${D.TIERS[s.tier].name}, reputation ${Math.round(s.rep)} of 100. ${many(s.stats.trips, 'trip')}, ${many(s.stats.visitors, 'guest')}, ${many(s.stats.contracts, 'contract')}, ${many(s.stats.incidents, 'breakdown')}. Earned ${usd(s.earned)}.`)))];
   }
   // The wishes of the town: three to choose from, or the chosen one and how it goes.
   wishCard() {
@@ -900,7 +905,7 @@ export class UI {
       const o = W.list.find(x => x.kind === W.pick); return h('div', { class: 'wishes', key: 'wish' }, h('h3', null, 'The wish of the week ', h('small', null, W.done ? `Done. New wishes in ${days}.` : left)), h('div', { class: 'card have' }, head(o), this.meter(W.done ? 'Done' : 'Progress', `${n(W.have)} of ${n(o.need)}${o.kind === 'rest' ? ' days' : ''}`, W.have / o.need), !W.done && h('p', null, C.TOWN[o.kind].how), thanks(o.kind)));
     }
     return h('div', { class: 'wishes', key: 'wish' }, h('h3', null, 'Wishes of the town. Choose one. ', h('small', null, `${left}. It costs nothing if you do not manage it.`)), h('div', { class: 'cards pick' }, W.list.map(o => h('div', { class: 'card', key: o.kind }, head(o),
-      o.last !== null && h('p', null, 'Your last week: ', h('b', null, n(o.last))), thanks(o.kind), h('div', { class: 'c-top' }, this.btn('Help with this', () => { if (sim.chooseWish(o.kind)) this.toast(`This week: ${sim.wishText(o)}.`); }, { cls: 'main', label: `Help with this: ${sim.wishText(o)}` })), h('p', null, C.TOWN[o.kind].how)))));
+      thanks(o.kind), h('div', { class: 'c-top' }, this.btn('Help with this', () => { if (sim.chooseWish(o.kind)) this.toast(`This week: ${sim.wishText(o)}.`); }, { cls: 'main', label: `Help with this: ${sim.wishText(o)}` }), this.more(`w-${o.kind}`)), this.open.has(`w-${o.kind}`) && h('p', { key: 'how' }, C.TOWN[o.kind].how), this.open.has(`w-${o.kind}`) && o.last !== null && h('p', { key: 'last' }, 'Your last week: ', h('b', null, n(o.last)))))));
   }
   localsDrawer() { return this[{ town: 'townTab', finds: 'findsTab', crew: 'crewTab' }[this.localTab]](); }
   // The wish of the week, then the people: who has something to say first, finished friends last.
