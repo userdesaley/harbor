@@ -115,13 +115,14 @@ Everything else is told when it first matters, in one line from somebody who wou
 
 ## One continuous day
 
-The game must never feel like a row of screens, waits and messages. Five rules keep it together:
+The game must never feel like a row of screens, waits and messages. Six rules keep it together:
 
 1. **One voice.** The rules may have ten things to say in the same minute. `news.js` turns them into messages and gives each a rank, `teller.js` lets one come after the other, and `tools/flow.mjs` measures the result: before it 38% of the messages came within 4 seconds of another one and 64% of the time lay in silences of more than a minute; now about 4% and 5%. New messages go through `ui.tell()`, never straight to `ui.notice()`, unless they answer the player.
 2. **Stay in the harbor.** What is done often is done in the line at the bottom, with the boat herself in sight (`turn.js`). A page is a sheet, and the harbor goes on above it or beside it. After an order the view moves on to what comes next, never away from what the player looks at by himself: a touch always wins.
 3. **Silence is filled with life, not with cards.** `murmur.js` holds what people say, `small.js`, `life.js` and `folk.js` what can be seen. A line fits what is in sight at that moment, or it is not said.
 4. **The clock stops only for a talk and for what cannot wait.**
 5. **Today leads into tomorrow.** Skippers come across things out there (`trails.js`): each trail has three parts on three different days, told by the skipper who comes back from the right place, and between them the thing itself can be looked at (`props.js`). At 20:00 one message says what was best today and what tomorrow brings (`sim.tomorrow()`: only what is certain, the thing most worth staying for first), the page of the day shows the whole list, and the line at the bottom keeps it in sight until the night is skipped. In the morning the line offers the boat and the trip that go on with the trail.
+6. **One key.** The music (`tunes.js`, `music.js`) has a mood for each part of the day, for fog and for storms, and it rests between two tunes, so the sea is heard too. When the hour changes a tune ends with its part and the next one follows. When the clock stands it goes on softer, as if from the next room. More instruments join as the harbor grows, and the harbor's own tune comes back in the evening. Horns, bells, coins and messages stay in the same key and take their notes from the chord that is being played.
 
 ## People, sights and finds
 
@@ -176,5 +177,8 @@ Every message has a button that closes it. One about a sight stays 12 seconds; t
 | `node tools/begin.mjs` | The whole beginning with every answer |
 | `node tools/quiet.mjs` | From the first morning to the end of the guide nothing comes up that does not belong to it |
 | `node tools/words.mjs` | On which day each first word comes, and that there are never too many at once |
-| `node tools/stories.mjs` | Every story, moment and rare event with every answer |
+| `node tools/stories.mjs` | Every story, moment and rare event with every answer, and every trail from its first part to its last |
+| `node tools/flow.mjs` | How long the gaps between two things are, and how many messages a day |
+| `node tools/tunes.mjs` | The music on paper: full bars, one key, no notes that rub, not too many at once |
+| `node tools/offshore.mjs` | Nothing lies in a lane: guests, Vivian, and the things of the trails |
 | `node tools/traffic.mjs` | No hulls overlap. Needed after a change to `layout.js` or `nav.js` |

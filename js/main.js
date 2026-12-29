@@ -3,7 +3,7 @@
 let tr = t => t;                                                        // the language, once it is loaded
 const fail = (title, text) => window.harborFail ? window.harborFail(tr(title), tr(text), tr('Reload the page')) : (document.body.textContent = tr(title));
 const URL_HELP = 'http://localhost/AIgames/harbor/';
-const DEFAULTS = { quality: 'auto', master: 0.7, ambience: 0.6, effects: 0.8, scale: 100, reduce: false, autoPause: true, invert: false, fastNights: true, talk: true, glide: true, full: true, held: 'any' };
+const DEFAULTS = { quality: 'auto', master: 0.7, music: 0.5, ambience: 0.6, effects: 0.8, scale: 100, reduce: false, autoPause: true, invert: false, fastNights: true, talk: true, glide: true, full: true, held: 'any' };
 const SAVE_EVERY = 15;
 
 function openStorage() {
@@ -17,7 +17,7 @@ function readSettings(storage) {
   } catch { /* unreadable settings: use the defaults */ }
   if (!['auto', 'low', 'medium', 'high'].includes(out.quality)) out.quality = 'auto';
   if (![90, 100, 115, 130].includes(out.scale)) out.scale = 100; if (!['any', 'flat', 'tall'].includes(out.held)) out.held = 'any';
-  for (const k of ['master', 'ambience', 'effects']) out[k] = Math.min(1, Math.max(0, out[k]));
+  for (const k of ['master', 'music', 'ambience', 'effects']) out[k] = Math.min(1, Math.max(0, out[k]));
   return out;
 }
 
@@ -80,7 +80,7 @@ async function start() {
   progress(0.78, 'Launching the boats');
   try { fleet = new F.Fleet(scene); await fleet.init(); }
   catch (e) { console.error('Harbor: the boats could not be drawn.', e); broken.push('boats'); fleet = noFleet(nav); }
-  try { audio = new A.HarborAudio(); audio.attach(sim); }
+  try { audio = new A.HarborAudio(); audio.fine = settings.quality !== 'low'; audio.attach(sim); }
   catch (e) { console.error('Harbor: no sound.', e); broken.push('sound'); audio = noAudio(); }
   const warned = new Set();
   const quietly = (name, fn) => { try { return fn(); } catch (e) { if (!warned.has(name)) { warned.add(name); console.error(`Harbor: ${name}`, e); } return null; } };
@@ -126,6 +126,8 @@ async function start() {
     unhold() { if (this.holds && !--this.holds) sim.setSpeed(this.resume); },
 
     // --- sound
+    // The clock stands because somebody talks, a page is open, or the player has stopped it. While one learns the game it also stands to wait for a press, and that is no reason to go quiet.
+    still() { return !!this.ui && this.playing && sim.speed === 0 && (this.holds > 0 || !!this.ui.scene() || !sim.learning()); },
     unlockSound() { quietly('sound', () => audio.unlock()); },
     play(name) { quietly('sound', () => audio.play(name)); },
 
@@ -290,7 +292,7 @@ async function start() {
       if (all || key === 'scale') { document.documentElement.style.fontSize = `${settings.scale / 10}px`; this.ui?.layout(); }
       if (all || key === 'reduce') { document.body.classList.toggle('reduce', settings.reduce); cam.reduced = settings.reduce; quietly('motion', () => { world.setReducedMotion(settings.reduce); fleet.setReducedMotion(settings.reduce); }); }
       if (all || key === 'invert') cam.invert = settings.invert;
-      for (const k of ['master', 'ambience', 'effects']) if (all || key === k) quietly('sound', () => audio.setVolume(k, settings[k]));
+      for (const k of ['master', 'music', 'ambience', 'effects']) if (all || key === k) quietly('sound', () => audio.setVolume(k, settings[k]));
       if (all || key === 'quality') quality.choose(settings.quality);
     },
   };
@@ -390,7 +392,7 @@ async function start() {
     try { fleet.update(dt, sim, world.env, camera, app.riding ? null : app.selectedBoat || (['ask', 'rival'].includes(app.selection?.kind) ? app.selection.id : !app.selection && app.playing && ui.turn.id || null)); } catch (e) { bad('boats', e); }      // before the camera, which follows them
     cam.update(dt);
     if (!hidden) try { world.update(dt, sim, camera, cam.target); } catch (e) { bad('scenery', e); }
-    try { audio.update(dt, sim, world.env, camera, cam.target); } catch (e) { bad('sound', e); }
+    try { audio.update(dt, sim, world.env, camera, cam.target, app.still()); } catch (e) { bad('sound', e); }
     if (!hidden) renderer.render(scene, camera);
     try { input.update(t); ui.frame(dt); } catch (e) { bad('panels', e); }
     app.frameMs += (performance.now() - began - app.frameMs) * 0.05;

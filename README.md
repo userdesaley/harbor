@@ -28,6 +28,7 @@ Your aunt left you her harbor, and also her debt. At first you pump out the boat
 - 🖤 **Vivian Black wants your best places.** Stand guard, let her have one, or make a deal.
 - ⛈️ **Weather that matters.** A storm costs money when it catches a boat at sea.
 - 🔦 **Something is always going on.** A light on the water, a dog on the rocks, a buoy that sings. Your skippers tell you about it, and tomorrow you hear the next part.
+- 🎵 **Quiet music that goes with the hour.** A tune for the morning, another for the evening, and only the sea in between.
 - 👋 **People with stories.** Tomas, Mia, Rosa and others. Listen to them, and a friend helps your harbor for good. And each of them knows a piece of what happened on the night the lamp went out.
 
 | | |

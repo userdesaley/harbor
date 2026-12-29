@@ -1,6 +1,9 @@
 // All sound, made from oscillators and noise. Nothing exists before unlock(), and every failure ends in silence, never in an error.
+// The music is in music.js. Horns, bells and the small sounds of the game stay in its key (G major), and those with a melody take their notes from the chord that is being played.
 import { HULLS } from './layout.js';
 import { poseAt } from './nav.js';
+import { Music } from './music.js';
+import { moodAt, tones } from './tunes.js';
 
 const MAX_VOICES = 16, STEADY = 7;                                               // waves, wind, rain, rigging and three engines run all the time
 const ENGINE = {                                                                 // base pitch, wobble, loudness, muffling
@@ -9,14 +12,14 @@ const ENGINE = {                                                                
 };
 // Horns: chord in Hz, seconds, muffling. Small boats toot, ships roar.
 const HORN = {
-  motorboat: { f: [466, 587], len: 0.28, cut: 2600, gain: 0.32 }, sailboat: { f: [523], len: 0.3, cut: 2400, gain: 0.26 }, fishing: { f: [311, 370], len: 0.55, cut: 1700, gain: 0.42 }, tug: { f: [220, 277], len: 0.8, cut: 1300, gain: 0.55 },
-  yacht: { f: [349, 440, 523], len: 0.6, cut: 1900, gain: 0.4 }, ferry: { f: [147, 185, 220], len: 1.5, cut: 900, gain: 0.65 }, liner: { f: [98, 123, 147], len: 2.2, cut: 700, gain: 0.8 }, cargo: { f: [73.4, 92.5, 110], len: 2.4, cut: 560, gain: 0.85 },
+  motorboat: { f: [494, 587], len: 0.28, cut: 2600, gain: 0.32 }, sailboat: { f: [587], len: 0.3, cut: 2400, gain: 0.26 }, fishing: { f: [294, 370], len: 0.55, cut: 1700, gain: 0.42 }, tug: { f: [196, 247], len: 0.8, cut: 1300, gain: 0.55 },
+  yacht: { f: [392, 494, 587], len: 0.6, cut: 1900, gain: 0.4 }, ferry: { f: [147, 185, 220], len: 1.5, cut: 900, gain: 0.65 }, liner: { f: [98, 123, 147], len: 2.2, cut: 700, gain: 0.8 }, cargo: { f: [73.4, 92.5, 110], len: 2.4, cut: 560, gain: 0.85 },
 };
-const clamp01 = x => Math.min(1, Math.max(0, +x || 0));
+const clamp01 = x => Math.min(1, Math.max(0, +x || 0)), MUSIC = 0.8;                       // how loud the music is at full volume: beside the sea, not above it
 
 export class HarborAudio {
   constructor() {
-    this.ctx = null; this.vol = { master: 0.8, ambience: 0.7, effects: 0.8 }; this.voices = 0; this.last = {}; this.engines = []; this.top = [{}, {}, {}]; this.pose = {}; this.clock = 0; this.scan = 0; this.nextGull = 4; this.nextClink = 3; this.nextHorn = 0; this.nextThunder = 6; this.flash = 0; this.offs = []; this.ear = { x: 0, y: 40, z: 100, rx: 1, rz: 0, tx: 0, tz: 0 };
+    this.ctx = null; this.vol = { master: 0.8, ambience: 0.7, effects: 0.8, music: 0.5 }; this.music = null; this.voices = 0; this.last = {}; this.engines = []; this.top = [{}, {}, {}]; this.pose = {}; this.clock = 0; this.scan = 0; this.nextGull = 4; this.nextClink = 3; this.nextHorn = 0; this.nextThunder = 6; this.flash = 0; this.offs = []; this.ear = { x: 0, y: 40, z: 100, rx: 1, rz: 0, tx: 0, tz: 0 };
   }
 
   // Call from a click or key press. Safe to call again.
@@ -26,9 +29,10 @@ export class HarborAudio {
       const C = globalThis.AudioContext || globalThis.webkitAudioContext; if (!C) return;
       const c = this.ctx = new C({ latencyHint: 'interactive' });
       const limit = c.createDynamicsCompressor(); limit.threshold.value = -14; limit.ratio.value = 6; limit.attack.value = 0.004; limit.release.value = 0.25; limit.connect(c.destination);
-      this.master = this.bus(0, limit); this.ambience = this.bus(this.vol.ambience, this.master); this.effects = this.bus(this.vol.effects, this.master);
+      this.master = this.bus(0, limit); this.ambience = this.bus(this.vol.ambience, this.master); this.effects = this.bus(this.vol.effects, this.master); this.tunes = this.bus(this.vol.music * MUSIC, this.master);
       this.master.gain.setTargetAtTime(this.vol.master, c.currentTime, 0.5);
       this.noise = this.makeNoise(4); this.steady();
+      try { this.music = new Music(c, this.tunes, { room: this.fine !== false }); this.music.free = c.currentTime + 2.5; } catch (e) { console.warn('No music:', e); this.music = null; }
       document.addEventListener('visibilitychange', () => this.hide(document.hidden));
       c.resume?.().catch(() => {});
     } catch (e) { console.warn('Sound is not available:', e); this.ctx = null; }
@@ -107,16 +111,24 @@ export class HarborAudio {
   }
   clink(pan) { const f = 1500 + Math.random() * 1400; this.shot(0.5, 0.05, pan, this.ambience, (g, t) => [0, 0.13 + Math.random() * 0.1].flatMap(d => [this.osc('sine', f, t + d, this.env(g, t + d, 0.5, 0.002, 0.25)), this.osc('sine', f * 2.41, t + d, this.env(g, t + d, 0.25, 0.002, 0.12))])); }
   thunder() { this.shot(4.2, 0.55, Math.random() - 0.5, this.ambience, (g, t) => { const e = this.ctx.createGain(); e.gain.setValueAtTime(0, t); e.gain.linearRampToValueAtTime(0.9, t + 0.25); e.gain.linearRampToValueAtTime(0.4, t + 0.8); e.gain.linearRampToValueAtTime(0.7, t + 1.2); e.gain.exponentialRampToValueAtTime(0.001, t + 4); e.connect(g); const s = this.hiss(t, e, 'lowpass', 220); s.filter.frequency.exponentialRampToValueAtTime(60, t + 3.5); return [s]; }); }
-  foghorn() { this.shot(3.6, 0.3, 0.25, this.ambience, (g, t) => { const lp = this.ctx.createBiquadFilter(), e = this.ctx.createGain(); lp.type = 'lowpass'; lp.frequency.value = 330; e.gain.setValueAtTime(0, t); e.gain.linearRampToValueAtTime(0.7, t + 0.3); e.gain.setValueAtTime(0.7, t + 2.2); e.gain.linearRampToValueAtTime(0, t + 3.4); lp.connect(e).connect(g); const o = this.osc('sawtooth', 87, t, lp); o.frequency.setValueAtTime(87, t + 2); o.frequency.linearRampToValueAtTime(76, t + 2.5); return [o, this.osc('square', 43.5, t, lp)]; }); }
+  foghorn() { this.shot(3.6, 0.3, 0.25, this.ambience, (g, t) => { const lp = this.ctx.createBiquadFilter(), e = this.ctx.createGain(); lp.type = 'lowpass'; lp.frequency.value = 330; e.gain.setValueAtTime(0, t); e.gain.linearRampToValueAtTime(0.7, t + 0.3); e.gain.setValueAtTime(0.7, t + 2.2); e.gain.linearRampToValueAtTime(0, t + 3.4); lp.connect(e).connect(g); const o = this.osc('sawtooth', 82.4, t, lp); o.frequency.setValueAtTime(82.4, t + 2); o.frequency.linearRampToValueAtTime(73.4, t + 2.5); return [o, this.osc('square', 41.2, t, lp)]; }); }
 
-  update(dt, sim, env, camera, target) {
+  // still: the clock of the game stands for a talk, a page or a pause.
+  update(dt, sim, env, camera, target, still = false) {
     const c = this.ctx; if (!c || c.state !== 'running') return;
     try {
       this.clock += dt; const T = c.currentTime, m = camera.matrixWorld.elements, e = this.ear; e.x = camera.position.x; e.y = camera.position.y; e.z = camera.position.z; e.rx = m[0]; e.rz = m[2]; e.tx = target.x; e.tz = target.z;
-      if (this.clock >= this.scan) { this.scan = this.clock + 0.2; this.background(env, T); this.pickEngines(sim, T); }
+      if (this.clock >= this.scan) { this.scan = this.clock + 0.2; this.background(env, T); this.pickEngines(sim, T); this.score(sim, env, still); }
       this.random(env);
     } catch (err) { if (!this.told) { this.told = true; console.warn('Sound problem:', err); } }
   }
+  // The music goes with the hour and the weather, and gets more instruments as the harbor grows.
+  score(sim, env, still) {
+    const M = this.music; if (!M || !(this.vol.music > 0 && this.vol.master > 0)) return; const s = sim.s; if (!s) return;
+    try { M.size = clamp01(((s.tier || 1) - 1) / 4); M.update(moodAt(s.now % 1440 / 60, env.look), still); } catch (e) { console.warn('The music stops:', e); this.music = null; }
+  }
+  // n notes of the chord of this moment, from a pitch upwards.
+  tones(from, n) { try { const L = this.music?.tones(from, n); if (L?.length === n) return L; } catch { /* the home chord then */ } return tones([7, 11, 2], from, n); }
   background(env, T) {
     const wind = clamp01(env.wind), rain = clamp01(env.rain), near = Math.max(0.35, 1 - Math.max(0, this.ear.y - 20) / 260), t = env.time, sea = Math.min(1.6, env.amp), gust = 0.75 + 0.25 * Math.sin(t * 0.37) * Math.sin(t * 0.83 + 1);
     set(this.waves.g, (0.16 + sea * 0.2) * near * (0.72 + 0.28 * Math.sin(t * 0.55) * Math.sin(t * 0.21 + 2)), T, 0.5); set(this.waves.f, 320 + sea * 260 + 90 * Math.sin(t * 0.5), T, 0.5);
@@ -153,8 +165,8 @@ export class HarborAudio {
   }
 
   setVolume(kind, v) {
-    v = clamp01(v); if (!(kind in this.vol)) return; this.vol[kind] = v; const c = this.ctx; if (!c) return;
-    try { if (kind === 'master' && document.hidden) return; set({ master: this.master, ambience: this.ambience, effects: this.effects }[kind].gain, v, c.currentTime, 0.05); } catch { /* keep the old level */ }
+    v = clamp01(v); if (!(kind in this.vol)) return; this.vol[kind] = v; const c = this.ctx; if (!c) return; if (kind === 'music') { v *= MUSIC; if (!v) this.music?.hush(); }
+    try { if (kind === 'master' && document.hidden) return; set({ master: this.master, ambience: this.ambience, effects: this.effects, music: this.tunes }[kind].gain, v, c.currentTime, 0.05); } catch { /* keep the old level */ }
   }
 
   attach(sim) {
@@ -167,8 +179,8 @@ export class HarborAudio {
     });
     on('money', e => { if (e.amount > 0) this.play('coin'); });
     on('built', () => this.play('build'));
-    on('tier', () => this.play('tier'));
-    on('ending', () => this.play('tier'));                                          // cards and messages sound when they are shown, see news.js
+    on('tier', () => { this.play('tier'); this.music?.cue('quay'); });                // the harbor has grown: its own tune, with everybody
+    on('ending', () => { this.play('tier'); this.music?.cue('quay'); });                                          // cards and messages sound when they are shown, see news.js
   }
 }
 function set(p, v, t, tc) { p.setTargetAtTime(v, t, tc); }
@@ -177,20 +189,20 @@ const GAP = { plop: 0.3, mutter: 1, bell: 6, find: 0.6, word: 0.3, radio: 0.5, b
 const SOUND = {
   click() { this.shot(0.06, 0.16, 0, this.effects, (g, t) => { const o = this.osc('triangle', 720, t, this.env(g, t, 0.7, 0.002, 0.05)); o.frequency.exponentialRampToValueAtTime(420, t + 0.05); return [o]; }); },
   open() { this.shot(0.18, 0.14, 0, this.effects, (g, t) => { const s = this.hiss(t, this.env(g, t, 0.8, 0.03, 0.17), 'bandpass', 700, 1.2); s.filter.frequency.exponentialRampToValueAtTime(2200, t + 0.15); return [s]; }); },
-  coin() { this.notes([[1245, 0, 0.16, 0.5], [1661, 0.07, 0.3, 0.5]], 0.17, 'sine', 0.25); },
-  find() { this.notes([[988, 0, 0.5, 0.35], [1319, 0.12, 0.5, 0.35], [1568, 0.24, 0.9, 0.35]], 0.18, 'sine', 0.4); },
-  word() { this.notes([[440, 0, 0.12, 0.4], [554, 0.09, 0.2, 0.4]], 0.13, 'triangle'); },
+  coin() { const [a, b] = this.tones(1175, 2); this.notes([[a, 0, 0.16, 0.5], [b, 0.07, 0.3, 0.5]], 0.17, 'sine', 0.25); },
+  find() { const [a, b, c] = this.tones(988, 3); this.notes([[a, 0, 0.5, 0.35], [b, 0.12, 0.5, 0.35], [c, 0.24, 0.9, 0.35]], 0.18, 'sine', 0.4); },
+  word() { const [a, b] = this.tones(440, 2); this.notes([[a, 0, 0.12, 0.4], [b, 0.09, 0.2, 0.4]], 0.13, 'triangle'); },
   radio() { this.shot(0.4, 0.09, 0, this.effects, (g, t) => [this.hiss(t, this.env(g, t, 0.9, 0.01, 0.12), 'bandpass', 1800, 1.5), this.hiss(t, this.env(g, t + 0.26, 0.7, 0.01, 0.1), 'bandpass', 1500, 1.5)]); },
   boom() { this.shot(1.4, 0.2, Math.random() - 0.5, this.ambience, (g, t) => [this.hiss(t, this.env(g, t, 0.9, 0.01, 1.1), 'lowpass', 420, 0.6)]); },
   plop() { this.shot(0.4, 0.1, Math.random() - 0.5, this.ambience, (g, t) => { const o = this.osc('sine', 520, t, this.env(g, t, 0.6, 0.004, 0.12)); o.frequency.exponentialRampToValueAtTime(190, t + 0.09); return [o, this.hiss(t + 0.03, this.env(g, t + 0.03, 0.5, 0.01, 0.3), 'highpass', 1800, 0.4)]; }); },
-  mutter() { this.notes([[330, 0, 0.09, 0.4], [392, 0.08, 0.13, 0.35]], 0.05, 'triangle'); },
-  bell() { this.shot(8, 0.075, 0.2, this.ambience, (g, t) => [0, 1.9, 3.8].flatMap(d => [[196, 0.55, 3.8], [392, 0.4, 2.6], [466, 0.22, 2], [588, 0.2, 1.4], [784, 0.1, 0.9]].map(([f, a, l]) => this.osc('sine', f, t + d, this.env(g, t + d, a, 0.008, l))))); },          // the church on the hill
-  spend() { this.notes([[620, 0, 0.12, 0.5], [465, 0.07, 0.2, 0.5]], 0.16, 'triangle'); },
+  mutter() { const [a, b] = this.tones(330, 2); this.notes([[a, 0, 0.09, 0.4], [b, 0.08, 0.13, 0.35]], 0.05, 'triangle'); },
+  bell() { this.shot(8, 0.075, 0.2, this.ambience, (g, t) => [0, 1.9, 3.8].flatMap(d => [[164.8, 0.55, 3.8], [329.6, 0.4, 2.6], [392, 0.22, 2], [494, 0.2, 1.4], [659, 0.1, 0.9]].map(([f, a, l]) => this.osc('sine', f, t + d, this.env(g, t + d, a, 0.008, l))))); },          // the church on the hill
+  spend() { const [a, b] = this.tones(440, 2); this.notes([[b, 0, 0.12, 0.5], [a, 0.07, 0.2, 0.5]], 0.16, 'triangle'); },
   build() { this.shot(0.75, 0.42, 0, this.effects, (g, t) => [0, 0.2, 0.4].flatMap((d, i) => { const o = this.osc('triangle', 190 + i * 25, t + d, this.env(g, t + d, 0.7, 0.002, 0.14)); o.frequency.exponentialRampToValueAtTime(90, t + d + 0.12); return [o, this.hiss(t + d, this.env(g, t + d, 0.5, 0.001, 0.07), 'bandpass', 1900, 1)]; })); },
-  alert() { this.notes([[784, 0, 0.3, 0.5], [1047, 0.14, 0.45, 0.45]], 0.24, 'sine', 0.2); },
-  urgent() { this.notes([[880, 0, 0.9, 0.6], [880, 0.28, 0.9, 0.55], [880, 0.56, 1.1, 0.5]], 0.3, 'sine', 0.55); },        // a ship's bell, struck three times
-  success() { this.notes([[523, 0, 0.3, 0.45], [659, 0.1, 0.3, 0.45], [784, 0.2, 0.55, 0.5]], 0.26, 'triangle', 0.15); },
-  tier() { this.notes([[392, 0, 0.5, 0.4], [523, 0.16, 0.5, 0.4], [659, 0.32, 0.5, 0.4], [784, 0.48, 1.3, 0.45], [1047, 0.64, 1.6, 0.4]], 0.32, 'triangle', 0.2); },
+  alert() { const [a, b] = this.tones(784, 2); this.notes([[a, 0, 0.3, 0.5], [b, 0.14, 0.45, 0.45]], 0.24, 'sine', 0.2); },
+  urgent() { const [a] = this.tones(880, 1); this.notes([[a, 0, 0.9, 0.6], [a, 0.28, 0.9, 0.55], [a, 0.56, 1.1, 0.5]], 0.3, 'sine', 0.55); },        // a ship's bell, struck three times
+  success() { const [a, b, c] = this.tones(523, 3); this.notes([[a, 0, 0.3, 0.45], [b, 0.1, 0.3, 0.45], [c, 0.2, 0.55, 0.5]], 0.26, 'triangle', 0.15); },
+  tier() { this.notes([[392, 0, 0.5, 0.4], [494, 0.16, 0.5, 0.4], [587, 0.32, 0.5, 0.4], [784, 0.48, 1.3, 0.45], [988, 0.64, 1.6, 0.4]], 0.32, 'triangle', 0.2); },
   error() { this.notes([[196, 0, 0.14, 0.6], [165, 0.11, 0.22, 0.6]], 0.26, 'triangle'); },
   horn() { this.horn('fishing', 0, 0.7); },
 };
