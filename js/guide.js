@@ -50,6 +50,7 @@ export class Guide {
     if (this.steps) { const id = GUIDE[s.guide.step].id, T = urgent ? this.card(urgent) : app.placement ? this.place(app.placement, id) : this[id]?.(); if (T) return T; }
     if (urgent || app.placement || sim.whyNotAhead()) return null; this.calm = true;                       // nothing to press, and nothing to miss
     if (!sim.speed && !app.holds && !app.autoSpeed && this.look !== 'pace' && !ui.drawer) { const el = byKey(ui.$bar.querySelector('.speeds'), 'pace') || byKey(ui.$bar.querySelector('.speeds'), `s${app.lastSpeed}`); return el && { el, id: 'paused', say: 'The clock stands still. Press here' }; }
+    if (ui.drawer && this.look) { const T = LOOK[this.look].at(this); if (this.seen(T?.el)) return { id: `look-${this.look}-in`, ...T }; }          // the way goes on inside the page
     if (ui.drawer) return this.reads > READ && (this.steps || this.look) ? { ...this.shut(), id: 'back', say: 'Back to the harbor' } : null;
     if (!this.look) { const T = this.waits && this.inBox('ahead'); return T ? { id: 'ahead', ...T } : null; }
     const T = LOOK[this.look].at(this), S = this.seen(T?.el) ? T : this.look === 'view' ? null : this.inBox('go'); return S ? { id: `look-${this.look}`, ...S } : null;       // the thing itself, or the button in the box when a panel covers it
@@ -62,13 +63,14 @@ export class Guide {
   meanwhile(dt) {
     const { ui } = this, { sim, app } = ui; this.reads = ui.drawer && ui.drawer === this.page0 ? this.reads + dt : 0; this.page0 = ui.drawer; if (!this.on) { this.look = null; return; }
     if (this.look) {
-      if (LOOK[this.look].done(this)) return this.learn(); if (this.calm) { this.age += dt; return; }
+      if (LOOK[this.look].done(this)) return this.learn(); if (ui.drawer) this.went = true; else if (this.went) return this.learn();                 // opened a page and closed it again: never sent there twice
+      if (this.calm) { this.age += dt; return; }
       if (!ui.dialogs.length && !ui.drawer) { if (this.age > SEEN) this.learn(); else { this.look = null; ui.dirty = true; } } return;                       // a boat is back: that comes first
     }
     if (!this.calm) { this.quiet = 0; if (!app.skipping && !ui.dialogs.length && sim.whyNotAhead()) this.told = 0; return; }
     if (ui.drawer || this.told >= EACH || (this.quiet += dt) < REST[this.told ? 1 : 0] || this.left() < LEAST || sim.s.boats.some(b => b.trip && b.nav.st === 'berth' && !sim.held(b))) return;       // she casts off in a moment
     this.look = Object.keys(LOOKS).find(k => !sim.s.tips.includes(k) && (!LOOK[k].when || LOOK[k].when(this))) || null; if (!this.look) { this.told = EACH; ui.dirty = true; return; }
-    this.age = 0; this.from = { speed: sim.speed, moves: app.cam.moves }; this.clock = 1; ui.dirty = true;
+    this.age = 0; this.went = false; this.from = { speed: sim.speed, moves: app.cam.moves }; this.clock = 1; ui.dirty = true;
   }
   learn() { if (!this.look) return; this.ui.sim.heard(this.look); this.look = null; this.told++; this.quiet = 0; this.clock = 1; this.ui.dirty = true; }
   // Everything for this wait has been shown: now the clock may run until a boat is back.
