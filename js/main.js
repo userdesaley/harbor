@@ -88,7 +88,7 @@ async function start() {
   const KEPT = 'harbor-save-kept', kept = () => { try { return storage?.getItem(KEPT) || ''; } catch { return ''; } };
   const app = {
     wheel: null, phone: null, THREE, sim, world, fleet, audio, cam, camera, renderer, dom: canvas, settings, storage, broken, ui: null,
-    playing: false, skipping: false, placement: null, selection: null, selectedBoat: null, following: false, riding: false, photo: false,
+    playing: false, skipping: false, skipTo: 0, placement: null, selection: null, selectedBoat: null, following: false, riding: false, photo: false,
     lastSpeed: 1, night: 0, awake: -1, holds: 0, resume: 0, autoSpeed: 0, frameMs: 0, fps: 0,
 
     // --- time
@@ -96,12 +96,17 @@ async function start() {
     togglePause() { this.setSpeed(sim.speed ? 0 : this.lastSpeed); },
     hold() { this.endNight(); if (!this.holds++) { this.resume = sim.speed; sim.setSpeed(0); } },
     // Runs the clock fast while every boat waits for the morning or the end of a storm. It stops as soon as one may leave or a card comes.
-    skip() { const why = sim.whyNotSkip(); if (why) return this.ui.refuse(why); this.setSpeed(4); this.lastSpeed = 1; this.skipping = true; },
+    skip() { const why = sim.whyNotSkip(); if (why) return this.ui.refuse(why); this.skipTo = 0; this.setSpeed(4); this.lastSpeed = 1; this.skipping = true; },
+    // The same until six in the morning, when every boat is in port. Boats on Repeat go on with their orders meanwhile. It stops for what cannot wait.
+    toDawn() { const why = sim.allHome() ? sim.whyNotDawn() : 'Your boats are not all in port.'; if (why) return this.ui.refuse(why); this.setSpeed(4); this.lastSpeed = 1; this.skipTo = sim.nextMorning(); this.skipping = true; },
     endSkip() {
       if (!this.skipping) return; this.skipping = false; this.ui.dirty = true;
       if (this.autoSpeed) this.autoSpeed = 1; if (this.holds) this.resume = 1; else if (sim.speed) sim.setSpeed(1);
     },
-    skipOn(dt) { for (let i = 0; i < 9 && this.skipping; i++) { if (this.holds || !sim.speed || sim.whyNotSkip()) this.endSkip(); else sim.tick(dt); } },
+    skipOn(dt) { for (let i = 0; i < 9 && this.skipping; i++) { 
+      const there = this.skipTo && sim.s.now >= this.skipTo; if (this.holds || !sim.speed || there || (this.skipTo ? sim.whyNotDawn(this.skipTo) : sim.whyNotSkip())) { this.endSkip(); if (there && !this.holds) sim.setSpeed(0); }      // a new day begins with a look at it
+      else sim.tick(dt);
+    } },
     // Nights with nothing to decide run at 4x from 22:00 to 05:30. night = the speed to go back to, awake = the night the player wants to see at their own speed.
     nightly() {
       const now = sim.s.now, h = now / 60 % 24, dark = h >= 22 || h < 5.5;

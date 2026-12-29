@@ -473,6 +473,14 @@ export class Sim {
     const list = this.s.boats.map(b => this.held(b)); if (!list.length || list.includes('')) return '';
     return ['storm', 'night', 'guard', 'room', 'rest', 'last', 'empty', 'black'].find(k => list.includes(k));
   }
+  // Every boat lies at her berth and none is about to sail: then the day may end early, whether they have orders or not.
+  allHome() { const L = this.s.boats; return !this.s.hands && !this.helm && L.length > 0 && L.every(b => b.nav.st === 'berth' && (!b.trip || !!this.held(b))); }
+  nextMorning() { return (Math.floor((this.s.now - 6 * HOUR) / DAY) + 1) * DAY + 6 * HOUR; }
+  // What cannot wait until the morning: something urgent, a card that runs out before it, or Vivian who comes before it.
+  whyNotDawn(to = this.nextMorning()) {
+    const f = this.flag(); if (this.s.hands) return 'Not yet.'; if (this.s.cards.some(c => c.kind === 'urgent' || (c.until && c.until < to))) return 'Answer the open card first.';
+    return f && !f.let && f.have < f.n && f.at < to ? 'Vivian comes today. Give her your answer first.' : '';
+  }
   whyNotSkip() { return this.s.cards.length ? 'Answer the open card first.' : this.allHeld() ? '' : 'Your boats are not all waiting.'; }
   _legStatus(m, R) {
     const end = N.legEnd(m), start = m.nav.t0, now = this.s.now;

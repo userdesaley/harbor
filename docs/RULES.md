@@ -23,6 +23,7 @@ You inherit a broken harbor, one bad boat and a debt. You sail the first trips y
 ## 2. Time
 
 - At 1x speed, one real second is 3 game minutes, so a day takes 8 real minutes. Speeds: pause, 1x, 2x, 4x. Nights can be set to pass faster.
+- **Skip to morning**: when all your boats are in port, the clock can run to 06:00 in a few seconds, whether the boats have orders or not. Boats on Repeat go on with their orders meanwhile. It stops for an urgent card or one that runs out before the morning, and you first have to answer Vivian if she comes before then.
 - The clock stops while a dialog is open or an urgent card waits for an answer.
 - Passenger trips may leave only from 06:00 to 20:00. Fishing, freight and salvage also go at night.
 
