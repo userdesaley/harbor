@@ -59,7 +59,7 @@ On a phone, held sideways or upright:
 | A tap, two taps | Choose a boat or a place, go there |
 | A long press on a place | Sends the chosen boat there |
 
-Harbor saves by itself in your browser. To take your harbor to another device, use **Settings > Save**. You can change the language on the title screen or in **Settings > Play**.
+Harbor saves by itself in your browser. To take your harbor to another device, use **Settings > Save**. You can change the language on the title screen or in **Settings > Play**. Everything the guide teaches can be read again under **Settings > Help**.
 
 <a id="hebrew"></a>
 
@@ -81,7 +81,7 @@ Harbor saves by itself in your browser. To take your harbor to another device, u
 
 ### איך משחקים
 
-1. **כל בוקר** נפתח מסך ״היום״: מזג האוויר, ההפלגות הטובות, האורחים שמבקשים מקום, והתוכניות של ויויאן.
+1. **בכל בוקר** מתחיל יום חדש בנמל. מסך ״היום״ מראה את מזג האוויר, ההפלגות הטובות, האורחים שמבקשים מקום, והתוכניות של ויויאן.
 2. **שולחים את הסירות** להפלגות: סיורים, דיג, הפלגות פרטיות, מטענים וחילוץ. אחרי שבונים משרד ניהול, ב״הפלגה חוזרת״ הסירה מפליגה לבד. את התדלוק והתיקונים עושים בעצמכם, או קונים חוזה שירות לשבוע.
 3. **קונים ובונים** עם הכסף שהרווחתם: סירות, רציפים ובניינים. בניין עוזר לרציף שהוא עומד מולו, ולכן חשוב איפה בונים.
 4. **משיגים יעדים** ועולים שלב, מרציף קטן ועד לנמל הגדול.
@@ -101,12 +101,12 @@ Harbor saves by itself in your browser. To take your harbor to another device, u
 | רווח | עצירה והמשך |
 | 1 2 3 | מהירות המשחק |
 | Y | מסך ״היום״ |
-| B F C | בנייה, צי, חוזים |
+| B F C | בנייה, צי, בקשות |
 | G M N L | יעדים, מפה, כסף, תושבים |
 | עכבר | גרירה מסובבת, הגלגלת מקרבת, לחיצה בוחרת |
 | טלפון | אצבע אחת מזיזה, שתי אצבעות מקרבות ומסובבות, נגיעה בוחרת |
 
-המשחק מתאים למחשב וגם לטלפון, לרוחב ולאורך, והוא נשמר לבד בדפדפן.
+המשחק מתאים למחשב וגם לטלפון, לרוחב ולאורך, והוא נשמר לבד בדפדפן. את כל מה שההדרכה מלמדת אפשר לקרוא שוב בהגדרות, בלשונית ״עזרה״.
 
 </div>
 

@@ -109,6 +109,10 @@ A new harbor starts with the first days, before anybody works for you (`js/begin
 
 While somebody learns the game a thin amber ring, without blinking, marks what to press now, from the pump on the first morning to the last step of the guide, with a few words that say why (`js/guide.js`). It helps with the choices too: the plot in front of the boat, a trip there is fuel for, a job the boat can do, a boat that earns. The first time something is meant that lies further down, the panel scrolls to it slowly; a touch stops that, and later an arrow shows the way. Test: a player who presses only what is marked must reach the end of the guide.
 
+**Nobody waits for a lesson, and no lesson makes anybody wait.** While the first boats are out there is nothing to press. That time belongs to what can only be looked at (`LOOKS` in `content.js`): following a boat, the clock, the map, looking around, the weather, the goals. One short sentence, one button, "Got it" closes it for good, and a boat that is back always comes first. At most two for each trip, then a button runs the clock until there is something to do. The second boat is never more than one night away. With this the guide takes about 4 minutes, and less than one of them is waiting; before it was 25 to 50.
+
+Everything else is told when it first matters, in one line from somebody who would say it (`INTROS`), with a button that leads there and marks the thing. `tools/words.mjs` shows on which day each of them comes. All of it can be read again under Settings, Help (`HELP_PAGES`). A new feature needs three things: a line in `INTROS` or `LOOKS`, a topic in `HELP_PAGES`, and the way there in `SHOW` (`ui.js`).
+
 ## People, sights and finds
 
 Tomas, Mia, Vivian and four others have stories in five chapters. A card says that somebody wants to talk; the chapter itself is a conversation with portraits, and the clock stands still meanwhile. After four chapters a friend helps the harbor for good. The fifth chapters belong together: they tell what happened on the night the lamp went out, and end with a letter from Aunt Marta. Rare events and sights turn up on their own days. Fishing nets and sights fill a collection. The stories are in `js/tales.js`, the rest in `js/people.js`, and Locals shows it. See [the people of Harbor](PEOPLE.md).
@@ -160,5 +164,6 @@ Every message has a button that closes it. One about a sight stays 12 seconds; t
 | `node tools/pairs.mjs` | What one building, boat or choice is worth: the same harbor with and without it |
 | `node tools/contracts.mjs` | How many contracts a beginner finishes |
 | `node tools/begin.mjs` | The whole beginning with every answer |
+| `node tools/words.mjs` | On which day each first word comes, and that there are never too many at once |
 | `node tools/stories.mjs` | Every story, moment and rare event with every answer |
 | `node tools/traffic.mjs` | No hulls overlap. Needed after a change to `layout.js` or `nav.js` |

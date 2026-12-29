@@ -1,35 +1,91 @@
 // Shows the way while somebody learns the game: a yellow ring around the thing to press now, with a few words, and a slow scroll to it when it lies further down.
+// While the boats are out and there is nothing to press, it has something to look at (LOOKS), and then the button that runs the clock until a boat is back.
 // It only looks at the page and at the rules. What the steps ask is in content.js (GUIDE) and begin.js (STEPS).
 import * as D from './data.js';
-import { GUIDE } from './content.js';
+import { GUIDE, LOOKS } from './content.js';
 import { JOBS, lesson, night } from './begin.js';
 import { tr } from './lang.js';
 import { usd } from './sim.js';
 
-const WAIT = 0.8, TIME = 1.5;
+const WAIT = 0.8, TIME = 1.5, REST = [2, 5], EACH = 2, SEEN = 8, LEAST = 45, READ = 5;           // seconds before the first and the next thing to look at, how many for each wait, after how long one counts as read, the game minutes it needs, and the seconds for a page
 const byKey = (root, key) => root && [...root.querySelectorAll('*')].find(n => n.__key === `${n.localName} ${key}`) || null;
 const free = b => !!b && b.getAttribute('aria-disabled') !== 'true' && !b.disabled;
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 
+// What there is to look at while nothing can be pressed. at: what the ring marks, done: the player has found it.
+const LOOK = {
+  follow:  { when: g => !!g.out(), at: g => g.inBox('go'), done: ({ ui }) => ui.app.following || ui.app.riding },
+  pace:    { at: g => g.speeds(), done: ({ ui, from }) => !ui.app.holds && !ui.app.autoSpeed && ui.sim.speed !== from.speed },
+  map:     { at: g => g.page('map'), done: ({ ui }) => ui.drawer === 'map' },
+  view:    { at: () => null, done: ({ ui, from }) => ui.app.cam.moves > from.moves + 12 },
+  weather: { at: ({ ui }) => ({ el: ui.$bar.querySelector('.wx') }), done: ({ ui }) => ui.dialogs.some(d => d.name === 'today') },
+  goals:   { at: g => g.page('contracts', 'goals'), done: ({ ui }) => ui.drawer === 'contracts' && ui.askTab === 'goals' },
+};
+// The thing itself on the page that the first words and the help have opened (SHOW in ui.js).
+const THING = {
+  send: g => g.inPanel(p => [...p.querySelectorAll('.route button')].find(b => b.__key === 'button send' && free(b))), care: g => g.inPanel(p => p.querySelector('.meter button')),
+  repeat: g => g.ui.sim.mayRepeat() ? g.inPanel(p => [...p.querySelectorAll('.route button')].find(b => b.__key === 'button rep' && free(b))) : g.inDrawer('build', 'office', 'go'), office: g => g.inDrawer('build', 'office', 'go'),
+  crew: g => g.inPanel(p => [...p.querySelectorAll('.noskipper .item button')].find(free)), skipper: g => g.inPanel(p => p.querySelector('.noskipper .item button') || g.fold(p, 'skipper')), refit: g => g.inPanel(p => g.fold(p, 'refit')),
+  dock: g => g.inDrawer('build', null, null), service: g => g.inDrawer('contracts', 'fuel', 'buy'), clean: g => g.inDrawer('contracts', 'sea', 'buy'), rocks: g => g.inDrawer('contracts', 'sea', 'buy'), pace: g => g.speeds(),
+};
+
 export class Guide {
   constructor(ui) {
     this.ui = ui; this.clock = 1; this.T = null; this.shown = new Set(); this.move = null; this.text = '';
+    this.look = null; this.from = null; this.time = this.age = this.quiet = this.told = this.reads = 0; this.calm = false; this.asked = null;
     this.ring = document.createElement('div'); this.ring.id = 'mark'; this.ring.hidden = true; this.ring.setAttribute('aria-hidden', 'true'); this.note = document.createElement('div'); this.note.id = 'mark-note'; this.note.hidden = true; this.note.setAttribute('aria-hidden', 'true'); document.body.append(this.ring, this.note);
     for (const e of ['pointerdown', 'wheel', 'keydown']) document.addEventListener(e, () => { this.move = null; this.clock = 1; }, { capture: true, passive: true });
-    document.addEventListener('click', () => { this.clock = 1; });
+    document.addEventListener('click', e => { this.clock = 1; if (this.asked && this.T?.el?.contains(e.target)) this.asked = null; });
   }
-  reset() { this.shown.clear(); this.move = this.T = null; this.clock = 1; }
+  reset() { this.shown.clear(); this.move = this.T = this.look = this.asked = null; this.told = this.quiet = 0; this.calm = false; this.clock = 1; }
 
   /* ---------- what to press now: { el } on the page or { boat } in the harbor, say: a few words, id: what is meant, top: what the scroll brings to the top ---------- */
   target() {
     const want = this.want; this.want = null; const T = this.find(); if (this.want !== want) this.ui.dirty = true; return T;
   }
   find() {
-    const { ui } = this, { sim, app } = ui, s = sim.s; if (!app.playing || app.photo || ui.dialogs.length || ui.confirm || ui.renaming || app.skipping) return null;
-    if (s.hands) return this.first(); if (ui.scene() || app.wheel?.on || s.guide.off || s.guide.step >= GUIDE.length) return null;
-    const id = GUIDE[s.guide.step].id, urgent = s.cards.find(c => c.kind === 'urgent'); if (urgent) return this.card(urgent);
-    if (app.placement) return this.place(app.placement, id); return this[id]?.() || null;
+    const { ui } = this, { sim, app } = ui, s = sim.s; this.calm = false; if (!app.playing || app.photo || ui.dialogs.length || ui.confirm || ui.renaming || app.skipping) return null;
+    if (s.hands) return this.first(); if (ui.scene() || app.wheel?.on) return null; if (this.asked) { const T = this.asked.at?.(this); if (free(T?.el)) return { id: `ask-${this.asked.id}`, say: '', ...T }; } if (!this.on) return null;
+    const urgent = s.cards.find(c => c.kind === 'urgent');
+    if (this.steps) { const id = GUIDE[s.guide.step].id, T = urgent ? this.card(urgent) : app.placement ? this.place(app.placement, id) : this[id]?.(); if (T) return T; }
+    if (urgent || app.placement || sim.whyNotAhead()) return null; this.calm = true;                       // nothing to press, and nothing to miss
+    if (!sim.speed && !app.holds && !app.autoSpeed && this.look !== 'pace' && !ui.drawer) { const el = byKey(ui.$bar.querySelector('.speeds'), 'pace') || byKey(ui.$bar.querySelector('.speeds'), `s${app.lastSpeed}`); return el && { el, id: 'paused', say: 'The clock stands still. Press here' }; }
+    if (ui.drawer) return this.reads > READ && (this.steps || this.look) ? { ...this.shut(), id: 'back', say: 'Back to the harbor' } : null;
+    if (!this.look) { const T = this.waits && this.inBox('ahead'); return T ? { id: 'ahead', ...T } : null; }
+    const T = LOOK[this.look].at(this), S = this.seen(T?.el) ? T : this.look === 'view' ? null : this.inBox('go'); return S ? { id: `look-${this.look}`, ...S } : null;       // the thing itself, or the button in the box when a panel covers it
   }
+  // The steps still run. After them what has not been looked at yet still comes, in the first stage.
+  get steps() { const G = this.ui.sim.s.guide; return !G.off && G.step < GUIDE.length; }
+  get on() { const s = this.ui.sim.s; return !s.hands && !s.guide.off && (this.steps || s.tier === 1 && s.tips.includes('pace')); }
+
+  /* ---------- meanwhile: one thing to look at, at most two for each wait. None of them holds anything up ---------- */
+  meanwhile(dt) {
+    const { ui } = this, { sim, app } = ui; this.reads = ui.drawer && ui.drawer === this.page0 ? this.reads + dt : 0; this.page0 = ui.drawer; if (!this.on) { this.look = null; return; }
+    if (this.look) {
+      if (LOOK[this.look].done(this)) return this.learn(); if (this.calm) { this.age += dt; return; }
+      if (!ui.dialogs.length && !ui.drawer) { if (this.age > SEEN) this.learn(); else { this.look = null; ui.dirty = true; } } return;                       // a boat is back: that comes first
+    }
+    if (!this.calm) { this.quiet = 0; if (!app.skipping && !ui.dialogs.length && sim.whyNotAhead()) this.told = 0; return; }
+    if (ui.drawer || this.told >= EACH || (this.quiet += dt) < REST[this.told ? 1 : 0] || this.left() < LEAST || sim.s.boats.some(b => b.trip && b.nav.st === 'berth' && !sim.held(b))) return;       // she casts off in a moment
+    this.look = Object.keys(LOOKS).find(k => !sim.s.tips.includes(k) && (!LOOK[k].when || LOOK[k].when(this))) || null; if (!this.look) { this.told = EACH; ui.dirty = true; return; }
+    this.age = 0; this.from = { speed: sim.speed, moves: app.cam.moves }; this.clock = 1; ui.dirty = true;
+  }
+  learn() { if (!this.look) return; this.ui.sim.heard(this.look); this.look = null; this.told++; this.quiet = 0; this.clock = 1; this.ui.dirty = true; }
+  // Everything for this wait has been shown: now the clock may run until a boat is back.
+  get waits() { return this.calm && this.steps && !this.look && this.told >= EACH; }
+  // Minutes until a boat can leave again. In a night or a storm in port nobody can say.
+  left() { const { sim } = this.ui, L = sim.s.boats.filter(b => b.nav.st !== 'berth' || b.busy || b.trip).map(b => sim._readyAt(b) - sim.s.now); return L.length ? Math.min(...L) : Infinity; }
+  // The boat that is out and can be seen.
+  out() { const { sim, app } = this.ui; return sim.s.boats.find(b => b.nav.st !== 'berth' && app.fleet.pose(b.id)?.vis) || null; }
+  inBox(key) { const el = byKey(this.ui.$chip, key); return free(el) ? { el } : null; }
+  speeds() { const { ui } = this, B = ui.$bar.querySelector('.speeds'); return { el: byKey(B, 'pace') || byKey(B, ui.sim.speed === 2 ? 's4' : 's2') }; }
+  page(name, tab = null) { const { ui } = this; return ui.drawer !== name ? { el: ui.$nav.querySelector(`[data-d=${name}]`) } : tab && ui.askTab !== tab ? { el: byKey(ui.$drawer.querySelector('.seg'), tab) } : null; }
+
+  /* ---------- "Show me": the page is open, and the ring stays on the thing itself for a while ---------- */
+  show(id) { this.asked = { id, at: THING[id], left: 25 }; this.shown.delete(`ask-${id}`); this.clock = 1; }
+  inPanel(find) { const { ui } = this, el = !ui.drawer && ui.app.selection && find(ui.$inspector); return el ? this.panel({ el }) : null; }
+  fold(p, id) { const el = byKey(p, `fold-${id}`); return el && [...el.querySelectorAll('.item button')].find(free) || el?.querySelector('.fold-b'); }
+  inDrawer(name, key, what) { const { ui } = this; if (ui.drawer !== name) return null; const body = ui.$drawer.querySelector('.d-body'), card = key ? byKey(body, key) : [...body.querySelectorAll('.card:not(.have)')].find(c => free(c.querySelector('.c-end button'))), el = card && (what ? byKey(card, what) : card.querySelector('.c-end button')); return el ? { el, card } : null; }
   // The beginning: the box at the top, and the lever on the first trip.
   first() {
     const { ui } = this, { sim, app } = ui, H = sim.s.hands, chip = ui.$chip, W = app.wheel;
@@ -45,17 +101,19 @@ export class Guide {
   /* ---------- the steps ---------- */
   send() { return this.sail(this.ui.sim.s.boats[0], true); }
   fuel() { const { sim } = this.ui, i = sim.s.plots.findIndex(p => !p); return sim.whyNotBuild('fuel', i) ? null : this.menu('build', 'buildings', 'fuel', 'go', 'Fuel costs less with your own station'); }
-  income() { const { ui } = this, b = ui.sim.s.boats[0]; if (!b || ui.app.following || ui.app.riding) return null; const go = byKey(ui.$chip, 'go'); return b.nav.st === 'berth' ? null : this.seen(go) ? { el: go, id: 'follow', say: 'Watch her on the way' } : null; }
+  income() { return null; }                                 // she is on her way: see meanwhile()
   care() {
     const { ui } = this, { sim } = ui, b = sim.s.boats[0], fuel = !sim.s.guide.fuel; if (!b || (fuel ? sim.whyNotRefuel(b.id) : sim.whyNotRepair(b.id))) return null; if (ui.app.selection?.id !== b.id) return this.boat(b);
     const el = ui.$inspector.querySelectorAll('.meter button')[fuel ? 0 : 1]; return free(el) ? this.panel({ el, id: fuel ? 'refuel' : 'mend', say: fuel ? 'Fill her tank' : 'A worn boat breaks down' }) : null;
   }
   guest() { const c = this.ui.sim.s.cards.find(c => c.key === 'guest'); return c && this.card(c); }
   contract() {
-    const { ui } = this, { sim } = ui, C = sim.s.contracts, c = C.active[0]; if (c) return sim.whyNotWorkContract(c.id) ? this.earn(c.route) : this.menu('contracts', 'clients', c.id, 'work', 'Your boats sail for this client');
-    const best = C.offers.filter(c => !sim.whyNotAcceptContract(c.id)).sort((a, b) => this.can(b) - this.can(a) || a.need - b.need)[0]; return best ? this.menu('contracts', 'clients', best.id, '.main', this.can(best) ? 'Your boat can do this one' : '') : null;
+    const { ui } = this, { sim } = ui, C = sim.s.contracts, c = C.active[0]; if (c) return sim.whyNotWorkContract(c.id) || !ui.drawer && ui.app.selection?.kind === 'boat' ? this.earn(c.route) : this.menu('contracts', 'clients', c.id, 'work', 'Your boats sail for this client');
+    const best = C.offers.filter(c => !sim.whyNotAcceptContract(c.id)).sort((a, b) => this.worth(b) - this.worth(a) || a.need - b.need)[0]; return best ? this.menu('contracts', 'clients', best.id, '.main', this.can(best) ? 'Your boat can do this one' : '') : null;
   }
   can(c) { return this.ui.sim.s.boats.some(b => c.kind === 'catch' ? b.type === 'fishing' : D.BOATS[b.type].routes.includes(c.route)) ? 1 : 0; }
+  // Rough sea takes most of the pay of a long trip: then the job close by comes first.
+  worth(c) { const { sim } = this.ui; return this.can(c) * (c.route ? sim._roughPay(c.route, sim.wx().state) : 1); }
   second() {
     const { ui } = this, { sim } = ui; if (sim.guideShort() > 0) return this.earn();
     const best = Object.keys(D.BOATS).filter(t => !ui.later(D.BOATS[t].tier) && !sim.whyNotBuyBoat(t)).map(t => ({ t, day: sim.estimate(t).perDay || 0 })).sort((a, b) => b.day - a.day)[0];
@@ -67,15 +125,20 @@ export class Guide {
   // Keep the boats earning: the first one that can leave.
   earn(route = null) {
     const { sim } = this.ui, L = sim.s.boats.filter(b => b.nav.st === 'berth' && !b.busy && !b.trip && !b.order.repeat), b = L.find(b => !b.mine) || L[0]; if (!b) return null;
-    if (b.mine) { if (this.ui.app.selection?.id !== b.id) return this.boat(b); const el = [...this.ui.$inspector.querySelectorAll('.noskipper .item button')].find(free); return el ? this.panel({ el, id: `hire-${b.id}`, say: 'A skipper sails her for you' }) : null; }
+    if (b.mine) { if (this.ui.app.selection?.id !== b.id) return this.boat(b); const k = this.suits(b), item = k && byKey(this.ui.$inspector, k.id), el = item && [...item.querySelectorAll('button')].find(free), wheel = !k && [...this.ui.$inspector.querySelectorAll('.route button')].find(b => b.__key === 'button send' && free(b)); return el ? this.panel({ el, card: item, id: `hire-${b.id}`, say: k.fits ? 'A strong side that suits this boat' : 'A skipper sails her for you' }) : wheel ? this.panel({ el: wheel, id: `wheel-${b.id}`, say: 'Until you can pay a skipper, you steer' }) : null; }
     return this.sail(b, false, route);
+  }
+  // Who should sail her: somebody whose strong side counts on her trips and whose weak side does not, otherwise the cheapest.
+  suits(b) {
+    const { sim } = this.ui, fish = D.BOATS[b.type].routes.some(r => D.ROUTES[r].lots), good = fish ? ['fishnose', 'steady', 'mechanic', 'thrifty'] : ['charming', 'steady', 'mechanic', 'thrifty'], bad = fish ? ['impatient'] : ['gruff'];
+    return sim.s.crew.filter(k => !sim.whyNotHire(b.id, k.id)).map(k => ({ id: k.id, fits: good.includes(k.trait) && !bad.includes(k.flaw), v: (good.includes(k.trait) ? 4 - good.indexOf(k.trait) : 0) - (bad.includes(k.flaw) ? 3 : 0) + k.level })).sort((x, y) => y.v - x.v)[0] || null;
   }
   sail(b, first, route = null) {
     const { ui } = this, { sim } = ui; if (!b || b.nav.st !== 'berth' || b.busy || b.trip) return null; const all = sim.quotes(b.id), Q = all.filter(q => !q.why && !q.short && !(q.storm && q.storm.sure)), low = all.some(q => q.short) && (first || !Q.length || route && Q.every(q => q.route !== route)), need = low && !sim.whyNotRefuel(b.id) ? 0 : b.condition < 60 && !sim.whyNotRepair(b.id) ? 1 : -1;      // never send her out with too little in the tank
     if (!Q.length && need < 0) return null; if (ui.app.selection?.id !== b.id) return this.boat(b);
     if (need >= 0) return this.panel({ el: ui.$inspector.querySelectorAll('.meter button')[need], id: `care${need}-${b.id}`, say: need ? 'Repair her first' : 'Fill her tank' });
-    const best = first ? Q[0] : Q.find(q => q.route === route) || Q.reduce((a, q) => (q.net[0] + q.net[1]) / q.minutes > (a.net[0] + a.net[1]) / a.minutes ? q : a), el = byKey(byKey(ui.$inspector, best.route), 'send');
-    return free(el) ? this.panel({ el, id: first ? 'send' : `send-${b.id}`, top: first ? ui.$inspector.querySelector('.routes') : null, say: first ? 'Send her from here' : 'This trip pays best now' }) : null;
+    const v = q => (q.net[0] + q.net[1]) / q.minutes, top = Q.reduce((a, q) => v(q) > v(a) ? q : a), job = Q.find(q => q.route === route), best = first ? Q[0] : job && v(job) > v(top) / 2 ? job : top, el = byKey(byKey(ui.$inspector, best.route), 'send');
+    return free(el) ? this.panel({ el, id: first ? 'send' : `send-${b.id}`, top: first ? ui.$inspector.querySelector('.routes') : null, say: first ? 'Send her from here' : best === top ? 'This trip pays best now' : 'This one counts for your job' }) : null;
   }
   // A thing in the panel of what is selected. When the panel is made small, first the button that opens it.
   panel(T) { const { ui } = this; if (ui.drawer && ui.small) return this.shut(); const fold = document.body.classList.contains('folded') && byKey(ui.$inspector, 'short'); return fold ? { el: fold, id: 'unfold', say: 'Open her panel' } : T; }
@@ -106,7 +169,8 @@ export class Guide {
 
   /* ---------- drawing ---------- */
   frame(dt) {
-    this.clock += dt; if (this.clock >= 0.2) { this.clock = 0; let T = null; try { T = this.target(); } catch (e) { console.warn('Harbor: the guide has lost its way.', e); } if (T && !T.el && !T.boat) T = null; if (T && T.id !== this.T?.id) this.begin(T); if (!T) this.move = null; this.T = T; }
+    this.time += dt; if (this.asked && (this.asked.left -= dt) <= 0) this.asked = null;
+    this.clock += dt; if (this.clock >= 0.2) { this.clock = 0; let T = null; try { this.meanwhile(this.time); this.time = 0; T = this.target(); } catch (e) { console.warn('Harbor: the guide has lost its way.', e); } if (T && !T.el && !T.boat) T = null; if (T && T.id !== this.T?.id) this.begin(T); if (!T) this.move = null; this.T = T; }
     const { ui, T } = this; if (!T || (T.el && !T.el.isConnected)) return this.hide(); if (this.move) this.scroll(dt);
     let x, y, w, h, off = 0;
     if (T.boat) { const p = ui.app.fleet.pose(T.boat); if (!p?.vis || !ui.project({ ...p, top: 1 }, 0)) return this.hide(); w = h = 64; x = ui.sx - 32; y = ui.sy - 32; }

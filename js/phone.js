@@ -13,7 +13,6 @@ export class Phone {
     window.addEventListener('pointerdown', () => { this.touched = Date.now(); }, true);
     for (const n of ['fullscreenchange', 'webkitfullscreenchange']) document.addEventListener(n, () => { app.ui.dirty = true; if (app.ui.dialogOpen()) app.ui.drawDialog(); });
     window.addEventListener('popstate', () => this.back());
-    app.sim.on('handsDone', () => this.tip());
     setInterval(() => this.wakeful(), 3000); document.addEventListener('visibilitychange', () => { if (document.hidden) app.wheel?.rest(); else this.wakeful(); });
     // An iPhone pushes the page up for its keyboard and sometimes leaves it there.
     document.addEventListener('focusout', () => setTimeout(() => { if (window.scrollY || window.scrollX) window.scrollTo(0, 0); }, 50));
@@ -35,7 +34,7 @@ export class Phone {
   }
 
   /* ---------- a game begins ---------- */
-  begin() { if (!this.on) return; if (this.canFull && !this.isFull && this.app.settings.full && this.app.ui.small) this.full(true); else this.turn(); this.guard(); this.wakeful(); if (!this.app.sim.s.hands) this.tip(); }
+  begin() { if (!this.on) return; if (this.canFull && !this.isFull && this.app.settings.full && this.app.ui.small) this.full(true); else this.turn(); this.guard(); this.wakeful(); const G = this.app.sim.s.guide; if (!this.app.sim.s.hands && (G.off || G.step > 7)) this.tip(); }
   // Said once.
   tip() {
     const { ui } = this.app; if (!this.on || ui.stored('harbor-fingers')) return; try { this.app.storage?.setItem('harbor-fingers', '1'); } catch { /* then it is said again */ }

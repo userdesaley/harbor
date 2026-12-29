@@ -3,7 +3,7 @@
 import { HULLS, BERTH } from './layout.js';
 
 const DAY = 1440, HOUR = 60;
-export const START_HANDS = { money: 60, debt: 8000, rep: 10, days: 6.5, jar: 2500, boat: 35 };
+export const START_HANDS = { money: 60, debt: 8000, rep: 10, days: 6.5, jar: 2500, boat: 35, parts: 20 };
 const NELL = 'Nell Quayle';
 // Fuel (litres) and wear of the trips you sail yourself, what is in the tank on the first day, and how cheap and quick Tomas repairs.
 export const CARE = { tank: 45, fuel: { mia: 35, tour: 25, fish: 25, isle: 40 }, wear: { mia: 3, tour: 3, fish: 4, isle: 6 }, price: 0.15, minutes: 45, least: 40 };   // least: with too little money Tomas still fills her up to here
@@ -54,7 +54,7 @@ export const SCENES = {
     { who: 'vivian', text: 'I hear the bank came by. My $500 is still on the table, darling. Well. $400.' },
   ],
   bank: [
-    { who: 'bank', name: BANK, text: 'One thousand. In full. ...I need a moment. The rest comes in ten equal parts, one every morning.' },
+    { who: 'bank', name: BANK, text: 'One thousand. In full. ...I need a moment. The rest comes in twenty small parts, one every morning.' },
     { who: 'bank', name: BANK, text: 'Did she ever tell you what the money was for? ...No. That is just like her. Forget that I asked.' },
     { who: 'tomas', text: 'They stopped laughing. Did you notice?' },
     { text: 'It is late when you come home. Two guests waited on the dock all day, and left.' },
@@ -174,8 +174,9 @@ export function hourly(sim, now) {
 function finish(sim) {
   const s = sim.s, H = s.hands, b = s.boats[0];
   s.past = { vivian: H.picks.vivian ?? 0, mia: H.picks.mia ?? 0, nell: H.picks.nell ?? 0 }; s.hands = null; s.guide.fuel = s.guide.repair = true;
+  b.fuel = Math.max(b.fuel, 100);                                              // Nell has filled her up: the first thing to do now is to send her
   b.mine = false; b.skipper = sim.newSkipper(1, b.type); b.skipper.name = NELL; b.skipper.trait = 'steady'; b.skipper.flaw = 'slow'; s.crew = s.crew.filter(k => k.name !== NELL);
-  s.loan = START_HANDS.debt - 1000; s.due = s.loan / 10; sim.earn('other', START_HANDS.jar, 'A jar from the town', {}, false);
+  s.loan = START_HANDS.debt - 1000; s.due = s.loan / START_HANDS.parts; sim.earn('other', START_HANDS.jar, 'A jar from the town', {}, false);
   s.people.tomas = { picks: [0], next: s.now + DAY }; s.people.mia = { picks: [0], next: s.now + 1.5 * DAY }; s.lastTale = s.now; s.lastSight = 0;
   sim._easyOffers(); sim._renewOffers(); sim._log('Nell Quayle sails Sandpiper now. You run the harbor.', 'good'); sim.emit('handsDone', {});
 }

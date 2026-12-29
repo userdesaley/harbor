@@ -46,9 +46,25 @@ You start with $60, an $8,000 debt, reputation 10 and the boat Sandpiper at 35% 
 - After Mia's trip the tank is almost empty: you refuel (the first tank is free). After the first $300 you repair. From then on you pay for what you fill in, as far as your money goes, and repairs cost 15% of the usual price. The panel shows what the boat waits for and when she can leave.
 - Only a hard hit costs a heart. Sliding along something or touching your own dock gently does not.
 - If you miss the bank's date, you get three more days.
-- After Nell is hired, the town gives you $2,500, the remaining $7,000 of debt becomes a loan, and steering ends for good.
+- After Nell is hired, the town gives you $2,500, the remaining $7,000 of debt becomes a loan of $350 a day for 20 days, and steering ends for good. Nell has filled the tank.
 - The beginning can be skipped. You then start with $6,000, reputation 20 and no debt.
-- Eight short guided steps then teach the management game. They pay a $1,500 bonus on the way.
+- Eight short guided steps then teach the management game: send a boat, build the fuel station, get paid, look after her, welcome a guest, take a job, buy a second boat, help a boat that broke down. After the sixth the harbor authority pays $3,000.
+
+### What is taught, and when
+
+Nothing in the guide holds anybody up. A step asks for one press at a time, and the thing to press has a thin ring around it. While the boats are out there is nothing to press, so the box shows something to look at, at most two for each trip. Then a button runs the clock until a boat is back, and at night until the morning. While the guide runs, nothing goes wrong by chance: no hits and no breakdowns except the one it teaches. If the money for the second boat is still missing at 06:00, the harbor authority adds it, up to $3,000.
+
+| When | What |
+|---|---|
+| The beginning, 8 steps | Steering, hits, docking, fuel, repair, debt, hiring a skipper |
+| The guide, 8 steps | Trips and good trips, pay, buildings and plots, fuel and repair, guests, contracts, a second boat, breakdowns |
+| While the first boats are out | Following a boat, the speed of the clock, the map, looking around, the weather and the Today page, the goals |
+| First days, one line from Tomas | How good trips grow back, storms, rough sea, what is paid at 06:00, stars, choosing a skipper, fish, friends |
+| Stage 2, one line each | Guests outside, clients, Vivian, a second dock, the office, Repeat, buildings in front of a dock, reputation, service contracts, the clean sea, refits |
+| Stage 3 and later, one line each | Wishes of the town, investments, the warehouse, Port Verran, the Grand Harbor, buying out Vivian |
+| Any time, under Settings, Help | All of it again: 32 subjects in a few words each. Most have a button that opens the page and marks the thing itself |
+
+The lines come when their subject first matters, at most one every four hours of the game and never beside an open card. Only what cannot wait is said at once.
 
 ## 4. Stages and goals
 
@@ -128,7 +144,7 @@ Big trips are private charters, island crossings and freight runs.
 
 ## 8. Condition, breakdowns and skippers
 
-- Breakdown risk per trip is 1% in calm weather, 5% in fog and 8% in rough sea or storm. Each point of condition below 60% adds 1 percentage point. There are none in the first two days.
+- Breakdown risk per trip is 1% in calm weather, 5% in fog and 8% in rough sea or storm. Each point of condition below 60% adds 1 percentage point. There are none in the first two days, and none by chance while the guide runs.
 - After a breakdown you choose: your own tug (free, full pay), a hired tug (4% of the boat's price, at least $250, full pay) or limping home (half pay, reputation -2). You can set a standing answer.
 - The tug that helps can be seen, a hired one too: she comes to the boat, takes her on a rope and leads her in at 65% of the usual speed. Your own tug is free again when that boat is home. At the wheel the tug fetches you as well; you may skip the way to the dock.
 - A trip carries a warning only when the boat cannot sail: she needs fuel (empty tank) or a repair (condition below 15%). Before that, fuel and condition are only marked as low.

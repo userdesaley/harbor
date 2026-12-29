@@ -26,7 +26,15 @@ const FACTS = {
 };
 const fact = (type, level) => FACTS[type](D.BUILDINGS[type], level - 1), next = (type, level) => `${fact(type, level)}${D.HELP[type] ? ` ${C.frontText(type, level)}.` : ''}`;
 const MAIN = Object.keys(D.BUILDINGS);
-const INTRO_GO = { goals: u => u.openDrawer('goals'), name: u => u.openDrawer('goals'), front: u => u.build('buildings'), sea: u => u.openDrawer('map'), storm: u => u.weather(), guests: u => u.showGuests(), flag: u => u.showRival() };
+// Where the first words and the topics of the help lead. The guide then marks the thing itself, when there is one (THING in guide.js).
+const SHOW = {
+  send: u => u.showBoat(b => !b.mine), care: u => u.showBoat(b => !b.mine), skipper: u => u.showBoat(b => !b.mine), refit: u => u.showBoat(b => !b.mine && !b.refit), crew: u => u.showBoat(b => b.mine), repeat: u => u.sim.mayRepeat() ? u.showBoat(b => !b.mine && !b.order.repeat) : u.build('buildings'),
+  map: u => u.openDrawer('map'), sea: u => u.openDrawer('map'), busy: u => u.openDrawer('map'), trouble: u => u.openDrawer('fleet'), skippers: u => u.openDrawer('fleet'), rescue: u => u.openDrawer('fleet'),
+  front: u => u.build('buildings'), office: u => u.build('buildings'), special: u => u.build('buildings'), dock: u => u.build('docks'), project: u => u.build('projects'), investments: u => u.build('projects'), verran: u => u.build('projects'), finale: u => u.build('projects'), buyout: u => u.build('projects'),
+  jobs: u => u.openDrawer('clients'), service: u => u.openDrawer('services'), clean: u => u.openDrawer('services'), rocks: u => u.openDrawer('services'), call: u => u.openDrawer('town'), town: u => u.openDrawer('town'), goals: u => u.openDrawer('goals'), name: u => u.openDrawer('goals'), stars: u => { u.openDrawer('goals'); u.open.add('stars'); u.dirty = true; },
+  weather: u => u.weather(), rough: u => u.weather(), storm: u => u.weather(), guests: u => u.showGuests(), flag: u => u.sim.s.flag ? u.showRival() : u.build('projects'),
+  people: u => u.openDrawer('locals'), finds: u => { u.openDrawer('locals'); u.localTab = 'finds'; u.dirty = true; }, money: u => u.openDrawer('money'), loan: u => u.openDrawer('money'), fish: u => u.openDrawer('money'), warehouse: u => u.openDrawer('money'), pace: () => {},
+};
 const COSTS = { wages: 'wages', upkeep: 'upkeep', fuel: 'fuel', repair: 'repairs', interest: 'bank loan', other: 'other' }, INCOME = { trips: 'Trips', fish: 'Fish', visitors: 'Guests', contracts: 'Contracts' };
 const sum = o => { let n = 0; for (const k in o) n += o[k] || 0; return n; };
 const UNLOCKS = {
@@ -37,7 +45,7 @@ const UNLOCKS = {
 };
 const KEYS = [['Space', 'pause'], ['1 2 3', 'speed'], ['Y', 'Today'], ['B F C G M N L', 'open panels'], ['Tab', 'next alert'], ['W A S D, arrows', 'move'], ['Q E', 'turn'], ['R T', 'tilt'], ['+ -', 'zoom'], ['H', 'whole harbor'], ['O', 'from above'], ['V', 'follow the boat'], ['P', 'photo mode'], ['F3', 'performance'], ['Esc', 'close']];
 // The list of requests has a tab for each kind. A name that leads straight to one of them can be opened like a drawer.
-const ASKS = [['clients', 'Clients'], ['services', 'Services'], ['town', 'Town'], ['goals', 'Goals'], ['log', 'Log']], ASK_TAB = { contracts: 'clients', services: 'services', town: 'town', goals: 'goals' };
+const ASKS = [['clients', 'Clients'], ['services', 'Services'], ['town', 'Town'], ['goals', 'Goals'], ['log', 'Log']], ASK_TAB = { contracts: 'clients', clients: 'clients', services: 'services', town: 'town', goals: 'goals' };
 const FINGERS = [['One finger', 'moves the view'], ['Two fingers', 'zoom and turn the view'], ['Two fingers up or down', 'tilt the view'], ['A tap', 'chooses a boat, a berth or a building'], ['Two taps', 'go there'], ['A long press on a place', 'sends the chosen boat there'], ['One finger, when you follow a boat', 'looks around her']];
 const RESCUE = { ask: ['Ask me', 'A card stops the clock and asks what to do.'], tow: ['Send a tug', 'Your own tug goes when one is free, otherwise a hired one.'], limp: ['Limp home', 'She comes home at half speed and earns less.'] };
 const NAV = [['today', 'Today', 'Y'], ['build', 'Build', 'B'], ['fleet', 'Fleet', 'F'], ['contracts', 'Requests', 'C'], ['map', 'Map', 'M'], ['money', 'Money', 'N'], ['locals', 'Locals', 'L']];
@@ -137,10 +145,10 @@ export class UI {
     });
     on('money', e => { if (e.visitor && e.amount > 0) this.float(e.visitor, plus(e.amount)); });
     on('notice', e => this.notice({ text: e.text, kind: e.kind, at: e.at }));
-    on('word', e => e.story && this.tale ? this.queue.push(...e.lines) : this.notice({ key: `word-${e.face || 'news'}`, kind: 'word', face: e.face, who: e.name, text: e.text, gain: e.gain, life: 16, intro: e.intro, go: () => INTRO_GO[e.intro]?.(this) }));
+    on('word', e => e.story && this.tale ? this.queue.push(...e.lines) : this.notice({ key: `word-${e.face || 'news'}`, kind: 'word', face: e.face, who: e.name, text: e.text, gain: e.gain, life: e.intro ? clamp(8 + e.text.length * 0.07, 14, 28) : 16, intro: e.intro, act: SHOW[e.intro] ? ['Show me', () => this.show(e.intro)] : undefined, go: () => this.show(e.intro) }));
     on('found', e => this.notice({ kind: 'good', art: e.key, who: `New: ${e.label}`, text: e.text, life: 14, go: () => { this.openDrawer('locals'); this.localTab = 'finds'; this.find = e.key; this.dirty = true; } }));
     on('sight', e => this.notice({ key: 'sight', kind: 'good', art: e.kind, text: C.SIGHTS[e.kind].text, life: 12, act: ['Look', () => app.lookAt()], go: () => app.lookAt() }));
-    on('tip', e => this.notice({ text: e.text, kind: 'tip', key: `tip-${e.key}`, go: () => this.tipGo(e.key) }));
+    on('tip', e => this.notice({ text: e.text, kind: 'tip', key: `tip-${e.key}`, go: () => this.show(e.key) }));
     on('built', e => {
       const name = e.kind === 'dock' ? D.DOCKS[e.id].label : e.kind === 'building' ? D.BUILDINGS[e.id]?.label : `${D.FINALE.label}, stage ${sim.s.finale.stage} of ${D.FINALE.stages}`;
       const sel = e.kind === 'dock' ? { kind: 'dock', id: e.id } : e.kind === 'building' ? { kind: 'plot', id: e.plot } : { kind: 'finale' };
@@ -154,6 +162,7 @@ export class UI {
     });
     on('morning', () => { if (this.stored('harbor-today') === 'open') { this.todayDue = true; this.morning(); } });
     on('weather', e => {
+      if (e.soon && app.guided) app.endSkip();
       if (e.soon) this.notice({ key: 'storm', kind: 'bad', text: `A storm comes at ${at(sim.stormAhead()?.from ?? sim.s.now + 180)}. It catches every boat that is still out: she keeps ${pct(D.STORM.pay)} of her pay.`, act: ['Recall all boats', () => { const why = sim.whyNotRecallAll(); if (why) this.refuse(why); else sim.recallAll(); }], go: () => this.weather() });
       else if (e.state === 'storm') this.notice({ key: 'storm', kind: 'bad', text: 'The storm is here. Passenger boats stay in port.', act: null, go: () => this.weather() });
       else this.notices = this.notices.filter(n => n.key !== 'storm');
@@ -190,9 +199,9 @@ export class UI {
       else if (!e.done) app.play('open');
     });
   }
-  tipGo(key) {
-    if (key === 'warehouse') this.openDrawer('money'); else if (['investments', 'verran', 'finale', 'buyout'].includes(key)) this.build('projects'); else this.openDrawer('fleet');
-  }
+  // Opens what a first word or a topic of the help speaks of, and lets the guide mark the thing itself.
+  show(id) { if (!SHOW[id]) return; SHOW[id](this); this.lead.show(id); this.dirty = true; }
+  showBoat(test) { const L = this.sim.s.boats, b = L.find(b => test(b) && b.nav.st === 'berth') || L.find(test) || L[0]; if (!b) return this.build('boats'); this.closeDrawer(false); this.app.visit({ kind: 'boat', id: b.id }); }
 
   /* ---------- layers: drawer, dialogs, placement, photo ---------- */
   selected() { this.confirm = this.renaming = null; this.short = false; if (this.small && this.app.selection && this.drawer) this.closeDrawer(false); this.$inspector.scrollTop = 0; this.forBerth = null; this.dirty = true; }
@@ -275,7 +284,7 @@ export class UI {
     this.time += dt; this.clock += dt;
     if (this.toastLeft > 0 && (this.toastLeft -= dt) <= 0) this.$toast.hidden = true;
     if (this.todayDue) this.morning();
-    if (this.notices.length && !this.dialogs.length && !this.alertHover()) { let gone = false; for (const n of this.notices) if ((n.left -= dt) <= 0) gone = true; if (gone) { this.notices = this.notices.filter(n => n.left > 0); this.dirty = true; } }
+    if (this.notices.length && !this.dialogs.length && !this.alertHover()) { let gone = false; for (const n of this.notices) if (!(n.intro && (n.hid || this.small && this.drawer)) && (n.left -= dt) <= 0) gone = true; if (gone) { this.notices = this.notices.filter(n => n.left > 0); this.dirty = true; } }
     const changed = this.seen !== this.sim.version || this.sim.speed > 0 || this.notices.length > 0;
     if (this.dirty || (this.clock >= 0.2 && changed) || this.clock >= 1) { this.clock = 0; this.seen = this.sim.version; this.dirty = false; this.render(); }
     this.moveTags(dt); this.lead.frame(dt);
@@ -295,13 +304,14 @@ export class UI {
     if (app.placement) app.placementCheck();
     const sel = !!app.selection && !app.placement;
     cl.toggle('has-drawer', !!this.drawer); cl.toggle('has-inspector', sel); cl.toggle('folded', sel && this.small && this.short); cl.toggle('map', this.drawer === 'map' && !sim.s.hands);
-    const hands = !!sim.s.hands, talk = this.scene(), wheel = app.wheel?.on; cl.toggle('hands', hands); cl.toggle('beside', hands && this.small && !this.tall && sim.s.hands.step >= 3 && !talk && !wheel); cl.toggle('steering', !!wheel); cl.toggle('talk', !!talk); if (talk !== this.lastTalk) { this.lastTalk = talk; if (talk) this.speak(talk); }
+    const hands = !!sim.s.hands, talk = this.scene(), wheel = app.wheel?.on; cl.toggle('hands', hands); cl.toggle('guiding', !hands && this.lead.on); cl.toggle('beside', hands && this.small && !this.tall && sim.s.hands.step >= 3 && !talk && !wheel); cl.toggle('steering', !!wheel); cl.toggle('talk', !!talk); if (talk !== this.lastTalk) { this.lastTalk = talk; if (talk) this.speak(talk); }
     this.put('scene', talk && this.sceneView(talk), !!talk); this.put('wheel', wheel && this.wheelView(), !!wheel && !talk);
     this.put('bar', this.barView()); this.put('nav', this.navView(), !hands && !wheel);
     const chip = hands ? !talk && !wheel && this.stepView() : !talk && !wheel && this.chipView(); this.put('chip', chip, !!chip && !app.placement);
     this.put('alerts', this.alertsView());
     this.put('tools', this.toolsView(), !hands && !wheel);
     this.put('inspector', sel && h('div', { class: 'i-body', key: `${app.selection.kind}-${app.selection.id}` }, this.shortHead(this.inspectorView(app.selection))), sel);
+    if (sel && this.short && this.small) document.documentElement.style.setProperty('--fold', `${this.$inspector.offsetHeight}px`);                       // the box of the guide stands above it
     this.put('drawer', this.drawer && this.drawerView(this.drawer), !!this.drawer);
     this.put('strip', app.placement && this.stripView(app.placement), !!app.placement);
     if (this.drawer === 'map') this.drawChart();
@@ -423,11 +433,11 @@ export class UI {
     return this.btn(own ? 'Call your tug' : `Call a tug, ${usd(sim.towCost(b, I.dry))}`, () => W.tow(), { key: 'tow', cls: I.dry ? 'main small' : 'quiet small', title: I.dry ? null : 'She is pulled home. You are paid only if you were at your place.' });
   }
   chipView() {
-    const { sim, app } = this, g = sim.s.guide;
-    if (!g.off && g.step < C.GUIDE.length) {
-      const G = C.GUIDE[g.step], go = this.guideGo(G.id);
-      const sheet = this.small && !!app.selection && !this.short;                                   // then it has to be small
-      return h('div', { class: `guide${sheet ? ' line-only' : ''}`, key: 'guide' }, h('p', null, h('b', null, `Step ${g.step + 1} of ${C.GUIDE.length}. `), sim.guideText()), !sheet && this.readyView(), (go || !sheet) && h('div', { class: 'row' }, go && this.btn(go[0], go[1], { key: 'go', cls: `main${sheet ? ' small' : ''}` }), !sheet && this.sure('skip', 'Skip guide', g.step <= C.GUIDE.findIndex(x => x.id === 'contract') ? `Skip the guide? You lose the ${usd(C.GUIDE_BONUS)} you get for step ${C.GUIDE.findIndex(x => x.id === 'contract') + 1}.` : 'Skip the guide? It does not come back.', 'Skip it', () => sim.skipGuide(), { cls: 'quiet', no: 'Keep the guide' })));
+    const { sim, app } = this, g = sim.s.guide, sheet = this.small && !!app.selection && (this.tall || this.narrow || !this.short);        // beside an open panel it has to be small
+    if (!app.skipping && this.lead.calm && this.lead.look) return this.lookBox(this.lead.look, sheet);
+    if (!app.skipping && !g.off && g.step < C.GUIDE.length) {
+      const G = C.GUIDE[g.step], go = this.lead.waits ? this.aheadGo() : this.guideGo(G.id), at = C.GUIDE.findIndex(x => x.id === 'contract');
+      return h('div', { class: `guide${sheet ? ' line-only' : ''}`, key: 'guide' }, h('p', null, h('b', null, `Step ${g.step + 1} of ${C.GUIDE.length}. `), sim.guideText()), !sheet && this.readyView(), (go || !sheet) && h('div', { class: 'row' }, go && this.btn(go[0], go[1], { key: this.lead.waits ? 'ahead' : 'go', cls: `main${sheet ? ' small' : ''}`, why: go[2], title: go[3] }), !sheet && this.sure('skip', 'Skip guide', g.step <= at ? `Skip the guide? You lose the ${usd(C.GUIDE_BONUS)} you get for step ${at + 1}. You can read everything under Settings, Help.` : 'Skip the guide? You can read everything under Settings, Help.', 'Skip it', () => sim.skipGuide(), { cls: 'quiet', no: 'Keep the guide' })));
     }
     if (app.skipping) return this.btn([icon('info'), h('span', null, this.finger ? 'Skipping ahead. Tap here to stop.' : 'Skipping ahead. Click to stop.')], () => app.endSkip(), { cls: 'next', key: 'skip' });
     const home = sim.allHome() && sim.isNight(), storm = sim.allHome() && ['storm', 'guard'].includes(sim.allHeld()), sleep = home && this.btn('Skip to morning', () => app.toDawn(), { cls: 'main', key: 'sleep', why: sim.whyNotDawn(), title: 'Runs the clock fast until 06:00. It stops when something needs you.' });
@@ -445,10 +455,21 @@ export class UI {
     else if ((flag && !flag.let && flag.have < flag.n) || (!s.tomas && s.asks.some(a => (a.door || s.picks > 0) && sim.freeBerth(a.size))) || sim.allHeld()) { if (flag && !flag.let && flag.have < flag.n) this.showRival(); else if (sim.allHeld()) this.openToday(); else this.showGuests(); }
     else if (s.contracts.active.length < sim.contractSlots() && s.contracts.offers.length) this.openDrawer('contracts'); else this.toggleDrawer('goals');
   }
+  // Something to look at while the boats are out (LOOKS). The button opens it, and the other one closes the box for good.
+  lookBox(k, sheet) {
+    const { sim, app } = this, L = C.LOOKS[k], b = this.lead.out() || sim.s.boats[0], say = t => typeof t === 'function' ? t(b.name, sim.goal()?.need) : t, small = sheet ? ' small' : '';
+    const go = { follow: () => { if (app.selection?.id !== b.id) app.select({ kind: 'boat', id: b.id }); if (!app.following) app.toggleFollow(); }, map: () => this.openDrawer('map'), weather: () => this.weather(), goals: () => this.openDrawer('goals') }[k];
+    return h('div', { class: `guide look${sheet ? ' line-only' : ''}`, key: 'look' }, h('p', null, h('b', null, 'Meanwhile. '), say(this.finger && L.touch || L.text)), h('div', { class: 'row' }, go && this.btn(say(L.go), go, { key: 'go', cls: `main${small}` }), sheet && go ? this.btn('', () => this.lead.learn(), { key: 'ok', icon: 'close', cls: 'x', label: 'Got it' }) : this.btn('Got it', () => this.lead.learn(), { key: 'ok', cls: `${go ? 'quiet' : 'main'}${small}` })));
+  }
+  // Nothing to do but wait: the button that runs the clock until there is. [label, what it does, why not, title]
+  aheadGo() {
+    const { sim, app } = this, s = sim.s, now = s.now, title = 'Runs the clock fast. It stops when something needs you.'; if (sim.allHome() && sim.isNight()) return ['Skip to morning', () => app.toDawn(), sim.whyNotDawn(), title];
+    const out = s.boats.filter(b => b.nav.st !== 'berth').sort((a, b) => sim._readyAt(a) - sim._readyAt(b))[0], busy = s.boats.find(b => b.busy), left = this.lead.left(), text = out ? s.boats.length < 2 ? 'Skip until she is back' : `Skip until ${out.name} is in port` : sim.wx().state === 'storm' ? 'Skip until the storm is over' : busy ? `Skip until ${busy.name} is ready` : 'Skip ahead';
+    return left < 30 ? null : [text, () => app.ahead(), sim.whyNotAhead(), title];
+  }
   guideGo(id) {
     const { sim, app } = this, first = sim.boat(this.lead.want) || sim.s.boats[0]; if (this.lead.want) return [`Show ${first.name}`, () => { this.closeDrawer(false); app.visit({ kind: 'boat', id: first.id }); }];
     if (id === 'send' || id === 'care') return first && (app.selection?.id !== first.id) ? [`Show ${first.name}`, () => { this.closeDrawer(false); app.visit({ kind: 'boat', id: first.id }); }] : null;
-    if (id === 'income') return first ? [app.following ? 'Stop following' : `Follow ${first.name}`, () => { if (app.selection?.id !== first.id) app.select({ kind: 'boat', id: first.id }); app.toggleFollow(); }] : null;
     if (id === 'fuel') return ['Open Build', () => this.build('buildings')]; if (id === 'second') return sim.guideShort() > 0 && first ? app.selection?.id !== first.id && [`Show ${first.name}`, () => { this.closeDrawer(false); app.visit({ kind: 'boat', id: first.id }); }] : ['Open boats', () => this.build('boats')]; if (id === 'contract') return ['Open Requests', () => this.openDrawer('contracts')];
     return null;
   }
@@ -464,6 +485,7 @@ export class UI {
     if (this.openAlert && !ids.has(this.openAlert)) this.openAlert = null;
     if (!this.openAlert && cards.length && this.openAlert !== '') this.openAlert = cards[0].id;
     const max = this.small ? 1 : 4, hide = !this.moreAlerts && order.length > max, first = [...order].sort((a, b) => !!ids.get(b).card - !!ids.get(a).card).slice(0, this.small ? 1 : max - 1), show = hide ? order.filter(i => first.includes(i)) : order;
+    for (const n of this.notices) n.hid = !show.includes(n.id);                                      // a first word behind a card waits until it can be read
     const sheet = this.tall && !!this.app.selection && !this.short;                                  // the panel leaves room for the title only
     return [show.map(id => { const a = ids.get(id); return a.card ? this.cardView(a.card, !sheet) : this.noticeView(a.n); }),
       (hide || (this.moreAlerts && order.length > max)) && this.btn(hide ? `${order.length - show.length} more` : 'Show fewer', () => { this.moreAlerts = !this.moreAlerts; }, { key: 'more', cls: 'more', expanded: this.moreAlerts })];
@@ -979,13 +1001,13 @@ export class UI {
       g.fillStyle = bad ? '#a93226' : own ? '#14303f' : '#f4eddc'; g.fill(); g.strokeStyle = own ? '#f4eddc' : '#14303f'; g.lineWidth = 1.5; g.stroke(); g.restore();
       spots.push([x - r, y - r, x + r, y + r]); if (own || hot) names.push({ m, x, y, r, bad, must: on || bad || hot });
     }
+    if (!hands) spots.push(this.chartText(g, `Your harbor: ${port.boat ? many(port.boat, 'boat') : 'no boats'}${port.guest ? ` and ${many(port.guest, 'guest')}` : ''} in port`, ...this.chartXY(20, -52), '#14303f', 'center', true));
     // Names last, where there is room for them; a boat that needs you always gets hers.
     for (const n of names.sort((a, b) => b.must - a.must)) {
       const t = n.bad ? `${n.m.name}: help` : n.m.name, hf = this.chartWidth(g, t) / 2 + 3, d = n.r + 11, W = w, at = [[n.x, n.y - d], [n.x, n.y + d], [n.x + n.r + 4 + hf, n.y], [n.x - n.r - 4 - hf, n.y]].map(([x, y]) => [x, y, [x - hf, y - 8, x + hf, y + 8]]);
       const free = at.find(([, , b]) => b[0] > 0 && b[2] < W && b[1] > 0 && b[3] < hh && !spots.some(o => o[0] < b[2] && o[2] > b[0] && o[1] < b[3] && o[3] > b[1])) || (n.must && at[0]); if (!free) continue;
       this.chartText(g, t, free[0], free[1], n.bad ? '#a93226' : '#14303f', 'center', true); spots.push(free[2]);
     }
-    if (!hands) this.chartText(g, `Your harbor: ${port.boat ? many(port.boat, 'boat') : 'no boats'}${port.guest ? ` and ${many(port.guest, 'guest')}` : ''} in port`, ...this.chartXY(20, -52), '#14303f', 'center', true);
   }
   // Out and home, only for what is under the pointer or selected.
   chartLanes(g) {
@@ -1175,9 +1197,11 @@ export class UI {
           h('div', { class: 'row' }, app.playing && this.btn('Copy as text', () => this.exportSave(), { key: 'x' }), this.btn('Load this text', () => this.loadSave(T.data), { key: 'i' })))),
       app.playing && h('section', { key: 'over' }, h('h3', null, 'Start over'), h('p', null, 'Your harbor is put aside. You find it on the title screen as "Other harbor".'), h('label', { class: 'field' }, h('span', null, 'Type HARBOR to confirm'), h('input', { type: 'text', autocomplete: 'off', value: T.sure, oninput: e => { T.sure = e.target.value; this.dirty = true; } })),
         this.btn('Start over', () => { T.sure = ''; this.dialog({ name: 'fresh' }); }, { cls: 'danger', why: T.sure.trim().toUpperCase() === 'HARBOR' ? '' : 'Type HARBOR in the field first.' }))],
-      keys: () => h('section', { key: 'keys' }, this.finger && h('dl', { class: 'gestures', key: 'fingers' }, FINGERS.map(([k, t]) => [h('dt', { key: k }, k), h('dd', { key: `${k}t` }, t)])), !(this.finger && this.small) && [h('dl', { class: 'keys', key: 'list' }, KEYS.map(([k, t]) => [h('dt', { key: k }, k), h('dd', { key: `${k}t` }, t)])), h('h3', null, 'Mouse'), h('p', null, 'Drag turns, right-drag moves, the wheel zooms, a double click goes there. With a boat selected, right-click a place to send her.')]),
+      // Everything the guide teaches, to read again: what this harbor has already come to, one line for each group.
+      help: () => [h('section', { key: 'help', class: 'help' }, C.HELP_PAGES.map(([name, list]) => { const L = list.filter(t => (t[3] || 1) <= sim.s.tier); return h('div', { key: name }, this.foldLine(`help-${name}`, name, h('dl', { class: 'help-l', key: 'l' }, L.map(([id, title, text]) => [h('dt', { key: id }, title, app.playing && !sim.s.hands && !app.wheel?.on && SHOW[id] && this.btn('Show me', () => { while (this.dialogs.length) this.closeDialog(); this.show(id); }, { key: 'show', cls: 'small', label: `Show me: ${title}` })), h('dd', { key: `${id}t` }, text)])))); })),
+        h('section', { key: 'keys' }, h('h3', null, this.finger ? 'Fingers' : 'Keys'), this.finger && h('dl', { class: 'gestures', key: 'fingers' }, FINGERS.map(([k, t]) => [h('dt', { key: k }, k), h('dd', { key: `${k}t` }, t)])), !(this.finger && this.small) && [h('dl', { class: 'keys', key: 'list' }, KEYS.map(([k, t]) => [h('dt', { key: k }, k), h('dd', { key: `${k}t` }, t)])), h('h3', null, 'Mouse'), h('p', null, 'Drag turns, right-drag moves, the wheel zooms, a double click goes there. With a boat selected, right-click a place to send her.')])],
     };
-    const tabs = h('div', { class: 's-tabs', key: 'tabs' }, this.switcher('Group', [['picture', this.small ? 'Picture' : 'Picture and sound'], ['play', 'Play'], ['save', 'Save'], ['keys', this.finger ? 'Fingers' : 'Keys']], this.setTab, k => { this.setTab = k; }));
+    const tabs = h('div', { class: 's-tabs', key: 'tabs' }, this.switcher('Group', [['picture', this.small ? 'Picture' : 'Picture and sound'], ['play', 'Play'], ['save', 'Save'], ['help', 'Help']], this.setTab, k => { this.setTab = k; }));
     const end = h('div', { class: 'row s-end', key: 'end' }, !this.small && h('button', { class: 'main', onclick: () => this.closeDialog() }, 'Close'), app.playing && this.btn('Photo mode', () => { this.closeDialog(); app.togglePhoto(); }, { key: 'photo' }), app.playing && this.btn('Save and leave', () => { app.save(); location.reload(); }, { key: 'leave', title: 'Save and go to the title screen' }));
     // On a phone the page takes the whole screen: the tabs stand beside the title, and the buttons at the end of the page.
     if (this.small) return [this.head('Settings', () => this.closeDialog(), tabs), h('div', { class: `set-body p-${this.setTab}`, key: this.setTab }, pages[this.setTab](), app.playing && end)];

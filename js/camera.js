@@ -22,6 +22,7 @@ export class CameraRig {
     this.groundHeight = null;      // (x, z) => metres, set once the world exists
     this.invert = false; this.reduced = false; this.enabled = true; this.idle = false;
     this.dragged = false;          // true when the last press moved the camera, so it was not a click
+    this.moves = 0;                // grows while the player moves the view, for the guide
     this.onFollowEnd = null;       // called when the player's own input ends following or riding
     this.w = 1; this.h = 1; this.inset = { x: 0, y: 0 }; this.insetGoal = { x: 0, y: 0 }; this.insetDrawn = ''; this.tall = false; this.atHome = true;
     this.glide = null; this.saved = null; this.low = null; this.getPoint = null; this.getPose = null;
@@ -78,7 +79,7 @@ export class CameraRig {
       if (Math.hypot(e.clientX - this.pressX, e.clientY - this.pressY) < (p.touch ? 10 : 5)) return;                      // a finger never stands quite still
       this.dragged = true; p.x = e.clientX; p.y = e.clientY; this.speed.t = e.timeStamp; return;
     }
-    const dx = e.clientX - p.x, dy = e.clientY - p.y; p.x = e.clientX; p.y = e.clientY;
+    const dx = e.clientX - p.x, dy = e.clientY - p.y; p.x = e.clientX; p.y = e.clientY; this.moves++;
     if (this.pointers.size >= 2) { if (this.two) this.both(); }
     else if (p.button === 2 || p.button === 1 || p.shift) this.pan(dx, dy);
     else if (p.touch && !this.getPoint && !this.getPose) {
@@ -96,7 +97,7 @@ export class CameraRig {
   }
   wheel(e) {
     if (!this.enabled) return;
-    const unit = e.deltaMode === 1 ? 30 : e.deltaMode === 2 ? 300 : 1;
+    const unit = e.deltaMode === 1 ? 30 : e.deltaMode === 2 ? 300 : 1; this.moves += 4;
     const f = Math.exp(clamp(e.deltaY * unit, -240, 240) * 0.0014);
     this.zoomBy(f, e.clientX, e.clientY);
   }
@@ -196,6 +197,7 @@ export class CameraRig {
   update(dt) {
     const g = this.goal, n = this.now, k = this.moveKeys;
     if (this.enabled) {
+      if (k.forward || k.right || k.turn || k.tilt || k.zoom) this.moves++;
       if (k.forward || k.right) { this.stop(); this.endFollow(); const v = (22 + g.dist * 0.75) * dt; this.shift(k.right * v, k.forward * v); }
       if (k.turn || k.tilt) this.turn(k.turn * 1.5 * dt * (this.invert ? -1 : 1), k.tilt * 0.9 * dt * (this.invert ? -1 : 1));
       if (k.zoom) this.zoomBy(Math.exp(k.zoom * 1.3 * dt));
