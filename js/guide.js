@@ -117,6 +117,9 @@ export class Guide {
   can(c) { return this.ui.sim.s.boats.some(b => c.kind === 'catch' ? b.type === 'fishing' : D.BOATS[b.type].routes.includes(c.route)) ? 1 : 0; }
   // Rough sea takes most of the pay of a long trip: then the job close by comes first.
   worth(c) { const { sim } = this.ui; return this.can(c) * (c.route ? sim._roughPay(c.route, sim.wx().state) : 1); }
+  // The line at the bottom: one press for fuel, repair and the next trip.
+  again() { const { ui } = this, b = ui.sim.waiting()[0]; return b ? this.line() || this.shut() : null; }
+  line() { const { ui } = this, el = ui.$chip.querySelector('.turn .main'); return free(el) && this.seen(el) ? { el, id: `turn-${ui.turn.id}` } : null; }
   second() {
     const { ui } = this, { sim } = ui; if (sim.guideShort() > 0) return this.earn();
     const best = Object.keys(D.BOATS).filter(t => !ui.later(D.BOATS[t].tier) && !sim.whyNotBuyBoat(t)).map(t => ({ t, day: sim.estimate(t).perDay || 0 })).sort((a, b) => b.day - a.day)[0];
@@ -127,7 +130,7 @@ export class Guide {
   /* ---------- pieces ---------- */
   // Keep the boats earning: the first one that can leave.
   earn(route = null) {
-    const { sim } = this.ui, L = sim.s.boats.filter(b => b.nav.st === 'berth' && !b.busy && !b.trip && !b.order.repeat), b = L.find(b => !b.mine) || L[0]; if (!b) return null;
+    const T = this.line(); if (T) return T; const { sim } = this.ui, L = sim.s.boats.filter(b => b.nav.st === 'berth' && !b.busy && !b.trip && !b.order.repeat), b = L.find(b => !b.mine) || L[0]; if (!b) return null;
     if (b.mine) { if (this.ui.app.selection?.id !== b.id) return this.boat(b); const k = this.suits(b), item = k && byKey(this.ui.$inspector, k.id), el = item && [...item.querySelectorAll('button')].find(free), wheel = !k && [...this.ui.$inspector.querySelectorAll('.route button')].find(b => b.__key === 'button send' && free(b)); return el ? this.panel({ el, card: item, id: `hire-${b.id}`, say: k.fits ? 'A strong side that suits this boat' : 'A skipper sails her for you' }) : wheel ? this.panel({ el: wheel, id: `wheel-${b.id}`, say: 'Until you can pay a skipper, you steer' }) : null; }
     return this.sail(b, false, route);
   }

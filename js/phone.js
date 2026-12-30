@@ -34,7 +34,7 @@ export class Phone {
   }
 
   /* ---------- a game begins ---------- */
-  begin() { if (!this.on) return; if (this.canFull && !this.isFull && this.app.settings.full && this.app.ui.small) this.full(true); else this.turn(); this.guard(); this.wakeful(); const G = this.app.sim.s.guide; if (!this.app.sim.s.hands && (G.off || G.step > 7)) this.tip(); }
+  begin() { if (!this.on) return; if (this.canFull && !this.isFull && this.app.settings.full && this.app.ui.small) this.full(true); else this.turn(); this.guard(); this.wakeful(); const G = this.app.sim.s.guide; if (!this.app.sim.s.hands && (G.off || G.step > 8)) this.tip(); }
   // Said once.
   tip() {
     const { ui } = this.app; if (!this.on || ui.stored('harbor-fingers')) return; try { this.app.storage?.setItem('harbor-fingers', '1'); } catch { /* then it is said again */ }

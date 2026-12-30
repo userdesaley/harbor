@@ -103,6 +103,7 @@ export const GUIDE = [
   { id: 'care',     text: 'Boats need care. Open Sandpiper, then refuel and repair her.' },
   { id: 'guest',    text: 'A sailboat asks for a berth. Give your answer on her card.' },
   { id: 'contract', text: 'Open Contracts and take one job.' },
+  { id: 'again',    text: 'One press gets a boat ready and sends her again.' },
   { id: 'second',   text: 'Buy a second boat. She will sail in from the sea.' },
   { id: 'trouble',  text: 'Let your boats work. When one needs help, a red card asks what to do.' },
 ];

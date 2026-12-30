@@ -48,7 +48,7 @@ You start with $60, an $8,000 debt, reputation 10 and the boat Sandpiper at 35% 
 - If you miss the bank's date, you get three more days.
 - After Nell is hired, the town gives you $2,500, the remaining $7,000 of debt becomes a loan of $350 a day for 20 days, and steering ends for good. Nell has filled the tank.
 - The beginning can be skipped. You then start with $6,000, reputation 20 and no debt.
-- Eight short guided steps then teach the management game: send a boat, build the fuel station, get paid, look after her, welcome a guest, take a job, buy a second boat, help a boat that broke down. After the sixth the harbor authority pays $3,000.
+- Nine short guided steps then teach the management game: send a boat, build the fuel station, get paid, look after her, welcome a guest, take a job, get her ready and send her again with one press, buy a second boat, help a boat that broke down. After the sixth the harbor authority pays $3,000.
 
 ### What is taught, and when
 
@@ -57,7 +57,7 @@ Nothing in the guide holds anybody up. A step asks for one press at a time, and 
 | When | What |
 |---|---|
 | The beginning, 8 steps | Steering, hits, docking, fuel, repair, debt, hiring a skipper |
-| The guide, 8 steps | Trips and good trips, pay, buildings and plots, fuel and repair, guests, contracts, a second boat, breakdowns |
+| The guide, 9 steps | Trips and good trips, pay, buildings and plots, fuel and repair, guests, contracts, "Refuel and send", a second boat, breakdowns |
 | While the first boats are out | Following a boat, the speed of the clock, the map, looking around, the weather and the Today page, the goals |
 | After the guide, one line from Tomas | How good trips grow back, storms, rough sea, what is paid at 06:00, stars, choosing a skipper, fish, friends |
 | Stage 2, one line each | Guests outside, clients, Vivian, a second dock, the office, Repeat, buildings in front of a dock, reputation, service contracts, the clean sea, refits |

@@ -24,7 +24,7 @@ for (let seed = 1; seed <= n; seed++) {
     for (const c of [...s().cards]) for (const o of [0, 1, 2]) if (c.options[o] && !sim.whyNotAnswer(c.id, o)) { sim.answer(c.id, o); break; }
     const K = s().contracts; if (!K.active.length && K.offers.length) for (const c of [...K.offers]) if (!sim.whyNotAcceptContract(c.id) && !K.active.length) sim.acceptContract(c.id); for (const c of K.active) if (!sim.whyNotWorkContract(c.id)) sim.workContract(c.id);
     for (const x of s().boats) { if (x.mine) { const k = s().crew.find(k => !sim.whyNotHire(x.id, k.id)); if (k) sim.hire(x.id, k.id); } if (!sim.whyNotRefuel(x.id)) sim.refuel(x.id); else if (x.condition < 90 && !sim.whyNotRepair(x.id)) sim.repair(x.id); else for (const r of D.BOATS[x.type].routes) if (!sim.whyNotSend(x.id, r)) { sim.send(x.id, r); break; } }
-    if (s().guide.step > 5 && s().boats.length < 2) for (const t of seed % 3 ? ['motorboat'] : ['fishing', 'motorboat']) if (s().boats.length < 2 && !sim.whyNotBuyBoat(t)) sim.buyBoat(t); sim.advance(30);
+    if (s().guide.step > 6 && s().boats.length < 2) for (const t of seed % 3 ? ['motorboat'] : ['fishing', 'motorboat']) if (s().boats.length < 2 && !sim.whyNotBuyBoat(t)) sim.buyBoat(t); sim.advance(30);
   }
   if (over === null) { fail(`${seed} never ends: step ${s().guide.step}, day ${sim.day()}`); continue; }
   const text = sim.exportText(); if (new Sim({}).importText(text)) fail(`${seed} the save is refused`); if (s().weather[0].state !== 'calm') fail('bad weather at the end'); sim.advance(6 * 1440); if (s().weather.concat(s().log.filter(l => /storm|Rough|rough/.test(l.text))).some(b => b.state && b.state !== 'calm' || b.text)) storms++;
