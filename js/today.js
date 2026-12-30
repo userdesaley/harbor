@@ -89,7 +89,7 @@ function meaning(sim, T, list) {
   const span = w => w.from <= now ? `until ${clock(w.to)}` : day(w.from) === 1 && w.from % DAY === 0 && w.to - w.from >= DAY ? 'all day tomorrow' : day(w.from) === 1 && day(w.to) === 1 && w.from % DAY ? `tomorrow from ${at(w.from)} to ${at(w.to)}` : `from ${clock(w.from)} to ${clock(w.to)}`;
   const pay = r => sim._roughPay(r.route, 'rough'), own = r => D.ROUTES[r.route].lots || T.sea.some(q => q !== r && q.place === r.place), pays = [...new Set(T.sea.map(pay))].filter(k => k !== 1).sort((a, b) => a - b);
   const rough = pays.flatMap(k => { const l = T.sea.filter(r => pay(r) === k), far = l.filter(r => !own(r)).map(r => r.place), jobs = l.filter(own).map(r => lower(r.label)); return [far.length && `trips to ${listed(far)} pay ${pct(k)}`, jobs.length && `${listed(jobs)} ${jobs.length > 1 ? 'pay' : 'pays'} ${pct(k)}`]; }).filter(Boolean);
-  const out = [S && `Storm ${span(S)}: ${light ? 'passenger boats stay in port. The harbor light brings the others home safely.' : `passenger boats and boats on Repeat wait in port. A boat it catches at sea gets ${pct(D.STORM.pay)} of her pay and is badly worn.`}`,
+  const out = [S && `Storm ${span(S)}: ${light ? 'passenger boats stay in port. The harbor light brings the others home safely.' : `passenger boats and boats on Repeat wait in port. Fishing boats may work: fish pays ${pct(D.STORM.fish)}, but one boat in three comes home damaged.`}`,
     R && `Rough sea ${span(R)}: ${rough.length ? listed(rough) : 'your trips pay as always'}.`, F && `Fog ${span(F)}: every trip takes longer.`].filter(Boolean);
   return out.length ? out.join(' ') : 'Calm all day: far trips pay in full, and nothing holds your boats back.';
 }

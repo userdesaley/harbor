@@ -139,18 +139,19 @@ Big trips are private charters, island crossings and freight runs.
 |---|---|---|
 | Calm | 47% | none |
 | Rough | 32% | double wear, more breakdowns, and different pay far out |
-| Storm | 15% | triple wear, passenger boats stay in port, boats at sea are caught |
+| Storm | 15% | triple wear, most breakdowns, passenger boats stay in port, fishing boats work at a risk, others at sea are caught |
 | Fog | 6% | trips take about 30% longer, more breakdowns |
 
 - **Rough sea, far trips only:** passenger trips pay 30%, salvage and ocean freight 60%, deep-sea fishing **260%**.
-- **Storm:** a boat caught at sea keeps 25% of her pay and loses 40% condition.
+- **By stage:** rough sea comes from stage 3 on, storms from stage 4 on (`SKY`). Before that these days are calm, so the shares above hold from stage 4.
+- **Storm, fishing boats:** they work on and fish pays **130%**, near and far. One boat in three is damaged: 15 to 30% condition, and 20 to 50% of a catch on board is lost.
+- **Storm, all other boats:** a boat caught at sea keeps 25% of her pay and loses 40% condition.
 - Boats on Repeat stay in port if a certain storm would catch them. Boats at sea can be recalled.
 - The forecast is certain until the next 06:00, or for 12 hours if that is longer. Beyond that a management office shows forecasts marked "maybe", which are right about 80% of the time.
-- There is no storm in the first two days.
 
 ## 8. Condition, breakdowns and skippers
 
-- Breakdown risk per trip is 1% in calm weather, 5% in fog and 8% in rough sea or storm. Each point of condition below 60% adds 1 percentage point. There are none in the first two days, and none by chance while the guide runs.
+- Breakdown risk per trip is 1% in calm weather, 5% in fog, 8% in rough sea and 12% in a storm. Each point of condition below 60% adds 1 percentage point. There are none in the first two days, and none by chance while the guide runs.
 - After a breakdown you choose: your own tug (free, full pay), a hired tug (4% of the boat's price, at least $250, full pay) or limping home (half pay, reputation -2). You can set a standing answer.
 - The tug that helps can be seen, a hired one too: she comes to the boat, takes her on a rope and leads her in at 65% of the usual speed. Your own tug is free again when that boat is home. At the wheel the tug fetches you as well; you may skip the way to the dock.
 - A trip carries a warning only when the boat cannot sail: she needs fuel (empty tank) or a repair (condition below 15%). Before that, fuel and condition are only marked as low.

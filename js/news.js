@@ -41,8 +41,8 @@ export function news(ui) {
   on('tip', e => ui.tell({ text: e.text, kind: 'tip', key: `tip-${e.key}`, go: () => ui.show(e.key) }, 3));
   on('weather', e => {
     if (e.soon && app.guided) app.endSkip();
-    if (e.soon) ui.notice({ key: 'storm', kind: 'bad', text: `A storm comes at ${at(sim.stormAhead()?.from ?? sim.s.now + 180)}. It catches every boat that is still out: she keeps ${pct(D.STORM.pay)} of her pay.`, act: ['Recall all boats', () => { const why = sim.whyNotRecallAll(); if (why) ui.refuse(why); else sim.recallAll(); }], go: () => ui.weather() });
-    else if (e.state === 'storm') ui.notice({ key: 'storm', kind: 'bad', text: 'The storm is here. Passenger boats stay in port.', act: null, go: () => ui.weather() });
+    if (e.soon) ui.notice({ key: 'storm', kind: 'bad', text: `A storm comes at ${at(sim.stormAhead()?.from ?? sim.s.now + 180)}. ${sim._shy().length ? `A boat it catches at sea keeps ${pct(D.STORM.pay)} of her pay. Fishing boats` : 'Fishing boats'} go on working, at a risk.`, act: sim._shy().length ? ['Recall the others', () => sim.recallShy()] : undefined, go: () => ui.weather() });
+    else if (e.state === 'storm') ui.notice({ key: 'storm', kind: 'bad', text: 'The storm is here. Passenger boats stay in port. Fishing boats may go out, at a risk.', act: null, go: () => ui.weather() });
     else ui.unsay('storm');
   });
 

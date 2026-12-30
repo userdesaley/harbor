@@ -55,7 +55,11 @@ export const CALL = { tier: 2, every: 4, open: 34, pay: [0.4, 0.8, 1.3, 2], rep:
 export const SEA = { max: 2, thin: 0.5, back: 0.8, more: 0.1, gift: 2, use: 0.85 };   // a place holds at most max x grow; pay when no good trip is left; the share of grow that comes back to an empty place, and how much more for every good trip that is left; what one guest adds; share of the good trips a harbor really uses
 export const BUSY = { pay: 1.5, days: 2, rest: 2, tier: 2 };           // a busy place: pay of every trip there, how many days it lasts, the days of rest after it, from which stage on. It is named the morning before
 export const ROUGH = { pax: 0.3, fish: 2.6, freight: 0.6 };            // pay on far routes in rough sea
-export const STORM = { pay: 0.25, wear: 40 };            // a boat caught at sea by a storm
+// From which stage on the sea gets rough and storms come. Before that it is calm, with a cloud or some fog.
+export const SKY = { rough: 3, storm: 4 };
+export const STORM = { pay: 0.25, wear: 40,             // a boat caught at sea by a storm
+  // Fishing boats work through it. Few others go out, so fish pays more, but one boat in three is damaged: condition she loses, and the share of a catch on board that goes over the side.
+  fish: 1.3, hurt: 1 / 3, hull: [15, 30], loss: [0.2, 0.5] };
 export const FISH = { base: 90, min: 0.7, max: 1.3, drift: 0.12 };
 
 export const DOCKS = {                                  // ids match layout.js

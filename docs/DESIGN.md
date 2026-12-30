@@ -33,8 +33,9 @@ Escape closes an open guest card first, then the page.
 ## Weather
 
 - Four kinds: calm, rough, storm, fog. "Maybe" means the forecast can be wrong. How far it reaches depends on the management office.
+- Rough sea and storms wait for stages 3 and 4 (`SKY`), so a new harbor learns its boats first.
 - Rough sea changes the pay on far trips: passengers and freight pay less, deep-sea fishing pays more (`ROUGH`).
-- A storm keeps passenger boats in port and catches every boat at sea: she brings home a part of her pay and is badly worn (`STORM`). Boats on Repeat do not leave when a sure storm would catch them. A boat out at sea can be recalled.
+- A storm keeps passenger boats in port and catches the others at sea: they bring home a part of their pay and are badly worn (`STORM`). Fishing boats work through it for more pay than usual, and one in three is damaged: a choice, not a fine. Boats on Repeat do not leave when a sure storm would catch them. A boat out at sea can be recalled.
 - A hull refit, a skipper with a storm hand or the harbor light protect a boat from storms. With the light, rough sea also costs passenger trips and freight only half as much.
 - Fog makes every trip longer.
 

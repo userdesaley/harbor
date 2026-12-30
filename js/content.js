@@ -11,7 +11,7 @@ const money = n => (n < 0 ? '-$' : '$') + String(Math.round(Math.abs(n))).replac
 export const WEATHER = {
   calm:  { label: 'Calm',  share: 0.47, wear: 1, risk: 0.01 },
   rough: { label: 'Rough', share: 0.32, wear: 2, risk: 0.08 },
-  storm: { label: 'Storm', share: 0.15, wear: 3, risk: 0.08 },
+  storm: { label: 'Storm', share: 0.15, wear: 3, risk: 0.12 },
   fog:   { label: 'Fog',   share: 0.06, wear: 1, risk: 0.05 },
 };
 export const TRAITS = {
@@ -141,7 +141,7 @@ export const CALLS = {
 };
 export const INTROS = {
   sea:    { who: 'tomas', text: 'The yellow dots are good trips, and every trip uses one up. The more you leave in a place, the more come back in the morning.' },
-  storm:  { who: 'tomas', text: sim => `A storm comes at ${sim.at(sim.stormAhead().from)}. Whoever is still at sea brings home only ${Math.round(STORM.pay * 100)}% of the money and a bent hull.` },
+  storm:  { who: 'tomas', text: sim => `A storm comes at ${sim.at(sim.stormAhead().from)}. Everybody goes home, only the fishing boats may stay. They are paid well for it, and one in three comes back damaged.` },
   guests: { who: 'tomas', text: 'Boats have started to ask for a berth, and we may take one a day. They lie outside the breakwater. Press one, and choose a berth for her.' },
   name:   { who: 'tomas', text: `People speak well of us. Every ${GUESTS.fame} points of reputation bring one more boat that asks for a berth.` },
   stars:  { who: 'tomas', text: 'A contract done in time gives us a better name, those are the stars. One that is late costs stars, and with fewer stars fewer guests come and they pay less.' },
@@ -200,8 +200,8 @@ export const HELP_PAGES = [
   ]],
   ['Weather', [
     ['weather', 'The forecast', 'Press the weather at the top. What it says until the next morning is certain.'],
-    ['rough',   'Rough sea and fog', `In rough sea boats wear twice as fast. On long trips passengers pay only ${pc(ROUGH.pax)}, but fish from the deep brings ${pc(ROUGH.fish)}. In fog everything takes longer.`],
-    ['storm',   'Storms', `Passenger boats stay in port. A boat that is caught at sea brings home only ${pc(STORM.pay)} of her pay, so recall her in time.`],
+    ['rough',   'Rough sea and fog', `In rough sea boats wear twice as fast. On long trips passengers pay only ${pc(ROUGH.pax)}, but fish from the deep brings ${pc(ROUGH.fish)}. It is more dangerous too: more breakdowns and more damage. In fog everything takes longer.`],
+    ['storm',   'Storms', `Passenger boats stay in port. Fishing boats may work: fish pays ${pc(STORM.fish)}, but one boat in three comes home damaged. Any other boat that is caught at sea brings home only ${pc(STORM.pay)} of her pay.`],
   ]],
   ['The town', [
     ['people',  'Friends', 'People have stories. Hear them now or put them off. After four chapters somebody is a friend, and a friend helps the harbor for good.'],

@@ -45,8 +45,8 @@ const COSTS = { wages: 'wages', upkeep: 'upkeep', fuel: 'fuel', repair: 'repairs
 const sum = o => { let n = 0; for (const k in o) n += o[k] || 0; return n; };
 const UNLOCKS = {
   2: ['Guests ask for a berth every morning, and you may welcome one', 'Small docks 2 and 3, management office and restaurant', 'Vivian of Blackwater Marine, who wants your good trips'],
-  3: ['Large docks and the first deep quay', 'Service tug, yacht and ferry', 'Warehouse, passenger terminal and one special building', 'Second building levels, and an investment on Gull Island', 'Weekly wishes of the town, one to choose'],
-  4: [`${D.GUESTS.picks[4]} guests a day`, 'Deep quay 2, cargo ships, coastal and ocean freight', 'Third building levels', 'A partnership with Port Verran'],
+  3: ['Large docks and the first deep quay', 'Service tug, yacht and ferry', 'Warehouse, passenger terminal and one special building', 'Second building levels, and an investment on Gull Island', 'Rough sea on some days: far fishing pays most then', 'Weekly wishes of the town, one to choose'],
+  4: [`${D.GUESTS.picks[4]} guests a day`, 'Deep quay 2, cargo ships, coastal and ocean freight', 'Third building levels', 'Storms: only fishing boats go out, at a risk', 'A partnership with Port Verran'],
   5: ['Deep quay 3', 'Buying out Blackwater Marine', 'The Grand Harbor, in four stages'],
 };
 const KEYS = [['Space', 'pause'], ['1 2 3', 'speed'], ['Y', 'Today'], ['B F C G M N L', 'open panels'], ['Tab', 'next alert'], ['W A S D, arrows', 'move'], ['Q E', 'turn'], ['R T', 'tilt'], ['+ -', 'zoom'], ['H', 'whole harbor'], ['O', 'from above'], ['V', 'follow the boat'], ['P', 'photo mode'], ['F3', 'performance'], ['Esc', 'close']];
@@ -62,7 +62,7 @@ const WAITS = { storm: 'Storm: in port', night: 'Waits for 06:00', empty: 'No go
 const BRIEF = { 'Waiting for the workshop': 'Waits for repair', 'Waiting to come in': 'Waits outside', 'Waiting to leave': 'Waits to leave', 'You are at the wheel': 'You steer her' };
 const SHORT = { bay: 'Bay', isle: 'Lighthouse', shoal: 'Inshore', deep: 'Deep sea', cove: 'Charter', gull: 'Island', coast: 'Coast', ocean: 'Ocean', salvage: 'Salvage' };
 const LATER = /^\+|^For your|^Promised|free trip/;                              // notes that still hold for the next trip of a boat that is out
-const GOOD = /^\+|^For your|^Counts|^Home before|^It goes on/, BAD = /^She needs|catches|half pay|not be back|breakdown|place of your guard|: [1-9]0%/;
+const GOOD = /^\+|^For your|^Counts|^Home before|^It goes on|: [1-9]\d0%/, BAD = /^She needs|is damaged|catches|half pay|not be back|breakdown|place of your guard|: [1-9]0%/;
 const $ = id => document.getElementById(id);
 const MAX_TAGS = 12, FLOATS = 4, CARD_OPEN = 25;
 
@@ -592,6 +592,7 @@ export class UI {
   // What a storm does to a boat that is out now.
   stormText(b) {
     const { sim } = this, t = b.trip, w = sim.stormAhead(); if (b.nav.st === 'berth' || !t) return '';
+    if (!t.guard && sim._braves(t.route) && !sim._immune(b)) return t.caught ? 'She works through the storm.' : w && !t.trouble && sim._readyAt(b) - D.BOATS[b.type].turn >= w.from ? `The storm at ${sim.at(w.from)} finds her at work. She is paid in full, but one boat in three is damaged.` : '';
     if (t.caught) return `The storm has caught her. She brings home ${pct(D.STORM.pay)} of her pay.`; if (!w || t.trouble || sim._immune(b)) return '';
     const home = sim._readyAt(b) - D.BOATS[b.type].turn; return home < w.from - 360 ? '' : home < w.from ? `Home at about ${sim.at(home)}, before the storm at ${sim.at(w.from)}.` : `The storm at ${sim.at(w.from)} will catch her: she would bring home ${pct(D.STORM.pay)} of her pay.${sim.whyNotRecall(b.id) ? '' : ' Recall brings her home now, for a small part of it.'}`;
   }
@@ -1028,7 +1029,7 @@ export class UI {
   weatherDrawer() {
     const { sim } = this, s = sim.s, list = sim.forecast();
     return [h('div', { class: 'sky', key: 'sky' }, list.map((b, i) => h('div', { class: `sky-b w-${b.state}`, key: `w${b.from}` }, icon(b.state), h('b', null, C.WEATHER[b.state].label), h('span', null, i === 0 && b.from <= s.now ? `until ${at(b.to)}` : `${dayOf(b.from) > sim.day() ? `day ${dayOf(b.from)}, ` : ''}from ${at(b.from)}`), h('span', null, b.sure === false ? 'not certain' : 'certain')))),
-      h('p', { key: 'p' }, 'In rough sea the boat rolls more. In a storm everybody stays in port.')];
+      h('p', { key: 'p' }, 'In rough sea the boat rolls more. In a storm only fishing boats go out.')];
   }
 
   /* ---------- chart ---------- */
