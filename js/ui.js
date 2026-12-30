@@ -235,7 +235,7 @@ export class UI {
     if (this.sim.s.hands && !['map', 'weather'].includes(name)) return this.toast('First the dock. The rest comes later.');
     if (this.app.placement) this.app.endPlacement();
     const a = document.activeElement; if (!this.drawer) this.opener = a && a.closest?.('.ui') && !a.closest('#drawer') ? a : null;
-    const fresh = this.drawer !== name; if (name === 'locals') { this.localTab = 'town'; this.find = null; } const turned = tab && tab !== this.askTab; if (tab) this.askTab = tab; if (fresh) { this.moneyDay = null; this.open.clear(); this.$drawer.scrollTop = 0; this.app.play('open'); }
+    const fresh = this.drawer !== name; if (name === 'locals') { this.localTab = 'town'; this.find = null; } const turned = tab && tab !== this.askTab; if (tab) this.askTab = tab; if (fresh) { this.moneyDay = null; this.open.clear(); this.pickFor = null; this.$drawer.scrollTop = 0; this.app.play('open'); }
     if (fresh) this.raised = false; this.drawer = name; this.confirm = null; this.chartKey = ''; this.chartOn = null;
     this.$drawer.setAttribute('aria-label', tr(DRAWER_TITLE[name]));
     this.held = null; this.render(); const body = this.$drawer.querySelector('.d-body'); if ((fresh || turned) && body) body.scrollTop = 0; this.$drawer.focus({ preventScroll: true });
@@ -925,28 +925,35 @@ export class UI {
     const cost = (kind, below) => s.boats.reduce((n, b) => n + ((kind === 'fuel' ? !sim.whyNotRefuel(b.id) : !sim.whyNotRepair(b.id) && b.condition < below) ? kind === 'fuel' ? sim.refuelCost(b.id) : sim.repairCost(b.id) : 0), 0);
     const bulk = [['Refuel all', cost('fuel'), sim.whyNotServiceAll('fuel'), () => sim.serviceAll('fuel')], ['Repair all below 60%', cost('repair', 60), sim.whyNotServiceAll('repair', 60), () => sim.serviceAll('repair', 60)], ['Recall all', 0, sim.whyNotRecallAll(), () => sim.recallAll()]];
     const empty = this.filter === 'all' ? sim.berths().filter(b => b.open && !b.boat) : [];
-    return [h('div', { class: 'row bulk', key: 'bulk' }, bulk.map(([t, c, w, fn]) => this.btn(`${t}${c ? ` ${usd(c)}` : ''}`, fn, { why: w, key: t, cls: 'small' })),
-        h('div', { class: 'field' }, h('span', null, 'After a breakdown'), this.switcher('After a breakdown', Object.entries(RESCUE).map(([k, o]) => [k, o[0]]), s.rescue, k => sim.setRescue(k), { titles: Object.fromEntries(Object.entries(RESCUE).map(([k, o]) => [k, o[1]])) }))),
-      list.length > 0 && h('div', { class: 'f-row f-top', key: 'top', 'aria-hidden': 'true' }, ['Boat', 'Doing', 'Fuel', 'Condition', 'Profit a day', 'Send, time left', 'Repeat'].map(t => h('span', null, t))),
-      list.map(b => {
-        const T = D.BOATS[b.type], st = sim.status(b.id), held = sim.held(b), G = sim.gauge(b), tank = G.fuel / D.tankOf(b), able = T.routes.filter(r => D.ROUTES[r].tier <= s.tier), wait = this.waitText(b);
-        const go = b.nav.st !== 'berth' ? this.btn('Recall', () => sim.recall(b.id), { key: 'rc', cls: 'small', why: sim.whyNotRecall(b.id) }) : st.key !== 'idle' && !['last', 'empty', 'black'].includes(held) ? null
-          : b.mine && !sim.steers(b) ? this.btn('Hire a skipper', () => app.visit({ kind: 'boat', id: b.id }), { key: 'hire', cls: 'small' })
-          : b.fuel >= 1 && b.condition >= 15 ? able.map(r => this.btn(SHORT[r], () => b.mine ? app.wheel?.take(b.id, r) : this.send(b.id, r), { key: r, cls: 'small', why: b.mine ? sim.whyNotSteer(b.id, r) : sim.whyNotSend(b.id, r), label: `${b.name}: ${lower(D.ROUTES[r].label)}`, title: `${D.ROUTES[r].label}, ${many(sim.free(r), 'good trip')} left` }))
-          : b.condition < 15 ? this.btn(`Repair ${usd(sim.repairCost(b.id))}`, () => sim.repair(b.id), { key: 'rp', cls: 'small', why: sim.whyNotRepair(b.id) }) : this.btn(`Refuel ${usd(sim.refuelCost(b.id))}`, () => sim.refuel(b.id), { key: 'rf', cls: 'small', why: sim.whyNotRefuel(b.id) });
-        return h('div', { class: `f-row${app.selection?.id === b.id ? ' on' : ''}`, key: b.id },
-          this.btn([h('b', null, b.name), h('span', null, T.label)], () => app.visit({ kind: 'boat', id: b.id }), { cls: 'f-name', key: 'n' }),
-          h('span', { class: `f-doing s-${st.key}`, key: 'd', title: wait || st.text }, WAITS[held] || BRIEF[st.text] || st.text, h('div', { class: 'track' }, h('i', { style: `width:${clamp((st.part || 0) * 100, 0, 100).toFixed(1)}%` }))),
-          h('span', { key: 'f', class: sim.fuelLow(b) ? 'neg' : '' }, h('span', { class: 'f-l' }, 'Fuel'), pct(tank)), h('span', { key: 'c', class: G.condition < 60 ? 'neg' : '' }, h('span', { class: 'f-l' }, 'Condition'), `${Math.round(G.condition)}%`), h('span', { key: 'p' }, h('span', { class: 'f-l' }, 'A day'), usd(day(b))), h('span', { key: 'go', class: 'f-go' }, go, st.left && !Array.isArray(go) ? h('small', { title: 'Time left', key: 'left' }, hm(st.left)) : !go && held === 'storm' && dry && h('small', { key: 'dry' }, `until ${sim.at(dry.to)}`)), this.orderPick(b, able));
-      }),
+    const can = bulk.filter(([, , w]) => !w), sea = s.boats.filter(b => b.nav.st !== 'berth').length, meter = (key, t, v, low, text = `${Math.round(v * 100)}%`) => h('div', { class: `b-m${low ? ' low' : ''}`, key }, h('span', null, t), h('b', null, text), h('i', { class: 'track' }, h('i', { style: `width:${clamp(v * 100, 0, 100).toFixed(0)}%` })));
+    return [h('div', { class: 'bulk', key: 'bulk' }, h('p', null, `${many(s.boats.length, 'boat')}, ${sea} at sea.`), can.map(([t, c, , fn]) => this.btn(`${t}${c ? ` ${usd(c)}` : ''}`, fn, { key: t, cls: 'small' }))),
+      h('div', { class: 'boats', key: 'boats' }, list.map(b => {
+        const T = D.BOATS[b.type], st = sim.status(b.id), held = sim.held(b), G = sim.gauge(b), able = T.routes.filter(r => D.ROUTES[r].tier <= s.tier), wait = this.waitText(b);
+        // What can be done with her now. A button that could not be pressed is left out, except for trips, which say why.
+        const go = b.nav.st !== 'berth' ? !sim.whyNotRecall(b.id) && this.btn('Recall', () => sim.recall(b.id), { key: 'rc' }) : st.key !== 'idle' && !['last', 'empty', 'black'].includes(held) ? null
+          : b.mine && !sim.steers(b) ? this.btn('Hire a skipper', () => app.visit({ kind: 'boat', id: b.id }), { key: 'hire', cls: 'main' })
+          : b.fuel >= 1 && b.condition >= 15 ? able.map(r => this.btn(SHORT[r], () => b.mine ? app.wheel?.take(b.id, r) : this.send(b.id, r), { key: r, cls: 'main', why: b.mine ? sim.whyNotSteer(b.id, r) : sim.whyNotSend(b.id, r), label: `${b.name}: ${lower(D.ROUTES[r].label)}`, title: `${D.ROUTES[r].label}, ${many(sim.free(r), 'good trip')} left` }))
+          : b.condition < 15 ? this.btn(`Repair ${usd(sim.repairCost(b.id))}`, () => sim.repair(b.id), { key: 'rp', cls: 'main', why: sim.whyNotRepair(b.id) }) : this.btn(`Refuel ${usd(sim.refuelCost(b.id))}`, () => sim.refuel(b.id), { key: 'rf', cls: 'main', why: sim.whyNotRefuel(b.id) });
+        const left = st.left ? hm(st.left) : held === 'storm' && dry ? `until ${sim.at(dry.to)}` : '', open = this.pickFor === b.id;
+        return h('article', { class: `boat s-${st.key}${app.selection?.id === b.id ? ' on' : ''}${open ? ' picking' : ''}`, key: b.id },
+          this.btn([h('b', null, b.name), h('span', null, T.label)], () => app.visit({ kind: 'boat', id: b.id }), { cls: 'b-name', key: 'n' }),
+          h('div', { class: 'b-doing', key: 'd', title: wait || st.text }, h('b', null, WAITS[held] || BRIEF[st.text] || st.text), left && h('span', null, left)), h('i', { class: 'track b-way', key: 'w' }, h('i', { style: `width:${clamp((st.part || 0) * 100, 0, 100).toFixed(1)}%` })),
+          h('div', { class: 'b-meters', key: 'm' }, meter('f', 'Fuel', G.fuel / D.tankOf(b), sim.fuelLow(b)), meter('c', 'Condition', G.condition / 100, G.condition < 60), h('div', { class: 'b-m', key: 'p' }, h('span', null, 'A day'), h('b', { class: day(b) < 0 ? 'neg' : '' }, usd(day(b))))),
+          h('div', { class: 'b-go', key: 'go' }, go, this.orderPick(b, open)), open && this.orderList(b, able));
+      })),
       !list.length && h('p', { key: 'none' }, s.boats.length ? 'No boats here right now.' : 'You have no boats. Buy one under Build.'),
-      empty.map(q => { const v = q.visitor && sim.visitor(q.visitor); return h('div', { class: 'f-row berth', key: q.id }, this.btn([h('b', null, place(q.id)), h('span', null, v ? 'Guest' : 'No boat')], () => app.visit(v ? { kind: 'visitor', id: v.id } : { kind: 'berth', id: q.id }), { cls: 'f-name', key: 'n' }), h('span', { key: 'd', class: 'f-doing' }, v ? `${v.name}${v.nav.st === 'berth' ? v.gift ? `. ${C.giftText(v.gift)}` : '' : ', on the way'}` : 'Free now')); })];
+      empty.length > 0 && h('h3', { key: 'h' }, 'Other berths'), empty.length > 0 && h('div', { class: 'berths', key: 'berths' }, empty.map(q => { const v = q.visitor && sim.visitor(q.visitor); return this.btn([h('b', null, v ? v.name : 'Free now'), h('span', null, place(q.id)), v && h('small', null, v.nav.st === 'berth' ? v.gift ? C.giftText(v.gift) : 'Guest' : 'Guest, on the way')], () => app.visit(v ? { kind: 'visitor', id: v.id } : { kind: 'berth', id: q.id }), { key: q.id, cls: v ? 'b-guest' : 'b-free' }); })),
+      h('div', { class: 'field b-rescue', key: 'rescue' }, h('span', null, 'After a breakdown'), this.switcher('After a breakdown', Object.entries(RESCUE).map(([k, o]) => [k, o[0]]), s.rescue, k => sim.setRescue(k), { titles: Object.fromEntries(Object.entries(RESCUE).map(([k, o]) => [k, o[1]])) }))];
   }
-  // The standing order of a boat, chosen in one place.
-  orderPick(b, able) {
-    const { sim } = this; if (b.mine) return h('span', { key: 'o', class: 'sub' }, sim.steers(b) ? 'You steer' : 'No skipper'); if (!sim.mayRepeat()) return h('span', { key: 'o', class: 'sub', title: sim.whyNotRepeat() }, 'By hand');
-    return h('select', { key: 'o', 'aria-label': `Repeat for ${b.name}`, value: this.repeats(b) || 'none', onchange: e => { const r = e.target.value, order = r === 'none' ? { repeat: false } : { route: r, repeat: true }, w = sim.whyNotSetOrder(b.id, order); if (w) this.refuse(w); else sim.setOrder(b.id, order); this.dirty = true; } },
-      h('option', { key: 'none', value: 'none' }, 'No'), able.map(r => h('option', { key: r, value: r }, SHORT[r])), able.length > 1 && h('option', { key: 'either', value: 'either' }, 'Either trip'));
+  // The trip a boat repeats by herself. A press opens the list of her trips inside her card.
+  orderPick(b, open) {
+    const { sim } = this; if (b.mine) return h('span', { key: 'o', class: 'b-hand' }, sim.steers(b) ? 'You steer' : 'No skipper'); if (!sim.mayRepeat()) return h('span', { key: 'o', class: 'b-hand', title: sim.whyNotRepeat() }, 'By hand'); const r = this.repeats(b);
+    return this.btn([icon('repeat'), h('span', null, !r ? 'Does not repeat' : r === 'either' ? 'Either trip' : SHORT[r]), icon(open ? 'up' : 'down', 'arrow')], () => { this.pickFor = open ? null : b.id; if (!open) setTimeout(() => { this.held = null; this.render(); this.$drawer.querySelector('.picking')?.scrollIntoView({ block: 'nearest', behavior: this.app.settings.reduce ? 'auto' : 'smooth' }); }, 0); }, { key: 'o', cls: `b-pick${r ? ' on' : ''}`, expanded: open, label: `Repeat for ${b.name}` });
+  }
+  orderList(b, able) {
+    const { sim } = this, now = this.repeats(b) || 'none', set = r => { const order = r === 'none' ? { repeat: false } : { route: r, repeat: true }, w = sim.whyNotSetOrder(b.id, order); if (w) return this.refuse(w); sim.setOrder(b.id, order); this.pickFor = null; this.app.play('click'); };
+    const line = (r, t, side) => h('button', { key: r, 'aria-pressed': String(now === r), onclick: () => { set(r); this.dirty = true; } }, icon(now === r ? 'good' : r === 'none' ? 'close' : 'repeat'), h('b', null, t), side && h('span', null, side));
+    return h('div', { class: 'b-list', key: 'list', role: 'group', 'aria-label': `Repeat for ${b.name}` }, able.map(r => { const n = sim.quote(b.id, r).net; return line(r, D.ROUTES[r].label, `about ${usd(Math.round((n[0] + n[1]) / 20) * 10)}`); }), able.length > 1 && line('either', 'Either trip', 'what is left'), line('none', 'Does not repeat'));
   }
 
   // Contracts you buy: the harbor refuels or repairs by itself until they run out.

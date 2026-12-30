@@ -44,9 +44,9 @@ export class Till {
   frame(dt) {
     const { ui } = this, { app } = ui; if (this.due.length) for (const d of this.due.splice(0)) this.launch(d);
     if (this.list.length) {
-      const to = this.money()?.getBoundingClientRect(), stop = app.photo || ui.dialogs.length || !to;
+      const to = this.money()?.getBoundingClientRect(), stop = app.photo || ui.dialogs.length || !to, page = ui.drawer && ui.$drawer.getBoundingClientRect();              // a page has opened over the boat
       for (const f of [...this.list]) {
-        if (stop) { this.land(f); continue; } f.t += dt; if (f.t < 0) continue; const rise = RISE + (f.big ? STAY : 0);
+        if (stop || f.t < (f.big ? RISE + STAY : RISE) && page && f.x > page.left && f.x < page.right && f.y > page.top - 20) { this.land(f); continue; } f.t += dt; if (f.t < 0) continue; const rise = RISE + (f.big ? STAY : 0);
         if (f.t < rise) {
           const p = app.fleet.pose(f.id); if (p?.vis && ui.project(p, 3)) { f.x = ui.sx; f.y = ui.sy; } const up = 26 + 26 * ease(clamp(f.t / RISE, 0, 1)), pop = f.t < 0.2 ? 0.5 + f.t * 3 : f.t < 0.32 ? 1.1 - (f.t - 0.2) * 0.83 : 1, half = f.el.offsetWidth / 2;
           f.px = clamp(f.x, half + 6, window.innerWidth - half - 6); f.py = Math.max(f.y - up, ui.$bar.offsetHeight + f.el.offsetHeight + 10); this.put(f, f.px, f.py, pop, Math.min(1, f.t / 0.12));

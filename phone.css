@@ -8,7 +8,6 @@
 html, body { overscroll-behavior: none; } body { touch-action: pan-x pan-y; -webkit-touch-callout: none; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 /* below 16 px an iPhone zooms the whole page when a field is touched */
 .touch input[type=text], .touch input[type=number], .touch select, .touch textarea, .touch .f-row select { font-size: max(16px, 1.5rem); }
-.f-l { display: none; }
 
 /* ---------- the bar at the top ---------- */
 /* not quite solid: with a solid bar over it some browsers leave out a strip of the picture at the bottom */
@@ -70,12 +69,6 @@ body.small.flat:not(.narrow):not(.map) #drawer { inset-inline: 16vw 0; box-shado
 .tall #drawer .p-head { flex-wrap: wrap; } .tall #drawer .p-head .seg { order: 3; flex: 1 0 calc(100% - 1rem); margin-inline-end: 1rem; padding-bottom: 0.4rem; } .tall #drawer .d-body { padding-bottom: 1.6rem; }
 .haste { margin-inline: calc(1.2rem + var(--ss)) calc(1.2rem + var(--se)); margin-top: 0.8rem; flex: none; justify-content: flex-start; text-align: start; }
 /* the fleet: one line for a boat where there is room for it, otherwise a card with three lines */
-.small .f-row { font-size: 1.35rem; } .flat .f-row:not(.berth) { grid-template-columns: minmax(11rem, 1.2fr) minmax(9rem, 1fr) 4.4rem 6rem 7.4rem 16.6rem 10.4rem; gap: 0.6rem; min-height: 4.8rem; } .flat .f-row.f-top { min-height: 2.6rem; }
-.tall .f-row.f-top { display: none; } .tall .f-row:not(.berth):not(.f-top) { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 0.5rem 0.8rem; padding: 0.7rem 1rem 0.9rem; margin-bottom: 0.8rem; border: 1px solid var(--line); border-radius: var(--r); background: #faf5e8; } .tall .f-row.on { box-shadow: inset 4px 0 var(--sea); }
-.tall .f-row:not(.berth) > .f-name { grid-column: 1 / 4; flex-direction: column; align-items: flex-start; gap: 0; padding: 0; font-size: 1.5rem; } .tall .f-row:not(.berth) > .f-doing { grid-column: 4 / 7; font-size: 1.35rem; } .tall .f-row:not(.berth) > .f-doing .track { height: 0.6rem; margin-top: 0.4rem; }
-.tall .f-row:not(.berth) > span:nth-child(n+3):nth-child(-n+5) { grid-column: span 2; text-align: start; } .tall .f-row:not(.berth) > .f-go { grid-column: 1 / 5; flex-wrap: wrap; } .tall .f-row:not(.berth) > .f-go button { flex: 1 1 auto; } .tall .f-row:not(.berth) > .f-go + * { grid-column: 5 / 7; } .tall .f-l { display: inline; margin-inline-end: 0.6rem; color: var(--ink-2); font-size: 1.25rem; }
-.small .bulk { gap: 0.6rem; } .tall .bulk > button { flex: 1 1 auto; } .tall .bulk .field { margin: 0; flex: 1 0 100%; } .tall .f-row.berth { grid-template-columns: minmax(15rem, 1fr) 1fr; min-height: 4.4rem; }
-.flat.narrow .f-row:not(.berth) { grid-template-columns: minmax(9rem, 1fr) minmax(8rem, 1fr) 3.6rem 4rem 14.4rem 9.4rem; } .flat.narrow .f-row:not(.berth) > span:nth-child(5) { display: none; } .flat .f-row:not(.berth) .f-name { flex-direction: column; align-items: flex-start; gap: 0; }
 /* cards and lists in the width there is */
 .small .cards { grid-template-columns: repeat(auto-fill, minmax(min(100%, 23rem), 1fr)); gap: 0.8rem; } .small .cards.one { grid-template-columns: 1fr; } .small .cards.jobs { grid-template-columns: repeat(auto-fill, minmax(min(100%, 30rem), 1fr)); } .small .cards.pick { grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr)); }
 .tall .two, .tall .d-money, .tall .people, .tall .g-grid, .tall .updown { grid-template-columns: minmax(0, 1fr); } .tall .brings ul { columns: 1; } .tall .d-money { gap: 1.4rem; } .small .g-grid .goal { min-height: 4.8rem; } .tall .log li { grid-template-columns: 8.6rem 1fr; }
