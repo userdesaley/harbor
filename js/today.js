@@ -2,7 +2,7 @@
 import * as D from './data.js';
 import { WEATHER, giftText, RIVAL_LEVELS } from './content.js';
 import { usd } from './sim.js';
-import { h, icon, portrait, many, listed, at, pct, dayOf, lower, TYPE, SIZE } from './dom.js';
+import { h, icon, portrait, many, listed, at, hm, pct, dayOf, lower, TYPE, SIZE } from './dom.js';
 
 const DAY = 1440, HOUR = 60, MORNING = 6 * HOUR, EVENING = 20 * HOUR;
 const SOON = { trail: 'eye', job: 'contracts', storm: 'storm', built: 'build', busy: 'star', goal: 'good' };
@@ -36,6 +36,7 @@ function now(ui, T) {
   }
   add(icon('fleet'), `${many(free, 'good trip')} at sea for ${many(s.boats.length, 'boat')}.`);
   for (const r of T.sea.filter(r => r.busy && !r.black)) add(icon('star'), `${r.place}: ${r.busy.text}`);
+  for (const W of sim.works().slice(0, 2)) add(icon('build'), `${W.label}: ${hm(W.w.left)} of building left`);
   const trail = T.sea.find(r => sim.trailOn(r.route)); if (trail) add(icon('eye'), `${trail.place}: ${lower(sim.trailOn(trail.route).title)}`);
   const W = s.wish, G = sim.goal(); if (W && W.pick) add(icon('locals'), `Town: ${sim.wishText(W.list.find(o => o.kind === W.pick))}, ${W.done ? 'done' : `${Math.floor(W.have)} so far`}`);
   if (G) add(icon('good'), `Next: ${G.name}`, '. ', `${Math.min(G.need, G.items.filter(i => i.done).length)} of ${G.need} goals done`);

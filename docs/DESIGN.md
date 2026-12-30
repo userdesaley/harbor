@@ -18,6 +18,10 @@ Nothing is decided on this page. It has one button, which closes it ("Start the 
 
 What waits for an answer is under **Requests**: clients, guests (with Vivian on top when she is coming), services, the town, goals and the log. The button opens the tab where somebody waits (`ui.requests()`, `ui.asksNew()`). A press on a guest or on Vivian in the picture still opens her own panel.
 
+## Building time
+
+A building should feel like something that grows, not like a purchase, but nobody should have to wait for it. So the time rises with the size of the work (`hours`), while nothing closes for it: older levels go on working, other work can begin at the same time, and each paid trip shortens it (`BUILDING.trip`). What the player does anyway is what gets it done. The first fuel station stays quick, because the guide needs it. Measured with the players of `tools/bots.mjs`, the harbor reaches stage 5 as fast as before.
+
 ## Good trips
 
 - Every place has a number of good trips. Each trip uses one. A few come back every morning, up to a limit (`ROUTES.grow`, `SEA`).

@@ -86,7 +86,7 @@ You need **any 3** goals from the list to reach a stage. On Hard you need **any 
 
 Big trips are private charters, island crossings and freight runs.
 
-**The end:** at stage 5 you build the Grand Harbor in 4 parts. Each costs $300,000 and takes 6 hours. The last part also needs 5 contracts finished during stage 5. The story then ends, but you can play on.
+**The end:** at stage 5 you build the Grand Harbor in 4 parts. Each costs $300,000 and takes 12 hours. The last part also needs 5 contracts finished during stage 5. The story then ends, but you can play on.
 
 ## 5. Boats
 
@@ -213,6 +213,9 @@ There are 8 plots and one of each building. A building helps the whole harbor a 
 | Boatyard | $45,000 | new boats 40% cheaper, improvements 60% cheaper |
 | Beach club | $75,000 | guests pay and spend 90% more |
 
+- **How long building takes**, in hours of the game, by level: fuel station 2 / 4 / 7 (the first one, in the guide, 45 minutes), workshop 3 / 5 / 8, office 5 / 8 / 12, restaurant 6 / 9 / 14, warehouse 8 / 11 / 16, terminal 10 / 16 / 22, boatyard 14, harbor light and beach club 16. A move takes 2 hours. Docks: small 4 and 5, large 8 and 9, deep quays 10, 14 and 18.
+- **Trips bring material:** every paid trip that comes home takes 15 minutes off the work that is nearest its end.
+- While a building is raised to the next level, the old level goes on working. Several things can be built at once.
 - Every building costs staff money each day, and more at higher levels.
 - Moving a building costs 10% of what you spent on it. Demolishing returns half.
 

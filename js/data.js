@@ -63,29 +63,31 @@ export const STORM = { pay: 0.25, wear: 40,             // a boat caught at sea 
 export const FISH = { base: 90, min: 0.7, max: 1.3, drift: 0.12 };
 
 export const DOCKS = {                                  // ids match layout.js
-  s1: { label: 'Small dock 1',  tier: 1, cost: 0,      upkeep: 60 },  s2: { label: 'Small dock 2', tier: 2, cost: 8000,   upkeep: 60 },
-  s3: { label: 'Small dock 3',  tier: 2, cost: 16000,  upkeep: 60 },  m1: { label: 'Large dock 1', tier: 3, cost: 36000,  upkeep: 250 },
-  m2: { label: 'Large dock 2',  tier: 3, cost: 70000,  upkeep: 250 }, q1: { label: 'Deep quay 1',  tier: 3, cost: 60000,  upkeep: 800 },
-  q2: { label: 'Deep quay 2',   tier: 4, cost: 140000, upkeep: 800 }, q3: { label: 'Deep quay 3',  tier: 5, cost: 280000, upkeep: 800 },
+  s1: { label: 'Small dock 1',  tier: 1, cost: 0, hours: 0, upkeep: 60 },  s2: { label: 'Small dock 2', tier: 2, cost: 8000, hours: 4, upkeep: 60 },
+  s3: { label: 'Small dock 3',  tier: 2, cost: 16000, hours: 5, upkeep: 60 },  m1: { label: 'Large dock 1', tier: 3, cost: 36000, hours: 8, upkeep: 250 },
+  m2: { label: 'Large dock 2',  tier: 3, cost: 70000, hours: 9, upkeep: 250 }, q1: { label: 'Deep quay 1',  tier: 3, cost: 60000, hours: 10, upkeep: 800 },
+  q2: { label: 'Deep quay 2',   tier: 4, cost: 140000, hours: 14, upkeep: 800 }, q3: { label: 'Deep quay 3',  tier: 5, cost: 280000, hours: 18, upkeep: 800 },
 };
 
 export const BUILDINGS = {
-  fuel:       { label: 'Fuel station',       tier: 1, cost: [2500, 3000, 12000],     staff: 40,  discount: [0.15, 0.35, 0.5], sales: [40, 70, 110] },
-  workshop:   { label: 'Repair workshop',    tier: 1, cost: [5000, 5000, 12000],     staff: 70,  discount: [0.15, 0.5, 0.75],  bays: [1, 2, 3] },
-  office:     { label: 'Management office',  tier: 2, cost: [14000, 22000, 38000],   staff: 80,  clients: [3, 3, 4], forecast: [24, 36, 48] },
-  restaurant: { label: 'Restaurant',         tier: 2, cost: [14000, 20000, 50000],   staff: 100, spend: [80, 140, 200], coveQ: [1, 1, 2] },
-  warehouse:  { label: 'Warehouse',          tier: 3, cost: [28000, 25000, 55000],   staff: 120, lots: [80, 200, 400], coastQ: [1, 1, 2], oceanQ: [0, 0, 1] },
-  terminal:   { label: 'Passenger terminal', tier: 3, cost: [35000, 90000, 100000],    staff: 200, gullQ: [0, 1, 2] },
-  lighttower: { label: 'Harbor light',       tier: 3, cost: [80000], staff: 100, special: true, incidents: 0.8, rough: 0.5 },       // storms catch nobody, and rough sea takes only this share of what it takes elsewhere
-  boatyard:   { label: 'Boatyard',           tier: 3, cost: [45000], staff: 200, special: true, buy: 0.6, resale: 0.6, refit: 0.4 },
-  beachclub:  { label: 'Beach club',         tier: 3, cost: [75000], staff: 150, special: true, guests: 1.9 },
+  fuel:       { label: 'Fuel station',       tier: 1, cost: [2500, 3000, 12000], hours: [2, 4, 7], staff: 40,  discount: [0.15, 0.35, 0.5], sales: [40, 70, 110] },
+  workshop:   { label: 'Repair workshop',    tier: 1, cost: [5000, 5000, 12000], hours: [3, 5, 8], staff: 70,  discount: [0.15, 0.5, 0.75],  bays: [1, 2, 3] },
+  office:     { label: 'Management office',  tier: 2, cost: [14000, 22000, 38000], hours: [5, 8, 12], staff: 80,  clients: [3, 3, 4], forecast: [24, 36, 48] },
+  restaurant: { label: 'Restaurant',         tier: 2, cost: [14000, 20000, 50000], hours: [6, 9, 14], staff: 100, spend: [80, 140, 200], coveQ: [1, 1, 2] },
+  warehouse:  { label: 'Warehouse',          tier: 3, cost: [28000, 25000, 55000], hours: [8, 11, 16], staff: 120, lots: [80, 200, 400], coastQ: [1, 1, 2], oceanQ: [0, 0, 1] },
+  terminal:   { label: 'Passenger terminal', tier: 3, cost: [35000, 90000, 100000], hours: [10, 16, 22], staff: 200, gullQ: [0, 1, 2] },
+  lighttower: { label: 'Harbor light',       tier: 3, cost: [80000], hours: [16], staff: 100, special: true, incidents: 0.8, rough: 0.5 },       // storms catch nobody, and rough sea takes only this share of what it takes elsewhere
+  boatyard:   { label: 'Boatyard',           tier: 3, cost: [45000], hours: [14], staff: 200, special: true, buy: 0.6, resale: 0.6, refit: 0.4 },
+  beachclub:  { label: 'Beach club',         tier: 3, cost: [75000], hours: [16], staff: 150, special: true, guests: 1.9 },
 };
 // Which plots lie right in front of a dock, and what a building there does for its berths.
 export const FRONT = { m2: [0], m1: [1, 2], s3: [3], s1: [4], s2: [5], q1: [6], q2: [7], q3: [7] };
 // By level: what trips from the docks in front pay (restaurant: day trips and charters, terminal: crossings, warehouse: fish and freight, office: any trip a contract asks for), and the condition boats gain there every morning.
 export const HELP = { restaurant: [1.5, 1.75, 2], terminal: [2, 2.3, 2.6], warehouse: [1.5, 1.75, 2], office: [1.5, 1.75, 2], workshop: [40, 60, 80] };
 export const LEVEL_TIER = [0, 3, 4];                    // extra tier needed for level 1, 2, 3
-export const BUILD_MINUTES = [45, 90, 150];             // construction time by level
+// How long the work takes is in `hours`, by level. The first fuel station belongs to the guide and is quick, and a move takes `move` minutes.
+// Every trip that comes home with pay brings material for the work that is nearest its end: so many minutes less. The harbor is never closed for it: an older level goes on working.
+export const BUILDING = { first: 45, move: 120, trip: 15 };
 export const MOVE_COST = 0.1;
 
 // Guests who ask for a berth in the morning. fee = $ a night, give or take `vary`, eq = size in small-boat units for what they spend on shore.
@@ -142,4 +144,4 @@ export const TOW = { share: 0.04, least: 250, dry: 1.5 };
 export const SERVICE = { tier: 2, days: 7, share: 0.035, fleet: 0.08, least: 1500, time: 0.5, fill: 0.9, needs: { fuel: 'fuel', repair: 'workshop', sea: null }, clean: 250, cleanLeast: 800 };
 export const LOAN = { offer: [0, 5000, 15000, 60000, 200000, 400000], cost: 1.2, parts: 10 };   // one at a time: get the offer, pay it back x cost in equal parts, one every morning
 export const SKILL = { pay: 0.03, pace: 0.02, risk: 0.9 };                 // what every skipper level above the first adds to the pay of a trip and to her speed, and the breakdowns that are left
-export const FINALE = { label: 'The Grand Harbor', stage: 300000, stages: 4, contracts: 5, minutes: 360 };
+export const FINALE = { label: 'The Grand Harbor', stage: 300000, stages: 4, contracts: 5, minutes: 720 };

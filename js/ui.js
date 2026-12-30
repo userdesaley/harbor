@@ -720,11 +720,13 @@ export class UI {
       !v && h('p', { key: 'use' }, 'Use it for a boat of your own, or keep it free for guests.'), !v && this.btn('Buy a boat for this berth', () => this.build('boats', id), { cls: 'main wide', key: 'buy' }),
       !v && s.tier > 1 && [h('p', { key: 'g' }, s.tomas ? 'Tomas brings guests to free berths every morning.' : asks.length ? `${many(asks.length, 'boat')} of this size ${asks.length === 1 ? 'asks' : 'ask'} today${happy ? `, and ${happy} would love this berth` : ''}.` : 'New guests come every morning at 06:00 and wait outside the breakwater.'), asks.length > 0 && this.btn('See the guests', () => this.showGuests(), { key: 'today', cls: 'wide' })]];
   }
+  // Under a building site: what makes it go faster.
+  helped() { return h('p', { class: 'fine', key: 'helped' }, `Every paid trip that comes home brings material and saves ${D.BUILDING.trip} minutes.`); }
   dockView(id) {
     const { sim, app } = this, K = D.DOCKS[id], s = sim.s, work = s.dockWork[id], closed = s.closed.includes(id), all = sim.berths().filter(b => b.dock === id), size = all[0].size;
     const head = [this.head(K.label, () => this.close()), h('p', { class: 'sub' }, `${all.length} berths for ${SIZE[size]} boats. Costs ${usd(K.upkeep)} a day.`)];
-    if (work) return [head, this.meter('Under construction', `${hm(work.left)} left`, 1 - work.left / work.total), this.frontLines(id)];
-    if (!s.docks.includes(id)) { const w = sim.whyNotBuildDock(id); return [head, this.btn(`Build for ${usd(K.cost)}`, () => { if (sim.buildDock(id)) app.play('build'); }, { cls: 'main wide', why: w }), this.why(w), h('p', null, 'Room for more boats and guests. It opens one hour after you order it.'), this.frontLines(id)]; }
+    if (work) return [head, this.meter('Under construction', `${hm(work.left)} left`, 1 - work.left / work.total), this.helped(), this.frontLines(id)];
+    if (!s.docks.includes(id)) { const w = sim.whyNotBuildDock(id); return [head, this.btn(`Build for ${usd(K.cost)}`, () => { if (sim.buildDock(id)) app.play('build'); }, { cls: 'main wide', why: w }), this.why(w), h('p', null, `Room for more boats and guests. It opens ${hm(K.hours * 60)} after you order it.`), this.frontLines(id)]; }
     const w = sim.whyNotMothball(id, !closed);
     return [head, closed && h('p', { class: 'why' }, 'This dock is closed. It costs nothing and holds no boats.'), !closed && all.map(b => {
       const m = b.boat ? sim.boat(b.boat) : b.visitor ? sim.visitor(b.visitor) : null;
@@ -745,14 +747,14 @@ export class UI {
       const list = MAIN.filter(t => !sim.s.plots.some(q => q?.type === t));
       return [this.head(`Empty plot ${id + 1}`, () => this.close()), h('p', { class: 'sub' }, `It lies in front of ${this.faces(id)}.${this.unbuilt(id)} What shall stand here?`), list.map(t => {
         const w = sim.whyNotBuild(t, id), B = D.BUILDINGS[t];
-        return h('div', { class: `item${w ? ' off' : ''}`, key: t }, h('b', null, B.label), h('p', null, fact(t, 1)), this.notes(t, id), this.btn(`Build here, ${usd(sim.price('building', t))}`, () => { if (sim.build(t, id)) app.play('build'); }, { why: w, label: `Build ${lower(B.label)} here for ${usd(sim.price('building', t))}` }), this.why(w));
+        return h('div', { class: `item${w ? ' off' : ''}`, key: t }, h('b', null, B.label), h('p', null, fact(t, 1), ' ', `Building takes ${hm(sim.buildTime(t))}.`), this.notes(t, id), this.btn(`Build here, ${usd(sim.price('building', t))}`, () => { if (sim.build(t, id)) app.play('build'); }, { why: w, label: `Build ${lower(B.label)} here for ${usd(sim.price('building', t))}` }), this.why(w));
       })];
     }
     const B = D.BUILDINGS[p.type], top = B.cost.length, w = p.work, up = this.later(D.LEVEL_TIER[p.level] || 0) || sim.whyNotUpgrade(id), spot = sim.s.plots.findIndex(q => !q), mv = spot < 0 ? 'There is no empty plot to move to.' : sim.whyNotMoveBuilding(id, spot), dm = sim.whyNotDemolish(id), first = p.level === 0;
     return [this.head(B.label, () => this.close()), h('p', { class: 'sub' }, `${first ? 'First building work' : top > 1 ? `Level ${p.level} of ${top}` : 'Special building'}, in front of ${this.faces(id)}. ${first ? `Will cost ${usd(B.staff)}` : `Costs ${usd(B.staff * p.level)}`} a day.`),
-      w && this.meter(w.move ? 'Moving in' : `Building level ${w.to}`, `${hm(w.left)} left`, 1 - w.left / w.total),
+      w && this.meter(w.move ? 'Moving in' : `Building level ${w.to}`, `${hm(w.left)} left`, 1 - w.left / w.total), w && this.helped(), w && !first && !w.move && h('p', { class: 'fine', key: 'open' }, `Level ${p.level} goes on working meanwhile.`),
       !first && [h('h3', null, 'Now'), h('p', null, fact(p.type, p.level)), this.notes(p.type, id, p.level)],
-      p.level < top && !w && [h('h3', null, `Level ${p.level + 1}`), h('p', null, next(p.type, p.level + 1)), this.btn(`Upgrade for ${usd(sim.price('building', p.type))}`, () => { if (sim.upgrade(id)) app.play('build'); }, { cls: 'main wide', why: up, key: 'up' }), this.why(up)],
+      p.level < top && !w && [h('h3', null, `Level ${p.level + 1}`), h('p', null, next(p.type, p.level + 1), ' ', `Building takes ${hm(sim.buildTime(p.type, p.level + 1))}.`), this.btn(`Upgrade for ${usd(sim.price('building', p.type))}`, () => { if (sim.upgrade(id)) app.play('build'); }, { cls: 'main wide', why: up, key: 'up' }), this.why(up)],
       h('div', { class: 'after', key: 'after' }, this.btn(`Move for ${usd(p.spent * D.MOVE_COST)}`, () => app.place('building', p.type, id), { why: mv, key: 'mv', cls: 'wide' }), this.why(mv),
         this.sure(`dem-${id}`, w && first ? 'Cancel the building work' : 'Demolish', w && first ? `Stop building here? You get back ${usd(sim.refund(id))}.` : `Demolish the ${lower(B.label)}? You get back ${usd(sim.refund(id))}.`, w && first ? 'Stop building' : 'Demolish', () => { if (sim.demolish(id)) app.select(null); }, { why: dm, cls: 'wide' }), this.why(dm))];
   }
@@ -780,7 +782,7 @@ export class UI {
   finaleCard() {
     const { sim } = this, F = sim.s.finale, w = sim.whyNotBuildFinale(), n = D.FINALE.stages;
     return h('div', { class: 'card wide-card', key: 'finale' }, h('b', null, D.FINALE.label, h('span', null, F.stage >= n ? 'Finished' : `${usd(D.FINALE.stage)} for each of ${n} stages`)), h('p', null, F.stage >= n ? 'The landmark of the whole coast.' : 'The old yard in the east becomes a landmark, in ' + `${n} stages of ${D.FINALE.minutes / 60} hours each. The last stage also needs ${D.FINALE.contracts} contracts finished as a ${D.TIERS[5].name}.`),
-      this.meter('Stages', `${F.stage} of ${n}`, F.stage / n), F.left > 0 ? h('p', null, `Building stage ${F.stage + 1}, ${hm(F.left)} left.`) : F.stage < n && [this.btn(`Build stage ${F.stage + 1}`, () => { if (sim.buildFinale()) this.app.play('build'); }, { why: w, cls: 'main' }), this.why(w)]);
+      this.meter('Stages', `${F.stage} of ${n}`, F.stage / n), F.left > 0 ? [h('p', null, `Building stage ${F.stage + 1}, ${hm(F.left)} left.`), this.helped()] : F.stage < n && [this.btn(`Build stage ${F.stage + 1}`, () => { if (sim.buildFinale()) this.app.play('build'); }, { why: w, cls: 'main' }), this.why(w)]);
   }
 
   /* ---------- drawers ---------- */
@@ -841,7 +843,7 @@ export class UI {
       if (have || work) { const all = sim.berths().filter(b => b.dock === id), free = all.filter(b => b.open && !b.boat && !b.visitor).length; return this.card(id, K.label, work ? `${hm(work.left)} left` : s.closed.includes(id) ? 'Closed' : 'Open', [work ? `${n} berths for ${what}` : `${free} of ${n} berths free`, ...this.inFront(id)], this.btn('Show', () => app.visit({ kind: 'dock', id })), '', 'have'); }
       const w = this.later(K.tier) || sim.whyNotBuildDock(id), all = sim.berths().filter(b => b.size === size && b.open), left = sim.freeBerths(size).length;
       const now = K.tier > s.tier ? null : [h('b', null, 'For you now: '), !all.length ? `you have no ${SIZE[size]} berth yet.` : left ? `${many(left, `${SIZE[size]} berth`)} still free, so there is no hurry.` : `your ${SIZE[size]} berths are full. No room for another boat or guest.`];
-      return this.card(id, K.label, usd(K.cost), [`${n} berths for ${what}`, now, ...this.inFront(id), `Costs ${usd(K.upkeep)} a day`], this.btn('Choose place', () => app.place('dock', id), { why: w, label: `Build ${lower(K.label)}` }), w);
+      return this.card(id, K.label, usd(K.cost), [`${n} berths for ${what}`, now, ...this.inFront(id), `Building takes ${hm(K.hours * 60)}.`, `Costs ${usd(K.upkeep)} a day`], this.btn('Choose place', () => app.place('dock', id), { why: w, label: `Build ${lower(K.label)}` }), w);
     }));
   }
   inFront(dock) { return this.sim.frontOf(dock).filter(k => C.FRONT_TEXT[k]).map(k => [h('b', null, `${D.BUILDINGS[k].label} in front: `), `${lower(C.frontText(k, this.sim.level(k)))}.`]); }
@@ -854,12 +856,12 @@ export class UI {
       const B = D.BUILDINGS[t], i = s.plots.findIndex(p => p?.type === t), p = i >= 0 ? s.plots[i] : null, on = this.open.has(t);
       if (p) {
         const up = p.level < B.cost.length && !p.work, w = up ? this.later(D.LEVEL_TIER[p.level]) || sim.whyNotUpgrade(i) : '', now = p.level ? fact(t, p.level) : 'Under construction';
-        yours.push(this.card(t, B.label, p.work ? `${hm(p.work.left)} left` : B.cost.length > 1 ? `Level ${p.level}` : 'Built', [up ? [h('b', null, `Level ${p.level + 1}: `), fact(t, p.level + 1)] : now, on && up && [h('b', null, 'Now: '), now], on && C.FRONT_TEXT[t] && [h('b', null, 'Dock in front: '), `${lower(C.frontText(t, p.level + (up ? 1 : 0)))}.`]],
+        yours.push(this.card(t, B.label, p.work ? `${hm(p.work.left)} left` : B.cost.length > 1 ? `Level ${p.level}` : 'Built', [up ? [h('b', null, `Level ${p.level + 1}: `), fact(t, p.level + 1), ' ', `Building takes ${hm(sim.buildTime(t, p.level + 1))}.`] : now, on && up && [h('b', null, 'Now: '), now], on && C.FRONT_TEXT[t] && [h('b', null, 'Dock in front: '), `${lower(C.frontText(t, p.level + (up ? 1 : 0)))}.`]],
           h('div', { class: 'row' }, up && this.btn(`Upgrade ${usd(sim.price('building', t))}`, () => { if (sim.upgrade(i)) app.play('build'); }, { why: w, key: 'up' }), this.btn('Show', () => app.visit({ kind: 'plot', id: i }), { key: 'show' }), (up || C.FRONT_TEXT[t]) && this.more(t)), w, 'have')); continue;
       }
       const locked = this.later(B.tier); if (locked || B.special && special) { wait.push([t, B.label, locked || `Only one special building fits. You have the ${lower(D.BUILDINGS[special.type].label)}.`]); continue; }
       const w = empty < 0 ? 'No empty plot. Demolish a building first.' : sim.whyNotBuild(t, empty), best = this.bestPlot(t);
-      fresh.push(this.card(t, B.label, usd(sim.price('building', t)), [fact(t, 1), on && C.FRONT_TEXT[t] && [h('b', null, 'Dock in front: '), `${lower(C.FRONT_TEXT[t])}.`], on && [h('b', null, 'For you now: '), this.wants(t)], on && best && [h('b', null, 'Helps most: '), best], on && `Costs ${usd(B.staff)} a day.`], h('div', { class: 'row' }, this.btn('Choose place', () => app.place('building', t), { why: w, label: `Build ${lower(B.label)}`, key: 'go' }), this.more(t)), w));
+      fresh.push(this.card(t, B.label, usd(sim.price('building', t)), [[fact(t, 1), ' ', `Building takes ${hm(sim.buildTime(t))}.`], on && C.FRONT_TEXT[t] && [h('b', null, 'Dock in front: '), `${lower(C.FRONT_TEXT[t])}.`], on && [h('b', null, 'For you now: '), this.wants(t)], on && best && [h('b', null, 'Helps most: '), best], on && `Costs ${usd(B.staff)} a day.`], h('div', { class: 'row' }, this.btn('Choose place', () => app.place('building', t), { why: w, label: `Build ${lower(B.label)}`, key: 'go' }), this.more(t)), w));
     }
     return [fresh.length > 0 && [h('h3', { key: 'n' }, 'New'), h('div', { class: 'cards short', key: 'nc' }, fresh)], yours.length > 0 && [h('h3', { key: 'y' }, 'Yours'), h('div', { class: 'cards short', key: 'yc' }, yours)], this.waiting(wait)];
   }

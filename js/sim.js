@@ -693,7 +693,7 @@ export class Sim {
     if (t.lots !== null) {
       worth = t.lots * this.fishPrice(); s.stats.lots += t.lots; this._wished('fish', t.lots); cash = this._land(t.lots, b); this._progress('catch', null, t.lots);
     } else { worth = round10(t.pay || 0); cash = this.earn('trips', worth, r.label, { boat: b.id }); }
-    b.earned += worth; b.trips++; this._tally(t.route, worth);
+    this._material(); b.earned += worth; b.trips++; this._tally(t.route, worth);
     this._mark(worth, `${b.name} brought in ${usd(worth)} with ${C.tripName(t.route)}.`);
     if (t.caught && !this._braves(t.route)) this._mark(-worth * (1 / D.STORM.pay - 1) - D.STORM.wear * this._pointPrice(b), `The storm caught ${b.name} on ${C.tripName(t.route)}.`);
     else if (t.demand < 1) this._mark(-worth, `${b.name} found no good trip and came home with half the pay.`);
@@ -854,6 +854,14 @@ export class Sim {
   }
 
   /* ---------- buildings, docks, timers ---------- */
+  // How many minutes the next level of a building takes.
+  buildTime(type, level = 1) { return level === 1 && type === 'fuel' && this.learning() ? D.BUILDING.first : D.BUILDINGS[type].hours[level - 1] * HOUR; }
+  // All that is being built, the nearest its end first.
+  works() {
+    const s = this.s, L = s.plots.flatMap((p, i) => p && p.work ? [{ label: D.BUILDINGS[p.type].label, sel: { kind: 'plot', id: i }, w: p.work }] : []); for (const [id, w] of Object.entries(s.dockWork)) L.push({ label: D.DOCKS[id].label, sel: { kind: 'dock', id }, w });
+    if (s.finale.left > 0) L.push({ label: D.FINALE.label, sel: { kind: 'finale' }, w: s.finale }); return L.sort((a, b) => a.w.left - b.w.left);
+  }
+  _material() { const W = this.works()[0]; if (W) W.w.left = Math.max(1, W.w.left - D.BUILDING.trip); }
   _construction() {
     const s = this.s;
     for (const id of Object.keys(s.dockWork)) {
@@ -1656,7 +1664,7 @@ export class Sim {
     return this._needTier(D.DOCKS[dockId].tier) || this._needMoney(D.DOCKS[dockId].cost);
   }
   buildDock(dockId) {
-    if (this.whyNotBuildDock(dockId)) return false; this.spend('purchases', D.DOCKS[dockId].cost, D.DOCKS[dockId].label); this.s.dockWork[dockId] = { left: 60, total: 60 };
+    if (this.whyNotBuildDock(dockId)) return false; this.spend('purchases', D.DOCKS[dockId].cost, D.DOCKS[dockId].label); const t = D.DOCKS[dockId].hours * HOUR; this.s.dockWork[dockId] = { left: t, total: t };
     this.emit('started', { kind: 'dock', id: dockId, plot: null, level: 1 }); return this._done();
   }
   whyNotMothball(dockId, closed) {
@@ -1676,7 +1684,7 @@ export class Sim {
     return (P[plot] ? 'This plot is taken.' : '') || this._needTier(B.tier) || this._needMoney(B.cost[0]);
   }
   build(type, plot) {
-    if (this.whyNotBuild(type, plot)) return false; const cost = D.BUILDINGS[type].cost[0], t = D.BUILD_MINUTES[0]; this.s.plots[plot] = { type, level: 0, spent: cost, work: { to: 1, left: t, total: t, cost } };
+    if (this.whyNotBuild(type, plot)) return false; const cost = D.BUILDINGS[type].cost[0], t = this.buildTime(type); this.s.plots[plot] = { type, level: 0, spent: cost, work: { to: 1, left: t, total: t, cost } };
     this.spend('purchases', cost, D.BUILDINGS[type].label, { plot }); this.emit('started', { kind: 'building', id: type, plot, level: 1 }); return this._done();
   }
   _plot(plot) { return Number.isInteger(plot) ? this.s.plots[plot] || null : null; }
@@ -1685,7 +1693,7 @@ export class Sim {
     if (cost === undefined) return 'This is the highest level.'; return this._needTier(D.LEVEL_TIER[p.level]) || this._needMoney(cost);
   }
   upgrade(plot) {
-    if (this.whyNotUpgrade(plot)) return false; const p = this.s.plots[plot], cost = D.BUILDINGS[p.type].cost[p.level], t = D.BUILD_MINUTES[p.level]; p.spent += cost; p.work = { to: p.level + 1, left: t, total: t, cost };
+    if (this.whyNotUpgrade(plot)) return false; const p = this.s.plots[plot], cost = D.BUILDINGS[p.type].cost[p.level], t = this.buildTime(p.type, p.level + 1); p.spent += cost; p.work = { to: p.level + 1, left: t, total: t, cost };
     this.spend('purchases', cost, `${D.BUILDINGS[p.type].label}, level ${p.level + 1}`, { plot }); this.emit('started', { kind: 'building', id: p.type, plot, level: p.level + 1 }); return this._done();
   }
   whyNotMoveBuilding(plot, toPlot) {
@@ -1693,7 +1701,7 @@ export class Sim {
     return this.s.plots[toPlot] ? 'This plot is taken.' : this._needMoney(Math.round(p.spent * D.MOVE_COST));
   }
   moveBuilding(plot, toPlot) {
-    if (this.whyNotMoveBuilding(plot, toPlot)) return false; const P = this.s.plots, p = P[plot], cost = Math.round(p.spent * D.MOVE_COST), t = D.BUILD_MINUTES[0]; P[toPlot] = p; P[plot] = null; p.work = { to: p.level, left: t, total: t, cost, move: true };
+    if (this.whyNotMoveBuilding(plot, toPlot)) return false; const P = this.s.plots, p = P[plot], cost = Math.round(p.spent * D.MOVE_COST), t = D.BUILDING.move; P[toPlot] = p; P[plot] = null; p.work = { to: p.level, left: t, total: t, cost, move: true };
     this.spend('purchases', cost, `${D.BUILDINGS[p.type].label} moved`, { plot: toPlot }); this.emit('started', { kind: 'building', id: p.type, plot: toPlot, level: p.level }); return this._done();
   }
   // What demolishing gives back: everything in the first 30 minutes of a first build, later half of all levels.
