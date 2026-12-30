@@ -14,7 +14,7 @@ You inherit a broken harbor, one bad boat and a debt. You sail the first trips y
 - You steer a boat only in the beginning.
 
 **The basic loop**
-1. At 06:00 a new day begins and the clock runs on. Guests who ask for a berth lie outside the breakwater; press one and choose her berth. The "Today" page sums up the weather, trips, guests and Vivian's plans whenever you want it.
+1. At 06:00 a new day begins and the clock runs on. Guests who ask for a berth lie outside the breakwater; choose their berths under Requests, Guests, or press one. The "Today" page only sums up: what yesterday brought and what this day has.
 2. You make a few choices and start the day.
 3. Boats sail, earn money, use fuel and wear out.
 4. You spend the money on boats, docks and buildings.

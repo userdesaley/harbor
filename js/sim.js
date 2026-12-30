@@ -1483,7 +1483,7 @@ export class Sim {
     const s = this.s, L = s.ledger.days[0], M = s.marks[1], end = s.now + 48 * HOUR, seen = this.forecast(), weather = seen.map(w => ({ from: Math.max(w.from, s.now), to: Math.min(w.to, end), state: w.state, look: w.look, sure: w.sure })).filter(w => w.from < w.to);
     const last = weather[weather.length - 1]; if (last.to < end) weather.push({ from: last.to, to: end, state: null, look: null, sure: false });
     return {
-      day: this.day(), yesterday: L ? { day: L.day, net: Math.round(this._result(L)), invested: L.out.purchases, best: M.best?.text || '', worst: M.worst?.text || '' } : null, weather,
+      day: this.day(), yesterday: L ? { day: L.day, net: Math.round(this._result(L)), invested: Math.round(L.out.purchases), in: { ...L.in }, costs: Math.round(Object.entries(L.out).reduce((n, [k, v]) => n + (k === 'purchases' ? 0 : v), 0)), best: M.best?.text || '', worst: M.worst?.text || '' } : null, weather,
       sea: Object.keys(D.ROUTES).filter(r => D.ROUTES[r].tier <= s.tier && s.boats.some(b => D.BOATS[b.type].routes.includes(r))).map(r => this.sea(r)),
       asks: s.asks.map(a => ({ ...a, wishText: a.wish ? C.WISHES[a.wish] : '', giftText: C.giftText(a.gift), happyFee: a.door ? a.fee : round10(a.fee * D.GUESTS.happy), berths: this.freeBerths(a.size).map(b => ({ id: b, dock: BERTH[b].dock, likes: this.likes(a, b) })) })),
       picks: s.picks, tomas: s.tomas, flag: this.flag(), words: this.words,

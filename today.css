@@ -79,4 +79,13 @@
 /* folded sea: one line instead of a list */
 .t-sea.folded, .t-body:has(.folded) .t-side { grid-column: 1 / -1; } .t-sea .t-fold { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 1.6rem; } .t-sea .t-news + .t-switch, .t-sea .t-fold .t-switch.t-switch { flex-direction: row-reverse; gap: 0.8rem; font-size: 1.4rem; min-width: 0; } .t-fold small { flex: 1 1 20rem; }
 .t-sea .t-news { flex: 1 0 100%; } .t-news { display: grid; gap: 0.3rem; } .t-soon .t-news { gap: 0.5rem; } .box .t-soon .t-news li { font-size: 1.5rem; align-items: start; } .t-soon .t-news .ic { margin-top: 0.3rem; } .box .t-news li { display: flex; align-items: center; gap: 0.7rem; border: 0; padding: 0; font-size: 1.4rem; } .t-news .ic { width: 1.6rem; height: 1.6rem; flex: none; }
-@media (min-width: 900px) { body:not(.small) .t-body:has(.folded) .t-cards { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+
+
+/* the day in short: only to read */
+.dlg-today .box:has(.t-body.one) { width: min(64rem, 100%); } .t-body .t-past, .t-body .t-now { gap: 0.8rem; } .t-past header { justify-content: space-between; } .box .t-body .t-past .t-net { font-size: 2.2rem; color: var(--green); } .box .t-body .t-past .t-net.neg { color: var(--red); }
+.t-sums { margin: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); gap: 0.6rem; } .t-sums div { background: var(--paper-2); border-radius: var(--r); padding: 0.5rem 0.9rem; } .t-sums dt { font-size: 1.25rem; color: var(--ink-2); } .t-sums dd { margin: 0; font-size: 1.6rem; font-weight: 600; } .t-sums dd.neg { color: var(--red); }
+.t-body ul.t-news { list-style: none; margin: 0; padding: 0; gap: 0.6rem; } .t-body.t-body .t-news li { display: flex; align-items: start; gap: 0.8rem; font-size: 1.45rem; line-height: 1.35; } .t-body .t-news .ic, .t-body .t-news .t-pic { flex: none; margin-top: 0.2rem; } .t-news .ic.ok { color: var(--green); } .t-news .ic.warn { color: var(--red); }
+
+/* the guests among the requests */
+.asks-guests { display: grid; gap: 1.2rem; } .asks-guests .t-viv { border-bottom: 1px solid var(--line); padding-bottom: 1rem; } .asks-guests .t-guests { display: grid; gap: 0.9rem; } .asks-guests .t-guests > header { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 1rem; } .asks-guests .t-cards { grid-template-columns: repeat(auto-fill, minmax(min(100%, 26rem), 1fr)); } .asks-guests .t-switch { min-height: 4.4rem; } .asks-guests .t-guest { width: 100%; }
+.t-news .t-sailboat { width: 1.8rem; height: 1.6rem; } .asks-guests .t-guests > button { justify-self: start; min-height: 4.4rem; }

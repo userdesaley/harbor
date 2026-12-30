@@ -131,7 +131,7 @@ export class Input {
     if (e.repeat || app.wheel?.on) return;                                       // the keys belong to the boat
     const n = ['Digit1', 'Digit2', 'Digit3'].indexOf(code) + 1 || ['Numpad1', 'Numpad2', 'Numpad3'].indexOf(code) + 1;
     if (n) app.setSpeed([1, 2, 4][n - 1]);
-    else if (DRAWERS[code]) { e.preventDefault(); if (!app.placement) ui.toggleDrawer(DRAWERS[code]); }
+    else if (DRAWERS[code]) { e.preventDefault(); if (!app.placement) ui.press(DRAWERS[code]); }
     else if (code === 'KeyY') ui.openToday();
     else if (code === 'KeyH') app.home();
     else if (code === 'KeyO') app.above();

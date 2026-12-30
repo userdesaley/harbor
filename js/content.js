@@ -142,7 +142,7 @@ export const CALLS = {
 export const INTROS = {
   sea:    { who: 'tomas', text: 'The yellow dots are good trips, and every trip uses one up. The more you leave in a place, the more come back in the morning.' },
   storm:  { who: 'tomas', text: sim => `A storm comes at ${sim.at(sim.stormAhead().from)}. Everybody goes home, only the fishing boats may stay. They are paid well for it, and one in three comes back damaged.` },
-  guests: { who: 'tomas', text: 'Boats have started to ask for a berth, and we may take one a day. They lie outside the breakwater. Press one, and choose a berth for her.' },
+  guests: { who: 'tomas', text: 'Boats have started to ask for a berth, and we may take one a day. They lie outside the breakwater. Look under Requests, Guests, and choose a berth for one.' },
   name:   { who: 'tomas', text: `People speak well of us. Every ${GUESTS.fame} points of reputation bring one more boat that asks for a berth.` },
   stars:  { who: 'tomas', text: 'A contract done in time gives us a better name, those are the stars. One that is late costs stars, and with fewer stars fewer guests come and they pay less.' },
   front:  { who: 'tomas', text: 'A building helps the dock right in front of it. Think about who lies there before you build.' },
@@ -192,7 +192,7 @@ export const HELP_PAGES = [
     ['project', 'Projects', 'Partners on the islands, and in the end the Grand Harbor. You find them under Build.', 3],
   ]],
   ['Guests and jobs', [
-    ['guests',  'Guests', `Every morning boats wait outside the breakwater. Press one and choose a berth. If she gets the place she wishes for, she pays ${pc(GUESTS.happy - 1)} more.`, 2],
+    ['guests',  'Guests', `Every morning boats wait outside the breakwater. Under Requests, Guests, you choose a berth for them; a press on the boat does it too. If she gets the place she wishes for, she pays ${pc(GUESTS.happy - 1)} more.`, 2],
     ['jobs',    'Contracts', 'A client pays on top of the trips when the job is done in time. A job that is late costs money and stars.'],
     ['busy',    'A busy place', `Now and then one place pays ${pc(CROWD.pay - 1)} more for ${CROWD.days} days. You hear of it the morning before.`, CROWD.tier],
     ['call',    'Only you', 'Sometimes somebody asks for you at the wheel. It pays well, and it costs nothing to say no.', CALL.tier],

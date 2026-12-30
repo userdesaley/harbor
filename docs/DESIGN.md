@@ -8,16 +8,15 @@ This page says what the rules are and why. The numbers are in `js/data.js`, the 
 
 The day begins in the harbor, not on a page. The clock runs on at 06:00, a short message says what yesterday brought, and the guests lie outside the breakwater with their name and fee over them (`js/offshore.js`). The page "Today" is a summary: Y or the button opens it, and Settings can make it open every morning.
 
-| Part | What it says | What you decide |
-|---|---|---|
-| Yesterday | What you earned, and what your choices of the day before led to: Vivian turned back or stayed, a guest got her wish, a place was emptied, a storm caught a boat | Nothing. It is there to learn from |
-| Weather | The next 48 hours, and what they mean for your own trips | Which boats go out, and how far |
-| At sea | From stage 2 only what is special today. "All places" opens the list with a dot for every trip at full pay and how many come tomorrow | Nothing |
-| Guests | The boats that ask for a berth, their pay, wish and present | Whom to welcome, and at which dock |
-| Vivian | One line: when she comes and what she wants | A button turns to her yacht |
-| Foot | What is still open: guests, Vivian, boats without orders, contracts on offer | Links lead there. "Start the day" always starts the clock |
+Nothing is decided on this page. It has one button, which closes it ("Start the day" also starts the clock).
 
-Escape closes an open guest card first, then the page.
+| Part | What it says |
+|---|---|
+| Yesterday | The day's result, where the money came from and went, and what your choices led to: Vivian turned back or stayed, a guest got her wish, a storm caught a boat |
+| Today | The weather for 48 hours and what it means for your trips, Vivian's plans, contracts that are due, how many guests ask and lie here, good trips at sea, busy places, the wish of the town, the next stage |
+| Tomorrow | In the evening and at night: what the next day brings |
+
+What waits for an answer is under **Requests**: clients, guests (with Vivian on top when she is coming), services, the town, goals and the log. The button opens the tab where somebody waits (`ui.requests()`, `ui.asksNew()`). A press on a guest or on Vivian in the picture still opens her own panel.
 
 ## Good trips
 
@@ -26,7 +25,7 @@ Escape closes an open guest card first, then the page.
 - The more is left in a place, the more comes back in the morning (`SEA.back`, `SEA.more`). An emptied place recovers a little slower. The earlier rule, one trip had to stay or only one came back, was a trap with a switch to explain; measured over twelve harbors the speed of the game stayed the same.
 - Trips under a contract always pay in full.
 - Yellow buoys at sea show the same number. A black one with a flag shows where Vivian is or will be.
-- **Busy place** (`BUSY`, from stage 2): every trip that leaves there pays 50% more for two days. Tomas names it at 06:00 the day before, and the place carries a yellow label on the Today page and the map. Then comes a quiet day, and the next one is named the morning after. It is a place one of your boats can sail to, never the same twice in a row, and never where Vivian is or will be. Repeat does not react to it: sparing trips the day before and moving boats there is the player's choice.
+- **Busy place** (`BUSY`, from stage 2): every trip that leaves there pays 50% more for two days. Tomas names it at 06:00 the day before, and the Today page names it and the place carries a yellow label on the map. Then comes a quiet day, and the next one is named the morning after. It is a place one of your boats can sail to, never the same twice in a row, and never where Vivian is or will be. Repeat does not react to it: sparing trips the day before and moving boats there is the player's choice.
 - **Wishes of the town** (`TOWN`, from stage 3): each week three people ask, one is chosen, and the thanks helps for a week. The size is the player's own last 7 days plus a tenth, so it fits every harbor and an ordinary week falls just short. The purpose is a plan for the week: which thanks do I want, and what do I give up for it. Which thanks is worth most changes with the stage. No penalty, because it should tempt and not press.
 - "Either trip" lets a boat with two trips take the first while there is a good one to spare, otherwise the second.
 
@@ -161,7 +160,7 @@ Every message has a button that closes it. One about a sight stays 12 seconds; t
 
 `sim.js` holds the rules and the save and knows nothing of the page. The interface asks it (`whyNot...` returns a reason or an empty text) and tells it (`send`, `setOrder`, `welcome`, `guard`, `letGo`, `setStrip` and so on). Changes come back as events through `sim.on`.
 
-- The page of the morning is drawn from `sim.today()`: `yesterday`, `weather`, `sea`, `asks`, `picks`, `tomas`, `flag`, `words`, `jobs`. What is open on it lives in `ui.todayState`.
+- The page of the morning is drawn from `sim.today()`: `yesterday`, `weather`, `sea`, `asks`, `picks`, `tomas`, `flag`, `words`, `jobs`. The tab of the guests is `guestsTab` in `today.js`; what is open on it lives in `ui.guestState`.
 - Panels are small trees made with `h()` and patched into the page (`dom.js`). A button is `ui.btn(label, what it does, { why, key, cls, pressed })`.
 - The state is `sim.s`, plain JSON, saved under `harbor-save-v2`. Every field is checked when a save is loaded, and older saves are brought up to date.
 - `nav.js` works out where every ship is as a pure function of time, so a save needs no positions.

@@ -13,7 +13,7 @@ import { HUSH, Teller } from './teller.js';
 import { murmur } from './murmur.js';
 import { Turn } from './turn.js';
 import { news } from './news.js';
-import { askPanel, rivalPanel, todayBox } from './today.js';
+import { askPanel, guestsTab, rivalPanel, todayBox } from './today.js';
 import { lang, languages, setLang, tr } from './lang.js';
 import { installed, lever } from './phone.js';
 import { fetchFaces } from './faces.js';
@@ -51,7 +51,7 @@ const UNLOCKS = {
 };
 const KEYS = [['Space', 'pause'], ['1 2 3', 'speed'], ['Y', 'Today'], ['B F C G M N L', 'open panels'], ['Tab', 'next alert'], ['W A S D, arrows', 'move'], ['Q E', 'turn'], ['R T', 'tilt'], ['+ -', 'zoom'], ['H', 'whole harbor'], ['O', 'from above'], ['V', 'follow the boat'], ['P', 'photo mode'], ['F3', 'performance'], ['Esc', 'close']];
 // The list of requests has a tab for each kind. A name that leads straight to one of them can be opened like a drawer.
-const ASKS = [['clients', 'Clients'], ['services', 'Services'], ['town', 'Town'], ['goals', 'Goals'], ['log', 'Log']], ASK_TAB = { contracts: 'clients', clients: 'clients', services: 'services', town: 'town', goals: 'goals' };
+const ASKS = [['clients', 'Clients'], ['guests', 'Guests'], ['services', 'Services'], ['town', 'Town'], ['goals', 'Goals'], ['log', 'Log']], ASK_TAB = { contracts: 'clients', clients: 'clients', guests: 'guests', services: 'services', town: 'town', goals: 'goals' };
 const FINGERS = [['One finger', 'moves the view'], ['Two fingers', 'zoom and turn the view'], ['Two fingers up or down', 'tilt the view'], ['A tap', 'chooses a boat, a berth or a building; water, people and the church answer'], ['Two taps', 'go there'], ['A long press on a place', 'sends the chosen boat there'], ['One finger, when you follow a boat', 'looks around her']];
 const RESCUE = { ask: ['Ask me', 'A card stops the clock and asks what to do.'], tow: ['Send a tug', 'Your own tug goes when one is free, otherwise a hired one.'], limp: ['Limp home', 'She comes home at half speed and earns less.'] };
 // Four buttons for what is used all the time. The other pages are in the menu at the top; money, stars and weather also open theirs.
@@ -394,22 +394,32 @@ export class UI {
   openMenu(on = true) { this.menuOn = on; this.held = null; this.dirty = true; if (on) this.app.play('open'); }
   // The pages that are not needed every minute. A dot on the button tells that something is new there.
   menuView() {
-    const on = !!this.menuOn, new_ = this.badges(), some = new_.today || new_.locals, go = k => { this.openMenu(false); if (k === 'today') this.openToday(); else if (k === 'settings') this.dialog({ name: 'settings' }); else this.toggleDrawer(k); };
+    const on = !!this.menuOn, new_ = this.badges(), some = new_.locals, go = k => { this.openMenu(false); if (k === 'today') this.openToday(); else if (k === 'settings') this.dialog({ name: 'settings' }); else this.toggleDrawer(k); };
     return h('div', { class: 'menu-box', key: 'menubox' }, this.btn('', () => this.openMenu(!this.menuOn), { cls: `menu${some ? ' news' : ''}`, key: 'menu', icon: 'menu', expanded: on, label: some ? 'Menu. Something is new.' : 'Menu', title: 'Menu' }),
       on && h('div', { class: 'menu-pop', key: 'pop' }, MENU.map(([k, label, key]) => h('button', { key: k, 'data-m': k, onclick: () => go(k) }, icon({ today: 'calm', settings: 'menu' }[k] || k), h('span', null, label), new_[k] ? h('em', null, String(new_[k])) : key && !this.small && h('kbd', null, key)))));
+  }
+  // How many requests wait for an answer, by tab.
+  asksNew() {
+    const { sim } = this, s = sim.s, flag = sim.flag();
+    return { clients: s.contracts.active.length < sim.contractSlots() ? s.contracts.offers.length : 0, guests: (flag && !flag.let && flag.have < flag.n ? 1 : 0) + s.asks.filter(a => a.door && sim.freeBerth(a.size)).length + (s.tomas ? 0 : Math.min(s.picks, s.asks.filter(a => !a.door && sim.freeBerth(a.size)).length)), town: (s.call ? 1 : 0) + (s.wish && !s.wish.pick && s.wish.list.length ? 1 : 0) };
+  }
+  // The button of the requests opens the tab where somebody waits.
+  requests() {
+    if (this.drawer === 'contracts') return this.closeDrawer(); const n = this.asksNew(); this.forBerth = null; this.openDrawer(this.sim.learning() ? 'clients' : ['clients', 'guests', 'town'].find(k => n[k]) || 'clients');
   }
   // What is new, for the buttons below and for the menu. On a phone there is room for a number, not for words.
   badges() {
     const { sim } = this, s = sim.s, idle = s.boats.filter(b => b.mine && b.nav.st === 'berth' && !b.busy).length + (sim.learning() ? s.boats.filter(b => !b.mine && sim.status(b.id).key === 'idle').length : sim.waiting().length), free = sim.contractSlots() - s.contracts.active.length, flag = sim.flag();
-    const asks = s.tomas ? 0 : s.asks.filter(a => (a.door || s.picks > 0) && sim.freeBerth(a.size)).length;
-    const G = sim.goal(), badge = { goals: G ? `${Math.min(G.need, G.items.filter(i => i.done).length)} of ${G.need}` : '', today: flag && !flag.let && flag.have < flag.n ? 'Vivian' : asks ? many(asks, 'guest') : '', locals: s.sight && !s.sight.seen && this.notices.some(n => n.key === 'sight') ? 'look!' : this.dealt().some(c => c.key === 'tale') ? '1' : '', fleet: idle ? `${idle} idle` : '', contracts: s.call || s.wish && !s.wish.pick && s.wish.list.length || free > 0 && s.contracts.offers.some(c => c.aim) ? 'choose 1' : s.contracts.active.length === 1 ? `${Math.floor(s.contracts.active[0].have)} of ${s.contracts.active[0].need}` : s.contracts.active.length ? `${s.contracts.active.length} jobs` : free > 0 && s.contracts.offers.length ? `${s.contracts.offers.length} new` : '' };
-    const jobs = s.contracts.active, brief = this.small && { goals: G ? `${Math.min(G.need, G.items.filter(i => i.done).length)}/${G.need}` : '', today: badge.today === 'Vivian' ? '!' : asks || '', locals: badge.locals && badge.locals !== '1' ? '!' : badge.locals, fleet: idle || '', contracts: badge.contracts === 'choose 1' ? '!' : jobs.length === 1 ? pct(jobs[0].have / jobs[0].need) : jobs.length || (badge.contracts ? s.contracts.offers.length : '') };
+    const viv = flag && !flag.let && flag.have < flag.n, asks = this.asksNew().guests - (viv ? 1 : 0);
+    const G = sim.goal(), badge = { goals: G ? `${Math.min(G.need, G.items.filter(i => i.done).length)} of ${G.need}` : '', locals: s.sight && !s.sight.seen && this.notices.some(n => n.key === 'sight') ? 'look!' : this.dealt().some(c => c.key === 'tale') ? '1' : '', fleet: idle ? `${idle} idle` : '', contracts: s.call || s.wish && !s.wish.pick && s.wish.list.length || free > 0 && s.contracts.offers.some(c => c.aim) ? 'choose 1' : viv ? 'Vivian' : asks ? many(asks, 'guest') : s.contracts.active.length === 1 ? `${Math.floor(s.contracts.active[0].have)} of ${s.contracts.active[0].need}` : s.contracts.active.length ? `${s.contracts.active.length} jobs` : free > 0 && s.contracts.offers.length ? `${s.contracts.offers.length} new` : '' };
+    const jobs = s.contracts.active, brief = this.small && { goals: G ? `${Math.min(G.need, G.items.filter(i => i.done).length)}/${G.need}` : '', locals: badge.locals && badge.locals !== '1' ? '!' : badge.locals, fleet: idle || '', contracts: ['choose 1', 'Vivian'].includes(badge.contracts) ? '!' : asks ? asks : jobs.length === 1 ? pct(jobs[0].have / jobs[0].need) : jobs.length || (badge.contracts ? s.contracts.offers.length : '') };
     return brief || badge;
   }
+  press(k) { if (k === 'contracts' && !this.sim.learning()) this.requests(); else this.toggleDrawer(k); }
   navView() {
     const badge = this.badges(), brief = this.small && badge;
-    if (brief) return NAV.map(([k, label]) => h('button', { key: k, 'data-d': k, 'aria-pressed': String(this.drawer === k), onclick: () => this.toggleDrawer(k) }, icon(k), h('span', null, label), brief[k] ? h('em', null, String(brief[k])) : null));
-    return NAV.map(([k, label, key]) => h('button', { key: k, 'data-d': k, 'aria-pressed': String(this.drawer === k), onclick: () => this.toggleDrawer(k), title: `${label} (${key})` }, icon(k), h('span', null, label), badge[k] ? h('em', null, badge[k]) : h('kbd', null, key)));
+    if (brief) return NAV.map(([k, label]) => h('button', { key: k, 'data-d': k, 'aria-pressed': String(this.drawer === k), onclick: () => this.press(k) }, icon(k), h('span', null, label), brief[k] ? h('em', null, String(brief[k])) : null));
+    return NAV.map(([k, label, key]) => h('button', { key: k, 'data-d': k, 'aria-pressed': String(this.drawer === k), onclick: () => this.press(k), title: `${label} (${key})` }, icon(k), h('span', null, label), badge[k] ? h('em', null, badge[k]) : h('kbd', null, key)));
   }
   // For fingers, what the keys H and O do, and full screen when the browser was left with its address bar.
   toolsView() {
@@ -576,8 +586,8 @@ export class UI {
     const { app } = this, next = this.asker(); if (!app.settings.glide || this.sim.learning()) return app.select(v ? { kind: 'visitor', id: v.id } : null);
     app.select(null); if (next && app.fleet.pose(next.id)) this.turn.next({ kind: 'ask', id: next.id }); else { if (v && app.fleet.pose(v.id)?.vis) app.focus({ kind: 'visitor', id: v.id }, 1.4); this.turn.back(4); }
   }
-  showGuests() { const { sim, app } = this, s = sim.s, a = this.asker() || s.asks[0]; this.closeDrawer(false); this.turn.begin(); if (a && app.fleet.pose(a.id)) app.visit({ kind: 'ask', id: a.id }); else this.openToday(); }
-  showRival() { this.closeDrawer(false); if (this.app.fleet.pose('rival')) this.app.visit({ kind: 'rival', id: 'rival' }); else this.openToday(); }
+  showGuests() { this.openDrawer('guests'); }
+  showRival() { this.closeDrawer(false); if (this.app.fleet.pose('rival')) this.app.visit({ kind: 'rival', id: 'rival' }); else this.openDrawer('guests'); }
 
   // Good trips waiting at a place: a full dot is there to take, an empty one grows back.
   dots(q) {
@@ -779,7 +789,7 @@ export class UI {
       const s = this.sim.s;
       return this.switcher('Show', [['town', 'Town'], ['finds', `Collection ${Object.keys(s.album).length} of ${Object.keys(C.FINDS).length}`], ['crew', 'Skippers']], this.localTab, k => { this.localTab = k; this.$drawer.querySelector('.d-body').scrollTop = 0; });
     }
-    if (name === 'contracts') { const s = this.sim.s, free = s.contracts.active.length < this.sim.contractSlots(), n = { clients: free ? s.contracts.offers.length : 0, town: (s.call ? 1 : 0) + (s.wish && !s.wish.pick && s.wish.list.length ? 1 : 0) }; return this.switcher('Show', ASKS.map(([k, t]) => [k, n[k] ? [t, h('em', { class: 'new' }, String(n[k]))] : t]), this.askTab, k => { this.askTab = k; this.$drawer.querySelector('.d-body').scrollTop = 0; }); }
+    if (name === 'contracts') { const s = this.sim.s, n = this.asksNew(); return this.switcher('Show', ASKS.map(([k, t]) => [k, n[k] ? [t, h('em', { class: 'new' }, String(n[k]))] : t]), this.askTab, k => { this.askTab = k; this.$drawer.querySelector('.d-body').scrollTop = 0; }); }
     return null;
   }
   buildDrawer() { return this[{ docks: 'docksTab', buildings: 'buildingsTab', boats: 'boatsTab', projects: 'projectsTab' }[this.tab]](); }
@@ -915,7 +925,8 @@ export class UI {
     }))];
   }
   // Everything that somebody wants from you, one tab for each kind.
-  contractsDrawer() { return h('div', { class: `asks-${this.askTab}`, key: this.askTab }, this[{ clients: 'jobsView', services: 'servicesView', town: 'wantsTab', goals: 'goalsView', log: 'logTab' }[this.askTab]]()); }
+  contractsDrawer() { return h('div', { class: `asks-${this.askTab}`, key: this.askTab }, this[{ clients: 'jobsView', guests: 'guestsView', services: 'servicesView', town: 'wantsTab', goals: 'goalsView', log: 'logTab' }[this.askTab]]()); }
+  guestsView() { return guestsTab(this); }
   wantsTab() { const call = this.callCard(), wish = this.wishCard(); return call || wish ? [call, wish] : [h('p', { key: 'none' }, this.sim.s.tier < 3 ? 'Nobody in town wants anything yet. The weekly wishes begin when you run a bigger harbor.' : 'Nobody in town wants anything now.')]; }
   // A part that is only read now and then: its title opens it.
   foldLine(id, title, kids) { const on = this.open.has(id); return [this.btn([h('span', null, title), h('span', { class: 'f-sign' }, on ? '\u2212' : '+')], () => { if (on) this.open.delete(id); else this.open.add(id); }, { key: `f-${id}`, cls: 'fold-line', expanded: on }), on && kids]; }
@@ -1184,7 +1195,7 @@ export class UI {
   // The page of the morning. It opens by itself at 06:00 unless the player asked it not to; the clock stands still while any dialog is open.
   openToday() {
     const { app } = this; if (this.sim.s.hands || !app.playing || this.dialogs.length) return; if (app.placement) app.endPlacement();
-    this.todayDue = false; this.notices = this.notices.filter(n => !n.intro && n.key !== 'flag'); this.teller.drop(n => n.intro || n.key === 'flag' || n.key === 'report'); app.play('open'); this.dialog({ name: 'today', onEscape: () => { if (!this.todayState?.open) return this.closeDialog(); const card = this.$dialog.querySelector('.t-guest[aria-expanded=true]'); this.todayState.open = null; this.drawDialog(); card?.focus({ preventScroll: true }); } });   // the page says those words itself
+    this.todayDue = false; this.teller.drop(n => n.key === 'report'); app.play('open'); this.dialog({ name: 'today' });   // the page says itself what yesterday was
   }
   // At 06:00: at once, or as soon as the player is done with what is in hand.
   morning() {

@@ -1,4 +1,4 @@
-// The page of the morning: yesterday, the weather, the sea, guests and Vivian. Drawn from sim.today(); what is open on it lives in ui.todayState.
+// The page of the day, only to read, the tab of the guests among the requests, and the panels of the vessels outside. Drawn from sim.today().
 import * as D from './data.js';
 import { WEATHER, giftText, RIVAL_LEVELS } from './content.js';
 import { usd } from './sim.js';
@@ -12,32 +12,34 @@ const swap = (text, on, label, fn, why = '') => h('label', { class: `t-switch${w
   h('input', { type: 'checkbox', role: 'switch', checked: on, disabled: !!why, 'aria-label': label, onchange: fn }));
 
 
+// Only to read: what yesterday was, and what this day has. What is to be decided lies in the harbor and under Requests.
 export function todayBox(ui) {
-  const { sim } = ui, T = sim.today(), big = sim.s.tier > 1;
-  const early = sim.s.now % DAY < MORNING + HOUR; if (ui.todayState?.day !== T.day) { ui.todayState = { day: T.day, open: null, asks: [], all: false, past: outcomes(sim, T) }; }
-  const left = [], idle = sim.s.boats.filter(b => sim.status(b.id).key === 'idle'), K = sim.s.contracts, jobs = K.active.length < sim.contractSlots() ? K.offers.length : 0;
-  const go = (text, fn) => h('button', { type: 'button', class: 'link', key: text, onclick: () => { ui.closeDialog(); fn(); } }, text);
-  if (big && !T.tomas && T.picks > 0 && T.asks.some(a => !a.door && a.berths.length)) left.push(`You can still welcome ${many(T.picks, 'guest')}.`);
-  if (T.asks.some(a => a.door && a.berths.length)) left.push('Vivian\u2019s guest waits for a berth.');
-  if (idle.length) left.push(go(idle.length === 1 ? `${idle[0].name} has no orders.` : `${idle.length} boats have no orders.`, () => ui.showIdle()));
-  if (jobs) left.push(go(K.offers[0].aim && jobs > 1 ? `${jobs} clients ask, choose one.` : `${many(jobs, 'contract')} on offer.`, () => ui.openDrawer('contracts')));
-  const W = sim.s.wish; if (W && !W.pick && W.list.length) left.push(go('The town has wishes, choose one.', () => ui.openDrawer('town')));
-  // On a phone more than two reminders would take a quarter of the screen: they stand at the end of the page, and the line above the button leads there.
+  const { sim } = ui, T = sim.today(), early = sim.s.now % DAY < MORNING + HOUR; if (ui.todayState?.day !== T.day) ui.todayState = { day: T.day, past: outcomes(sim, T) };
   const soon = !sim.learning() && (sim.s.now % DAY >= EVENING || sim.s.now % DAY < MORNING) ? sim.tomorrow().slice(0, 4) : [];
-  const lots = ui.small && left.length > 2, show = () => ui.$dialog.querySelector('.t-left')?.scrollIntoView({ block: 'end', behavior: ui.app.settings.reduce ? 'auto' : 'smooth' });
   return [
-    h('header', { class: 't-head', key: 'head' }, h('h1', null, `Day ${T.day}`), h('div', { class: 't-past' }, yesterday(T.yesterday, ui.todayState.past)), aim(ui)),
-    h('div', { class: `t-body${big ? '' : ' one'}`, key: 'body' }, soon.length > 0 && h('section', { class: 't-soon', key: 'soon' }, h('header', null, h('h2', null, 'Tomorrow')), h('ul', { class: 't-news' }, soon.map(x => h('li', { key: x.key }, x.key === 'flag' ? pic('flag') : icon(SOON[x.key] || x.key), x.text)))), sky(sim, T), !big && spoken(ui, T),
-      big && T.flag && vivian(ui, T), sea(ui, T), big && h('div', { class: 't-side', key: 'side' }, guests(ui, T), spoken(ui, T)),
-      lots && h('ul', { class: 't-left', key: 'left' }, left.map((x, i) => h('li', { key: `l${i}` }, x)))),
-    h('footer', { class: 't-foot', key: 'foot' }, h('p', null, lots ? h('button', { type: 'button', class: 'link', key: 'more', onclick: show }, `${left.length} things are still open.`) : left.length ? left.flatMap((x, i) => i ? [' ', x] : [x]) : 'Nothing else to decide now.'), ui.btn(early ? 'Start the day' : 'Go on', () => ui.endToday(early), { cls: 'main', key: 'go' })),
+    h('header', { class: 't-head', key: 'head' }, h('h1', null, `Day ${T.day}`)),
+    h('div', { class: 't-body one', key: 'body' }, yesterday(T.yesterday, ui.todayState.past), h('section', { class: 't-now', key: 'now' }, h('header', null, h('h2', null, 'Today')), sky(sim, T), list(now(ui, T))),
+      soon.length > 0 && h('section', { class: 't-soon', key: 'soon' }, h('header', null, h('h2', null, 'Tomorrow')), list(soon.map(x => [x.key === 'flag' ? pic('flag') : icon(SOON[x.key] || x.key), x.text])))),
+    h('footer', { class: 't-foot', key: 'foot' }, ui.btn(early ? 'Start the day' : 'Go on', () => ui.endToday(early), { cls: 'main', key: 'go' })),
   ];
 }
-
-// The next stage and the goals nearest to it; leads to the whole list.
-function aim(ui) {
-  const g = ui.sim.goal(), W = ui.sim.s.wish; if (!g) return null; const near = ui.nearest(g).filter(i => !i.done).slice(0, 2);
-  return h('button', { type: 'button', class: 't-aim', key: 'aim', title: 'Open the goals', onclick: () => { ui.closeDialog(); ui.openDrawer('goals'); } }, h('b', null, `Next: ${g.name}`), h('span', null, `${Math.min(g.need, g.items.filter(i => i.done).length)} of ${g.need} goals done`), h('small', null, near.map(i => `${i.label} ${ui.amount(i)}`).join(', ')), W && W.pick && h('small', { class: 't-wish' }, `Town: ${ui.sim.wishText(W.list.find(o => o.kind === W.pick))}, ${W.done ? 'done' : `${Math.floor(W.have)} so far`}`));
+const list = rows => h('ul', { class: 't-news' }, rows.map((r, i) => h('li', { key: `n${i}` }, r[0], h('span', null, r.slice(1)))));
+// What this day has, the dearest first.
+function now(ui, T) {
+  const { sim } = ui, s = sim.s, V = T.flag, out = [], add = (...r) => out.push(r), due = t => dayOf(t) > T.day ? 'tomorrow' : 'today', black = [...new Set(T.sea.filter(r => r.black).map(r => r.place))], free = T.sea.reduce((n, r) => n + (r.black ? 0 : r.free), 0);
+  if (V) add(pic('flag'), V.deal ? `You made a deal with Vivian. She keeps away for ${DEAL.days} days.` : V.have >= V.n ? `Your boats meet Vivian at ${V.place}, ${due(V.at)} at noon.` : V.kind === 'place' ? `Vivian comes to ${V.place} ${due(V.at)} at noon.` : [`Vivian comes ${due(V.at)} at noon.`, ' ', V.wants]);
+  if (black.length) add(pic('flag'), `Vivian is at ${listed(black)}: half pay.`);
+  for (const j of T.jobs) add(icon('contracts'), `${j.title}: ${Math.ceil(j.need - j.have)} to go, due ${due(j.due)} at ${at(j.due)}.`);
+  if (s.tier > 1) {
+    const asks = T.asks.filter(a => !a.door).length, here = s.visitors.filter(v => v.nav.st !== 'out').length;
+    add(pic('sailboat'), T.tomas ? 'Tomas welcomes the guests.' : asks ? T.picks > 0 ? `${many(asks, 'guest')} ${asks === 1 ? 'asks' : 'ask'} for a berth, and you may welcome ${T.picks}.` : 'Enough guests for today.' : 'Nobody asks for a berth today.'); if (here) add(icon('good'), `${many(here, 'guest')} ${here === 1 ? 'lies' : 'lie'} in the harbor.`);
+  }
+  add(icon('fleet'), `${many(free, 'good trip')} at sea for ${many(s.boats.length, 'boat')}.`);
+  for (const r of T.sea.filter(r => r.busy && !r.black)) add(icon('star'), `${r.place}: ${r.busy.text}`);
+  const trail = T.sea.find(r => sim.trailOn(r.route)); if (trail) add(icon('eye'), `${trail.place}: ${lower(sim.trailOn(trail.route).title)}`);
+  const W = s.wish, G = sim.goal(); if (W && W.pick) add(icon('locals'), `Town: ${sim.wishText(W.list.find(o => o.kind === W.pick))}, ${W.done ? 'done' : `${Math.floor(W.have)} so far`}`);
+  if (G) add(icon('good'), `Next: ${G.name}`, '. ', `${Math.min(G.need, G.items.filter(i => i.done).length)} of ${G.need} goals done`);
+  return out;
 }
 
 /* ---------- yesterday ---------- */
@@ -56,17 +58,14 @@ function outcomes(sim, T) {
   const sum = sad.reduce((n, v) => n + v.fee, 0); if (sad.length) add(null, sad[0].name, `${sad.length > 1 ? `${sad.length} guests did not get their wish and paid` : `${sad[0].name} did not get her wish and paid`} ${usd(sum)}, not ${usd(sum * D.GUESTS.happy)}.`);
   return out;
 }
+const IN = { trips: 'Trips', fish: 'Fish', visitors: 'Guests', contracts: 'Contracts', other: 'Other' };
 function yesterday(Y, past) {
-  if (!Y) return h('p', null, 'The first morning in your harbor.');
-  const marks = [Y.best && { good: true, text: Y.best }, Y.worst && { good: false, text: Y.worst }].filter(m => m && !past.some(o => m.text.includes(o.about))), all = [...past, ...marks].slice(0, 4);
-  return [h('p', null, 'Yesterday you ', Y.net < 0 ? 'lost ' : 'earned ', h('b', { class: Y.net < 0 ? 'neg' : '' }, usd(Math.abs(Y.net))), Y.invested > 0 && ` and spent ${usd(Y.invested)} on boats and buildings`, '.'),
-    all.length > 0 && h('p', { class: 't-marks' }, all.map(m => h('span', { class: m.good === null ? 'even' : m.good ? 'ok' : 'warn' }, icon(m.good === null ? 'info' : m.good ? 'good' : 'warn'), m.text)))];
+  if (!Y) return h('section', { class: 't-past', key: 'past' }, h('header', null, h('h2', null, 'Yesterday')), h('p', null, 'The first morning in your harbor.'));
+  const marks = [Y.best && { good: true, text: Y.best }, Y.worst && { good: false, text: Y.worst }].filter(m => m && !past.some(o => m.text.includes(o.about))), all = [...past, ...marks].slice(0, 4), line = (k, t, v) => h('div', { key: k }, h('dt', null, t), h('dd', { class: v < 0 ? 'neg' : '' }, usd(v)));
+  return h('section', { class: 't-past', key: 'past' }, h('header', null, h('h2', null, 'Yesterday'), h('b', { class: `t-net${Y.net < 0 ? ' neg' : ''}` }, `${Y.net > 0 ? '+' : ''}${usd(Y.net)}`)),
+    h('dl', { class: 't-sums' }, Object.entries(IN).filter(([k]) => Math.round(Y.in[k])).map(([k, t]) => line(k, t, Math.round(Y.in[k]))), Y.costs > 0 && line('costs', 'Costs', -Y.costs), Y.invested > 0 && line('new', 'Boats and buildings', -Y.invested)),
+    all.length > 0 && list(all.map(m => [icon(m.good === null ? 'info' : m.good ? 'good' : 'warn', m.good === null ? '' : m.good ? 'ok' : 'warn'), m.text])));
 }
-
-// The newest message; the others after a click.
-const others = T => T.words.filter(w => w.face !== 'vivian');
-function moreWords(ui, T) { const S = ui.todayState, n = others(T).length - 1; return n > 0 && !S.words && ui.btn(`${n} more ${n > 1 ? 'messages' : 'message'}`, () => { S.words = true; ui.held = null; ui.drawDialog(); ui.$dialog.querySelector('.t-words')?.scrollIntoView({ block: 'nearest' }); }, { key: 'more', cls: 'quiet small' }); }
-function spoken(ui, T) { const words = others(T), S = ui.todayState; return words.length ? h('div', { class: 't-words', key: 'words' }, ui.sim.s.tier < 2 && moreWords(ui, T), words.slice(S.words ? 0 : -1).map(w => h('p', { class: 'named' }, portrait(w.face, 'small'), h('span', null, h('b', null, `${w.name}: `), w.text)))) : null; }
 
 /* ---------- weather ---------- */
 function sky(sim, T) {
@@ -94,62 +93,38 @@ function meaning(sim, T, list) {
   return out.length ? out.join(' ') : 'Calm all day: far trips pay in full, and nothing holds your boats back.';
 }
 
-/* ---------- the sea ---------- */
-// From stage 2 on the places are folded: only what is special today is said.
-function seaLine(ui, T, jobs, due) {
-  const { sim } = ui, open = T.sea.filter(r => !r.black), out = T.sea.filter(r => r.black).map(r => r.place), V = T.flag;
-  const trail = T.sea.find(r => sim.trailOn(r.route)), news = [trail && [icon('eye'), `${trail.place}: ${lower(sim.trailOn(trail.route).title)}`], out.length > 0 && [pic('flag'), `Vivian is at ${listed([...new Set(out)])}: half pay.`], V && V.kind === 'place' && !V.deal && V.have < V.n && [pic('flag'), `Vivian comes to ${V.place} ${dayOf(V.at) > T.day ? 'tomorrow' : 'today'} at noon.`],
-    ...open.filter(r => r.busy).map(r => [icon('star'), `${r.place}: ${r.busy.text}`]), ...jobs.filter(j => j.route).map(j => [icon('contracts'), `${j.title}: ${Math.ceil(j.need - j.have)} to go, due ${due(j)}.`])].filter(Boolean);
-  return h('div', { class: 't-fold', key: 'fold' }, news.length ? h('ul', { class: 't-news' }, news.map((n, i) => h('li', { key: `n${i}` }, n))) : h('small', null, 'Nothing special out there today.'));
-}
-function sea(ui, T) {
-  const { sim } = ui, S = ui.todayState, jobs = T.jobs.map(j => ({ ...j, route: sim.s.contracts.active.find(c => c.id === j.id)?.route })), due = j => `${dayOf(j.due) > T.day ? 'tomorrow' : 'today'} at ${at(j.due)}`;
-  const folds = sim.s.tier > 1, open = !folds || ui.seaOpen;
-  return h('section', { class: `t-sea${T.flag || T.sea.length > 6 ? ' tight' : ''}${open ? '' : ' folded'}`, key: 'sea' },
-    h('header', null, h('h2', null, 'At sea'), h('span', { class: 't-count' }, `${many(T.sea.reduce((n, r) => n + (r.black ? 0 : r.free), 0), 'good trip')}, ${many(sim.s.boats.length, 'boat')}`), folds && open && ui.btn('?', () => { S.help = !S.help; }, { cls: 'quiet t-ask', key: 'ask', label: 'What the dots mean', expanded: !!S.help }),
-      folds && ui.btn(open ? 'Fold' : 'All places', () => { ui.seaOpen = !ui.seaOpen; }, { cls: 'small', key: 'places', expanded: open })),
-    !open && seaLine(ui, T, jobs, due), open && [h('p', { class: 't-key', key: 'key' }, h('span', null, h('i', { class: 'dot on' }), 'A trip at full pay'), h('span', null, h('i', { class: 'dot' }), 'Grows back')),
-    (sim.s.tier < 2 || S.help) && h('p', { key: 'dots' }, 'Every trip uses up one yellow dot. When none is left, trips there pay half. The more you leave in a place, the more come back in the morning.'),
-    h('ul', { key: 'places' }, T.sea.map(r => place(ui, T, r, jobs.find(j => j.route === r.route), due)))],
-    jobs.filter(j => !j.route || !T.sea.some(r => r.route === j.route)).map(j => h('p', { class: 't-job', key: j.id }, icon('contracts'), `${j.title}: ${Math.ceil(j.need - j.have)} to go, due ${due(j)}.`)));
-}
-function place(ui, T, r, job, due) {
-  const { sim } = ui, V = T.flag?.route === r.route ? T.flag : null, noon = V && (dayOf(V.at) > T.day ? 'tomorrow' : 'today'), tight = T.flag || T.sea.length > 6, stays = V && !V.deal && V.have < V.n;
-  const dots = Math.min(r.free, 12);
-  const low = stays ? [pic('flag'), tight ? `Vivian, ${noon} noon` : `Vivian comes ${noon} at noon${noon === 'today' ? '. What you leave is hers' : ''}`] : '';
-  return h('li', { key: r.route, class: r.black ? 'black' : '' }, h('span', { class: 't-name' }, h('b', null, r.place), h('small', { class: T.sea.some(o => o !== r && o.place === r.place) ? 'twin' : '' }, sim.sea(r.route).label)),
-    r.black ? h('span', { class: 't-mid' }, h('span', { class: 't-line' }, pic('flag'), h('b', null, 'Vivian is here')), h('small', null, `Half pay until day ${dayOf(r.black)}`))
-      : h('span', { class: 't-mid' }, h('span', { class: 't-line', role: 'img', 'aria-label': many(r.free, 'good trip') }, Array.from({ length: Math.min(12, Math.max(r.max, dots)) }, (_, i) => h('i', { class: i >= dots ? 'dot' : 'dot on' })), !r.free && h('small', null, 'none left')),
-        h('small', { class: low ? 't-low' : '' }, sim.resting(r.route) && h('b', null, 'Rests for Tomas '), sim.trailOn(r.route) && h('b', { class: 'busy' }, sim.trailOn(r.route).title), r.busy && h('b', { class: 'busy' }, tight ? r.busy.short : r.busy.text), low || (r.full ? 'Full' : `+${r.tomorrow} tomorrow${r.gifts ? ', thanks to a guest' : ''}`))),
-    job && h('small', { class: 't-job' }, icon('contracts'), `Contract: ${Math.ceil(job.need - job.have)} more, due ${due(job)}`));
-}
-
 /* ---------- guests ---------- */
+// The tab of the requests: Vivian when she is on her way, who asks, and who lies here.
+export function guestsTab(ui) {
+  const { sim } = ui, T = sim.today(); if (sim.s.tier < 2) return h('p', { key: 'none' }, 'Guests ask for a berth when you run a bigger harbor.');
+  if (ui.guestState?.day !== T.day) ui.guestState = { day: T.day, open: null, asks: [] };
+  return [T.flag && vivian(ui, T), guests(ui, T)];
+}
+const redraw = ui => { ui.held = null; ui.render(); };
 function guests(ui, T) {
-  const { sim } = ui, S = ui.todayState; for (const a of T.asks) if (!S.asks.some(q => q.id === a.id)) S.asks.push(a);
+  const { sim } = ui, S = ui.guestState; for (const a of T.asks) if (!S.asks.some(q => q.id === a.id)) S.asks.push(a);
   const morning = Math.floor((sim.s.now - MORNING) / DAY) * DAY + MORNING, all = sim.s.visitors.filter(v => v.nav.st !== 'out'), here = all.filter(v => v.fee > 0 && (v.leaveAt === null || v.leaveAt - v.stay >= morning)), older = all.filter(v => !here.includes(v)), came = [];
   const rows = S.asks.map(a => { const q = T.asks.find(x => x.id === a.id); if (q) return ask(ui, T, q); const v = here.find(x => x.name === a.name && x.type === a.type && !came.includes(x)); if (v) came.push(v); return v && welcomed(sim, v, a); });
-  rows.unshift(here.filter(v => !came.includes(v)).map(v => welcomed(sim, v, null)));
+  rows.push(here.filter(v => !came.includes(v)).map(v => welcomed(sim, v, null)));
   const any = T.asks.some(a => !a.door), gifts = [...new Set(older.map(v => v.gift).filter(g => g && g !== 'rep'))].map(g => lower(giftText(g)));
   return h('section', { class: 't-guests', key: 'guests' },
-    h('header', null, h('h2', null, 'Guests'), h('span', { class: 't-count' }, !T.asks.length && !here.length ? 'Nobody asks for a berth today.' : T.picks > 0 ? any ? `You may welcome ${T.picks}${here.length ? ' more' : ''} today` : '' : 'Enough guests for today'), moreWords(ui, T),
+    h('header', null, h('span', { class: 't-count' }, !T.asks.length && !here.length ? 'Nobody asks for a berth today.' : T.picks > 0 ? any ? `You may welcome ${T.picks}${here.length ? ' more' : ''} today` : '' : 'Enough guests for today'),
       swap('Let Tomas choose', T.tomas, 'Let Tomas choose the guests. He takes the first on the list, into the first free berth.', e => { sim.setTomas(e.target.checked); S.open = null; ui.app.play('click'); ui.dirty = true; }, sim.whyNotSetTomas())),
     sim.rivalLevel() === 'strong' && h('p', { class: 'warn', key: 'drawn' }, 'Vivian is strong: she takes one of your guests every morning.'),
     T.tomas && h('p', null, 'Every morning Tomas takes the first on the list, into the first free berth. Easy, but guests who get their wish pay more.'),
-    older.length > 0 && h('p', { key: 'older' }, `Still here: ${older.length > 3 ? many(older.length, 'guest') : listed(older.map(v => v.name))}.`, gifts.length > 0 && !T.flag && [' While they stay: ', h('b', null, gifts.join('; ')), '.']),
-    h('div', { class: `t-cards${T.flag && T.asks.length + here.length > 2 ? ' three' : ''}` }, rows));
+    T.asks.length > 0 && T.picks > 0 && T.asks.every(a => !a.berths.length) && ui.btn('Build a dock', () => ui.build('docks'), { key: 'dock', cls: 'small' }), h('div', { class: 't-cards' }, rows), older.length > 0 && h('p', { key: 'older' }, `Still here: ${older.length > 3 ? many(older.length, 'guest') : listed(older.map(v => v.name))}.`, gifts.length > 0 && [' While they stay: ', h('b', null, gifts.join('; ')), '.']));
 }
 const lines = (a, extra) => [h('span', { class: 't-wish' }, extra), h('span', null, a.gift === 'rep' ? 'She brings: ' : 'While she is here: ', h('b', null, a.gift === 'rep' ? `a good word, reputation +${D.GUESTS.rep}` : lower(a.giftText)))];
 const docksOf = (sim, a) => [...new Set(a.berths.map(b => b.dock))].map(d => { const all = a.berths.filter(b => b.dock === d); return { d, n: all.length, id: (all.find(b => b.likes) || all[0]).id, likes: all.some(b => b.likes), by: sim.frontOf(d).map(t => lower(D.BUILDINGS[t].label)) }; }).sort((x, y) => y.likes - x.likes);
 const wishOf = (sim, a) => a.door ? '' : a.wish ? ['Would like: ', h('b', null, lower(a.wishText)), a.berths.some(b => b.likes) ? [' ', heart(), ` pays ${usd(a.happyFee)}`] : !a.berths.length ? '' : a.wish === 'alone' ? ' (no such dock now)' : !sim.level(a.wish) ? ' (none yet)' : ' (no free berth there)'] : 'No special wish';
 const dockBtn = (ui, a, k, why, fn) => ui.btn([h('span', null, h('b', null, D.DOCKS[k.d].label), h('small', null, k.by.length ? `In front of the ${k.by.join(' and ')}` : 'Nothing in front', k.n > 1 && `, ${k.n} free`)), h('b', { class: k.likes ? 't-happy' : '' }, k.likes && heart(), 'pays ', usd(k.likes ? a.happyFee : a.fee))], fn, { key: k.d, why, cls: k.likes ? 'likes' : '', label: `${D.DOCKS[k.d].label}, ${k.likes ? 'she is happy there, ' : ''}${usd(k.likes ? a.happyFee : a.fee)}` });
 function ask(ui, T, a) {
-  const { sim } = ui, S = ui.todayState, open = S.open === a.id && a.berths.length > 0, none = !a.berths.length, why = none ? `No ${SIZE[a.size]} berth is free.` : sim.whyNotWelcome(a.id, a.berths[0].id);
+  const { sim } = ui, S = ui.guestState, open = S.open === a.id && a.berths.length > 0, none = !a.berths.length, why = none ? `No ${SIZE[a.size]} berth is free.` : sim.whyNotWelcome(a.id, a.berths[0].id);
   const wish = a.door ? 'From Vivian\u2019s harbor. She does not count for today.' : wishOf(sim, a);
   const docks = docksOf(sim, a);
   return [ui.btn([pic(a.type), h('span', { class: 't-top' }, h('b', null, `${TYPE(a.type)} ${a.name}`), h('small', null, many(a.nights, 'night'))), h('b', { class: 't-fee' }, usd(a.fee)), h('span', { class: 't-more' }, lines(a, none ? why : wish))],
-    () => { S.open = open ? null : a.id; ui.held = null; ui.drawDialog(); ui.$dialog.querySelector('.t-berths > div')?.scrollIntoView({ block: 'nearest' }); }, { key: `a${a.id}`, cls: `t-guest${none ? ' none' : ''}`, why, expanded: open }),
-  open && h('div', { class: 't-berths', key: `b${a.id}`, role: 'group', 'aria-label': `Berths for ${a.name}` }, h('div', null, h('p', null, h('b', null, 'Where shall she lie? '), `She keeps the berth for ${many(a.nights, 'night')}${a.berths.length === 1 ? `, and it is your last free ${SIZE[a.size]} one` : ''}.`), docks.map(k => dockBtn(ui, a, k, '', () => { if (sim.welcome(a.id, k.id)) { S.open = null; ui.app.play('success'); ui.held = null; ui.drawDialog(); ui.$dialog.querySelector(`[data-guest="${a.id}"]`)?.focus({ preventScroll: true }); } }))))];
+    () => { S.open = open ? null : a.id; redraw(ui); ui.$drawer.querySelector('.t-berths > div')?.scrollIntoView({ block: 'nearest' }); }, { key: `a${a.id}`, cls: `t-guest${none ? ' none' : ''}`, why, expanded: open }),
+  open && h('div', { class: 't-berths', key: `b${a.id}`, role: 'group', 'aria-label': `Berths for ${a.name}` }, h('div', null, h('p', null, h('b', null, 'Where shall she lie? '), `She keeps the berth for ${many(a.nights, 'night')}${a.berths.length === 1 ? `, and it is your last free ${SIZE[a.size]} one` : ''}.`), docks.map(k => dockBtn(ui, a, k, '', () => { if (sim.welcome(a.id, k.id)) { S.open = null; ui.app.play('success'); redraw(ui); ui.$drawer.querySelector(`[data-guest="${a.id}"]`)?.focus({ preventScroll: true }); } }))))];
 }
 function welcomed(sim, v, a) {
   const dock = D.DOCKS[v.berth.split('.')[0]].label;
@@ -171,7 +146,7 @@ const DEAL = D.RIVAL.deal, WORTH = ['motorboat', 'fishing', 'tug', 'yacht', 'fer
 function vivian(ui, T) {
   const F = T.flag, when = dayOf(F.at) > T.day ? 'tomorrow' : 'today';
   return h('section', { class: 't-viv', key: 'viv' }, h('div', { class: 'named' }, portrait('vivian'), h('p', null, h('b', null, 'Vivian Black: '), h('span', null, F.deal ? `You made a deal. She keeps away for ${DEAL.days} days.` : F.have >= F.n ? `Your boats meet her at ${F.place}, ${when} at noon.` : `She comes ${when} at noon. ${F.kind === 'place' ? `She wants ${F.place}.` : F.wants}`)),
-    ui.btn('Look at her', () => { ui.closeDialog(); ui.showRival(); }, { key: 'look', cls: 'small' })));
+    ui.btn('Look at her', () => ui.showRival(), { key: 'look', cls: 'small' })));
 }
 
 /* ---------- panels of the vessels outside the harbor ---------- */
