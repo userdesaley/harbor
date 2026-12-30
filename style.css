@@ -274,3 +274,9 @@ html { background: var(--ink); } .howto { margin: 0; padding-inline-start: 2.4re
 .halt { display: flex; align-items: center; gap: 1rem; background: var(--ink); color: var(--paper); border-radius: var(--r); box-shadow: var(--shadow); padding: 0.6rem 0.6rem 0.6rem 1.4rem; } [dir=rtl] .halt { padding: 0.6rem 1.4rem 0.6rem 0.6rem; } .halt > span { flex: 1; min-width: 0; font-size: 1.4rem; line-height: 1.3; } .halt small { display: block; font-size: 1.3rem; } .halt > .ic { flex: none; color: var(--flag); } .halt button.main { flex: none; min-height: 4.4rem; background: var(--flag); border-color: var(--flag); color: var(--ink); font-weight: 600; }
 .halts { display: flex; flex-direction: column; gap: 0.6rem; min-width: 0; } .halts > .next, .halts > .row { width: 100%; }
 #chip .halts > .turn { flex: none; }
+
+/* how far the next stage is */
+#bar .to-next { display: flex; align-items: center; gap: 0.8rem; min-width: 0; padding: 0 0.8rem; font-size: 1.3rem; } #bar .to-next .n { overflow: hidden; text-overflow: ellipsis; } #bar .to-next[aria-pressed=true] { background: #27495c; } .to-next .track { flex: 1; min-width: 5rem; width: 11rem; background: #3c5665; box-shadow: none; } .to-next .track i { background: var(--flag); transition: width 0.6s ease-out; } .to-next b { font-size: 1.4rem; min-width: 3.2rem; text-align: end; }
+.g-way { display: flex; align-items: center; gap: 1rem; max-width: 46rem; margin: 0.6rem 0; } .g-way .track { flex: 1; height: 1rem; }
+#bar .rep .one { color: var(--flag); font-size: 1.4rem; font-weight: 600; }
+.d-goals, .d-stars { display: grid; gap: 1.4rem; align-content: start; }

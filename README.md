@@ -49,7 +49,7 @@ Your aunt left you her harbor, and also her debt. At first you pump out the boat
 | W A S D or arrows | Move the view; steer the boat in the beginning |
 | Space, 1 2 3 | Pause, speed 1x 2x 4x |
 | Y | Today, the page of the morning |
-| B F C G M N L | Build, Fleet, Requests, Goals (in Requests), Map, Money, Locals |
+| B F C G M N L | Build, Fleet, Contracts, The next stage, Map, Money, Locals |
 | H, V, P | Home view, follow the boat, photo mode |
 
 On a phone, held sideways or upright:

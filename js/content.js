@@ -90,7 +90,7 @@ export const frontText = (type, level = 1) => type === 'workshop' ? `Boats here 
 
 // Goals: what is counted, and how to get it.
 export const GOALS = {
-  earned: ['Earned in total', 'Everything your harbor has earned so far.'], boats: ['Boats owned', 'Buy them in the Build menu.'], jobs: ['Contracts done', 'Take them under Requests.'],
+  earned: ['Earned in total', 'Everything your harbor has earned so far.'], boats: ['Boats owned', 'Buy them in the Build menu.'], jobs: ['Contracts done', 'Take them under Contracts.'],
   lots: ['Lots of fish landed', 'Fishing boats bring them in.'], happy: ['Happy guests', 'Give guests the berth they wish for.'], big: ['Charters, crossings and freight', 'Trips by yachts, ferries and cargo ships.'],
   turned: ['Vivian kept away', 'Turn her back with enough boats. A deal with her counts half.'],
 };
@@ -102,7 +102,7 @@ export const GUIDE = [
   { id: 'income',   text: 'A trip pays when the boat is back at the dock.' },
   { id: 'care',     text: 'Boats need care. Open Sandpiper, then refuel and repair her.' },
   { id: 'guest',    text: 'A sailboat asks for a berth. Give your answer on her card.' },
-  { id: 'contract', text: 'Open Requests and take one job.' },
+  { id: 'contract', text: 'Open Contracts and take one job.' },
   { id: 'second',   text: 'Buy a second boat. She will sail in from the sea.' },
   { id: 'trouble',  text: 'Let your boats work. When one needs help, a red card asks what to do.' },
 ];
@@ -121,7 +121,7 @@ export const LOOKS = {
 
 // Each is shown once, at most 25 words.
 export const TIPS = {
-  town: 'Every week three people of the town have a wish. Choose one under Requests, Town. If you do it in time, their thanks helps your harbor for a week.',
+  town: 'Every week three people of the town have a wish. Choose one under Contracts, Town. If you do it in time, their thanks helps your harbor for a week.',
   skippers: `Skippers learn with every trip. Each level earns ${Math.round(SKILL.pay * 100)}% more, sails faster and breaks down less. New candidates come every morning.`,
   rescue: 'Tired of deciding every breakdown? In Fleet you can leave it to the crew: always call a tug, or always limp home.',
   warehouse: 'Fish now goes into the warehouse. It sells by itself when the price reaches the limit you set under Money.',
@@ -142,13 +142,13 @@ export const CALLS = {
 export const INTROS = {
   sea:    { who: 'tomas', text: 'The yellow dots are good trips, and every trip uses one up. The more you leave in a place, the more come back in the morning.' },
   storm:  { who: 'tomas', text: sim => `A storm comes at ${sim.at(sim.stormAhead().from)}. Everybody goes home, only the fishing boats may stay. They are paid well for it, and one in three comes back damaged.` },
-  guests: { who: 'tomas', text: 'Boats have started to ask for a berth, and we may take one a day. They lie outside the breakwater. Look under Requests, Guests, and choose a berth for one.' },
+  guests: { who: 'tomas', text: 'Boats have started to ask for a berth, and we may take one a day. They lie outside the breakwater. Look under Contracts, Guests, and choose a berth for one.' },
   name:   { who: 'tomas', text: `People speak well of us. Every ${GUESTS.fame} points of reputation bring one more boat that asks for a berth.` },
   stars:  { who: 'tomas', text: 'A contract done in time gives us a better name, those are the stars. One that is late costs stars, and with fewer stars fewer guests come and they pay less.' },
   front:  { who: 'tomas', text: 'A building helps the dock right in front of it. Think about who lies there before you build.' },
   flag:   { who: 'vivian', text: sim => `Do you see my black yacht out there, darling? Tomorrow at noon I take ${sim.flag().place}. Send ${sim.flag().n === 1 ? 'a boat' : `${sim.flag().n} boats`} to meet me, or call me about a deal. Or do nothing at all. I like that best.` },
   jobs:   { who: 'tomas', text: 'Clients ask us every morning now, and we can take only one of them. One is in a hurry and pays best, but do not be late. A regular comes back and pays more each time. A friend pays little, but brings a guest and a good name.' },
-  goals:  { who: 'tomas', text: sim => { const n = ['', 'one', 'two', 'three', 'four', 'five'][sim.goal()?.need ?? 3]; return `Under Requests you see what the town needs before it lets us grow. It wants ${n} things from that list, not all of them. Take the ${n} that suit us.`; } },
+  goals:  { who: 'tomas', text: sim => { const n = ['', 'one', 'two', 'three', 'four', 'five'][sim.goal()?.need ?? 3]; return `The bar at the top shows how far the next stage is. Press it, and you see what the town needs before it lets us grow. It wants ${n} things from that list, not all of them. Take the ${n} that suit us.`; } },
   crew:   { who: 'tomas', text: sim => `${sim.alone()?.name || 'She'} has no skipper yet. Each of them has a strong side and a weak one, so take one who suits her trips. Or steer her yourself.` },
   money:  { who: 'tomas', text: 'Six in the morning. Wages, upkeep and the bank take their share now. Under Money you see what comes in and what goes out.' },
   people: { who: 'tomas', text: 'It is good that you listen to people. After four talks they are friends, and a friend helps the harbor for good. You find them under Locals.' },
@@ -159,8 +159,8 @@ export const INTROS = {
   menu:   { who: 'tomas', text: 'Today, Money and Locals are in the menu at the top, beside the settings. A dot there tells you that something is new.' },
   office: { who: 'tomas', text: 'You send every boat by hand. With a management office a boat can repeat her trips by herself.' },
   repeat: { who: 'tomas', text: 'The office is ready. Open a boat and press Repeat at one of her trips, then she goes out again and again.' },
-  service: { who: 'tomas', text: 'No time for hoses and hammers? A company can refuel or repair our boats for a week. Look under Requests, Services.' },
-  clean:  { who: 'tomas', text: 'Rocks and logs again. A company can keep the sea clean for a week. You find it under Requests, Services.' },
+  service: { who: 'tomas', text: 'No time for hoses and hammers? A company can refuel or repair our boats for a week. Look under Contracts, Services.' },
+  clean:  { who: 'tomas', text: 'Rocks and logs again. A company can keep the sea clean for a week. You find it under Contracts, Services.' },
   refit:  { who: 'tomas', text: sim => `${sim.worker()?.name || 'She'} works hard for us. A better engine, a stronger hull or more comfort: she can have one of the three.` },
 };
 
@@ -192,7 +192,7 @@ export const HELP_PAGES = [
     ['project', 'Projects', 'Partners on the islands, and in the end the Grand Harbor. You find them under Build.', 3],
   ]],
   ['Guests and jobs', [
-    ['guests',  'Guests', `Every morning boats wait outside the breakwater. Under Requests, Guests, you choose a berth for them; a press on the boat does it too. If she gets the place she wishes for, she pays ${pc(GUESTS.happy - 1)} more.`, 2],
+    ['guests',  'Guests', `Every morning boats wait outside the breakwater. Under Contracts, Guests, you choose a berth for them; a press on the boat does it too. If she gets the place she wishes for, she pays ${pc(GUESTS.happy - 1)} more.`, 2],
     ['jobs',    'Contracts', 'A client pays on top of the trips when the job is done in time. A job that is late costs money and stars.'],
     ['busy',    'A busy place', `Now and then one place pays ${pc(CROWD.pay - 1)} more for ${CROWD.days} days. You hear of it the morning before.`, CROWD.tier],
     ['call',    'Only you', 'Sometimes somebody asks for you at the wheel. It pays well, and it costs nothing to say no.', CALL.tier],

@@ -16,7 +16,7 @@ Nothing is decided on this page. It has one button, which closes it ("Start the 
 | Today | The weather for 48 hours and what it means for your trips, Vivian's plans, contracts that are due, how many guests ask and lie here, good trips at sea, busy places, the wish of the town, the next stage |
 | Tomorrow | In the evening and at night: what the next day brings |
 
-What waits for an answer is under **Requests**: clients, guests (with Vivian on top when she is coming), services, the town, goals and the log. The button opens the tab where somebody waits (`ui.requests()`, `ui.asksNew()`). A press on a guest or on Vivian in the picture still opens her own panel.
+What waits for an answer is under **Contracts**: clients, guests (with Vivian on top when she is coming), services, the town and the log. The button opens the tab where somebody waits (`ui.requests()`, `ui.asksNew()`). A press on a guest or on Vivian in the picture still opens her own panel.
 
 ## Building time
 
@@ -138,7 +138,7 @@ Every message has a button that closes it. One about a sight stays 12 seconds; t
 
 ## Screen
 
-- Top: money, stars, day and clock, weather, speed. Left: cards and messages. Right: what you have selected. Bottom: Build, Fleet, Requests, Map, the four pages used all the time. Today, Locals, Money and Settings are in the menu at the top; a dot on it tells that something is new, and a press on the weather or the money opens Today and Money directly. Requests has a tab for each kind, with a number where something waits: Clients (jobs), Services (fuel, repair, sea cleaning), Town (who asks for you at the wheel, and the weekly wish), Goals of the next stage, and the harbor log. A card shows only what is needed to choose; "More" shows the rest.
+- Top: money, stars (a press says what raises and lowers them), a meter of the way to the next stage (a press shows its goals; it is the mean of the nearest goals, as many as the stage asks for), day and clock, weather, speed. Left: cards and messages. Right: what you have selected. Bottom: Build, Fleet, Contracts, Map, the four pages used all the time. Today, Locals, Money and Settings are in the menu at the top; a dot on it tells that something is new, and a press on the weather or the money opens Today and Money directly. Contracts has a tab for each kind, with a number where something waits: Clients (jobs), Services (fuel, repair, sea cleaning), Town (who asks for you at the wheel, and the weekly wish), and the harbor log. A card shows only what is needed to choose; "More" shows the rest.
 - One dialog at a time. Another waits underneath and is shown when the first is closed. The clock stands still while a dialog is open and goes on when it is closed.
 - Everything works with mouse, touch and keyboard, on a computer, a tablet and a phone from 640 x 360 up.
 

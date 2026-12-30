@@ -14,7 +14,7 @@ You inherit a broken harbor, one bad boat and a debt. You sail the first trips y
 - You steer a boat only in the beginning.
 
 **The basic loop**
-1. At 06:00 a new day begins and the clock runs on. Guests who ask for a berth lie outside the breakwater; choose their berths under Requests, Guests, or press one. The "Today" page only sums up: what yesterday brought and what this day has.
+1. At 06:00 a new day begins and the clock runs on. Guests who ask for a berth lie outside the breakwater; choose their berths under Contracts, Guests, or press one. The "Today" page only sums up: what yesterday brought and what this day has.
 2. You make a few choices and start the day.
 3. Boats sail, earn money, use fuel and wear out.
 4. You spend the money on boats, docks and buildings.
@@ -287,7 +287,7 @@ At stage 5, when her strength is 20 or less, you can buy her company for $400,00
 
 ### The wishes of the town (from stage 3)
 
-Every 7 days, at 06:00, three people of the town have a wish. You choose one under Requests and have the rest of that week to do it. You cannot change it. There is no penalty if you do not manage it. The thanks comes as soon as it is done. A person you chose does not come again the week after.
+Every 7 days, at 06:00, three people of the town have a wish. You choose one under Contracts and have the rest of that week to do it. You cannot change it. There is no penalty if you do not manage it. The thanks comes as soon as it is done. A person you chose does not come again the week after.
 
 | Who | Wish | Thanks |
 |---|---|---|
@@ -306,7 +306,7 @@ Every 7 days, at 06:00, three people of the town have a wish. You choose one und
 - Wages, upkeep and staff are paid at 06:00.
 - **Loan:** one at a time. $5,000 / 15,000 / 60,000 / 200,000 / 400,000 by stage. You pay back 120% in 10 daily parts.
 - **You cannot lose.** There is an overdraft of one day's costs plus $500, and costs beyond it become debt. If you have no boat and cannot afford one, the harbor authority lends you a motorboat for 5 days, at a cost of 5 reputation.
-- **Reputation** runs from 5 to 100. It rises through trips, contracts, guests and stories. Above 50 it grows more slowly and fades by 5% of the excess each day. It is shown as stars. Tomas explains them after the first finished contract, a message says when and why reputation is lost, and Goals lists what raises and lowers it.
+- **Reputation** runs from 5 to 100. It rises through trips, contracts, guests and stories. Above 50 it grows more slowly and fades by 5% of the excess each day. It is shown as stars. Tomas explains them after the first finished contract, a message says when and why reputation is lost, and a press on the stars lists what raises and lowers it.
 
 ## 15. People and surprises
 

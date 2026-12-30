@@ -37,7 +37,7 @@ const SHOW = {
   send: u => u.showBoat(b => !b.mine), care: u => u.showBoat(b => !b.mine), skipper: u => u.showBoat(b => !b.mine), refit: u => { u.fold.add('more'); u.showBoat(b => !b.mine && !b.refit); }, crew: u => u.showBoat(b => b.mine), repeat: u => u.sim.mayRepeat() ? u.showBoat(b => !b.mine && !b.order.repeat) : u.build('buildings'),
   map: u => u.openDrawer('map'), sea: u => u.openDrawer('map'), busy: u => u.openDrawer('map'), trouble: u => u.openDrawer('fleet'), skippers: u => u.openDrawer('fleet'), rescue: u => u.openDrawer('fleet'),
   front: u => u.build('buildings'), office: u => u.build('buildings'), special: u => u.build('buildings'), dock: u => u.build('docks'), project: u => u.build('projects'), investments: u => u.build('projects'), verran: u => u.build('projects'), finale: u => u.build('projects'), buyout: u => u.build('projects'),
-  jobs: u => u.openDrawer('clients'), service: u => u.openDrawer('services'), clean: u => u.openDrawer('services'), rocks: u => u.openDrawer('services'), call: u => u.openDrawer('town'), town: u => u.openDrawer('town'), goals: u => u.openDrawer('goals'), name: u => u.openDrawer('goals'), stars: u => { u.openDrawer('goals'); u.open.add('stars'); u.dirty = true; },
+  jobs: u => u.openDrawer('clients'), service: u => u.openDrawer('services'), clean: u => u.openDrawer('services'), rocks: u => u.openDrawer('services'), call: u => u.openDrawer('town'), town: u => u.openDrawer('town'), goals: u => u.openDrawer('goals'), name: u => u.openDrawer('goals'), stars: u => u.openDrawer('stars'),
   weather: u => u.weather(), rough: u => u.weather(), storm: u => u.weather(), guests: u => u.showGuests(), flag: u => u.sim.s.flag ? u.showRival() : u.build('projects'),
   people: u => u.openDrawer('locals'), finds: u => { u.openDrawer('locals'); u.localTab = 'finds'; u.dirty = true; }, trail: u => { u.openDrawer('locals'); u.localTab = 'finds'; u.dirty = true; }, money: u => u.openDrawer('money'), loan: u => u.openDrawer('money'), fish: u => u.openDrawer('money'), warehouse: u => u.openDrawer('money'), pace: () => {},
 };
@@ -51,13 +51,12 @@ const UNLOCKS = {
 };
 const KEYS = [['Space', 'pause'], ['1 2 3', 'speed'], ['Y', 'Today'], ['B F C G M N L', 'open panels'], ['Tab', 'next alert'], ['W A S D, arrows', 'move'], ['Q E', 'turn'], ['R T', 'tilt'], ['+ -', 'zoom'], ['H', 'whole harbor'], ['O', 'from above'], ['V', 'follow the boat'], ['P', 'photo mode'], ['F3', 'performance'], ['Esc', 'close']];
 // The list of requests has a tab for each kind. A name that leads straight to one of them can be opened like a drawer.
-const ASKS = [['clients', 'Clients'], ['guests', 'Guests'], ['services', 'Services'], ['town', 'Town'], ['goals', 'Goals'], ['log', 'Log']], ASK_TAB = { contracts: 'clients', clients: 'clients', guests: 'guests', services: 'services', town: 'town', goals: 'goals' };
+const ASKS = [['clients', 'Clients'], ['guests', 'Guests'], ['services', 'Services'], ['town', 'Town'], ['log', 'Log']], ASK_TAB = { contracts: 'clients', clients: 'clients', guests: 'guests', services: 'services', town: 'town' };
 const FINGERS = [['One finger', 'moves the view'], ['Two fingers', 'zoom and turn the view'], ['Two fingers up or down', 'tilt the view'], ['A tap', 'chooses a boat, a berth or a building; water, people and the church answer'], ['Two taps', 'go there'], ['A long press on a place', 'sends the chosen boat there'], ['One finger, when you follow a boat', 'looks around her']];
 const RESCUE = { ask: ['Ask me', 'A card stops the clock and asks what to do.'], tow: ['Send a tug', 'Your own tug goes when one is free, otherwise a hired one.'], limp: ['Limp home', 'She comes home at half speed and earns less.'] };
 // Four buttons for what is used all the time. The other pages are in the menu at the top; money, stars and weather also open theirs.
-const NAV = [['build', 'Build', 'B'], ['fleet', 'Fleet', 'F'], ['contracts', 'Requests', 'C'], ['map', 'Map', 'M']], MENU = [['today', 'Today', 'Y'], ['locals', 'Locals', 'L'], ['money', 'Money', 'N'], ['settings', 'Settings', '']];
-const DRAWER_TITLE = { build: 'Build', fleet: 'Fleet', contracts: 'Requests', map: 'Map', money: 'Money', locals: 'Locals', weather: 'Weather' };
-const GOAL = { earned: 'Earned', lots: 'Fish', happy: 'Happy guests', jobs: 'Contracts', big: 'Big trips', turned: 'Vivian kept away', boats: 'Boats' };   // short names for the line at the top
+const NAV = [['build', 'Build', 'B'], ['fleet', 'Fleet', 'F'], ['contracts', 'Contracts', 'C'], ['map', 'Map', 'M']], MENU = [['today', 'Today', 'Y'], ['locals', 'Locals', 'L'], ['money', 'Money', 'N'], ['settings', 'Settings', '']];
+const DRAWER_TITLE = { build: 'Build', fleet: 'Fleet', contracts: 'Contracts', goals: 'The next stage', stars: 'Reputation', map: 'Map', money: 'Money', locals: 'Locals', weather: 'Weather' };
 const WAITS = { storm: 'Storm: in port', night: 'Waits for 06:00', empty: 'No good trip left', black: 'Waits for Vivian', guard: 'Guards at noon', room: 'Leaves room', rest: 'Rests for Tomas' };   // short, for the Fleet list
 const BRIEF = { 'Waiting for the workshop': 'Waits for repair', 'Waiting to come in': 'Waits outside', 'Waiting to leave': 'Waits to leave', 'You are at the wheel': 'You steer her' };
 const SHORT = { bay: 'Bay', isle: 'Lighthouse', shoal: 'Inshore', deep: 'Deep sea', cove: 'Charter', gull: 'Island', coast: 'Coast', ocean: 'Ocean', salvage: 'Salvage' };
@@ -331,7 +330,7 @@ export class UI {
     if (app.placement) app.placementCheck();
     const sel = !!app.selection && !app.placement;
     cl.toggle('has-drawer', !!this.drawer); cl.toggle('raised', !!this.drawer && !!this.raised); cl.toggle('has-inspector', sel); cl.toggle('folded', sel && this.small && this.short); cl.toggle('map', this.drawer === 'map' && !sim.s.hands);
-    const hands = !!sim.s.hands, talk = this.scene(), wheel = app.wheel?.on; cl.toggle('hands', hands); cl.toggle('guiding', !hands && this.lead.on); cl.toggle('beside', hands && this.small && !this.tall && sim.s.hands.step >= 3 && !talk && !wheel); cl.toggle('steering', !!wheel); cl.toggle('talk', !!talk); if (talk !== this.lastTalk) { this.lastTalk = talk; if (talk) this.speak(talk); }
+    const hands = !!sim.s.hands, talk = this.scene(), wheel = app.wheel?.on; cl.toggle('hands', hands); cl.toggle('guiding', !hands && this.lead.on); cl.toggle('beside', hands && this.small && !this.tall && sim.s.hands.step >= 3 && !talk && !wheel); cl.toggle('steering', !!wheel); cl.toggle('metered', this.metered()); cl.toggle('talk', !!talk); if (talk !== this.lastTalk) { this.lastTalk = talk; if (talk) this.speak(talk); }
     this.put('scene', talk && this.sceneView(talk), !!talk); this.put('wheel', wheel && this.wheelView(), !!wheel && !talk);
     this.put('bar', this.barView()); this.put('nav', this.navView(), !hands && !wheel);
     const chip = hands ? !talk && !wheel && this.stepView() : !talk && !wheel && this.chipView(); this.put('chip', chip, !!chip && !app.placement);
@@ -383,13 +382,27 @@ export class UI {
     const knob = v => this.btn(v ? `${v}x` : '', () => app.setSpeed(v), { key: `s${v}`, pressed: speed === v, icon: v ? null : 'pause', label: v ? `Speed ${v}` : 'Pause', title: v ? `Speed ${v}x` : 'Pause (Space)' });
     return [
       this.btn([h('b', { class: s.money < 0 ? 'neg' : '' }, usd(s.money)), h('span', { class: 'opt' }, `${plus(net)}${s.ledger.days.length ? '/day' : ' today'}`)], () => this.toggleDrawer('money'), { cls: 'money', key: 'money', title: 'Money' }),
-      this.btn([h('span', { class: 'stars', style: `--p:${clamp(s.rep, 0, 100)}%` }, h('span', null, '\u2605\u2605\u2605\u2605\u2605'), h('span', { class: 'on' }, '\u2605\u2605\u2605\u2605\u2605'))], () => { this.toggleDrawer('goals'); if (this.drawer === 'contracts') { this.open.add('stars'); this.held = null; this.render(); this.$drawer.querySelector('.g-stars')?.scrollIntoView({ block: 'start' }); } },
-        { cls: 'rep opt', key: 'rep', label: `Reputation ${Math.round(s.rep)} of 100. What it does.`, title: `Reputation ${Math.round(s.rep)} of 100. It brings more guests, who pay more` }),
+      !this.tall && [this.repView(), this.meterView()],
       h('span', { class: 'when', key: 'when' }, `Day ${sim.day()} `, h('b', null, sim.clock())),
       this.btn([icon(now.look === 'cloudy' ? 'cloudy' : now.state), h('span', null, W(now.state)), next && h('span', { class: 'opt then' }, `then ${next.sure === false ? 'maybe ' : ''}${lower(W(next.state))} ${dayOf(next.from) > sim.day() ? 'tomorrow ' : ''}${at(next.from)}`)], () => this.weather(), { cls: 'wx', key: 'wx', title: 'Weather. Opens the Today page' }),
       h('div', { class: 'speeds', role: 'group', 'aria-label': 'Speed', key: 'speeds' }, !this.tall ? D.SPEEDS.map(knob) : [knob(0), this.btn(`${pace}x`, () => app.setSpeed(speed ? D.SPEEDS[D.SPEEDS.indexOf(pace) + 1] || 1 : pace), { key: 'pace', pressed: speed > 0, label: `Speed ${pace}` })]),      // upright there is room for one button, which goes through the speeds
       s.hands || app.wheel?.on ? this.btn('', () => this.dialog({ name: 'settings' }), { cls: 'menu', key: 'menu', icon: 'menu', label: 'Settings', title: 'Settings' }) : this.menuView(),
+      this.tall && this.metered() && h('div', { class: 'prog', key: 'prog' }, this.repView(), this.meterView()),
     ];
+  }
+  // The stars and how far the next stage is. Upright they have a line of their own under the bar.
+  metered() { return !this.sim.s.hands && !this.app.wheel?.on; }
+  starsLine() { return h('span', { class: 'stars', style: `--p:${clamp(this.sim.s.rep, 0, 100)}%`, 'aria-hidden': 'true' }, h('span', null, '\u2605\u2605\u2605\u2605\u2605'), h('span', { class: 'on' }, '\u2605\u2605\u2605\u2605\u2605')); }
+  repView() {
+    const n = Math.round(this.sim.s.rep), short = this.small && !this.tall && this.narrow;
+    return this.btn(short ? h('span', { class: 'one' }, '\u2605 ', String(n)) : this.starsLine(), () => this.toggleDrawer('stars'), { cls: 'rep', key: 'rep', label: `Reputation ${n} of 100. What it does.`, title: `Reputation ${n} of 100. It brings more guests, who pay more` });
+  }
+  // The share of the way: the goals that are nearest, as many as the stage asks for.
+  way(G) { const L = this.nearest(G); return L.reduce((n, i) => n + clamp(i.have / (i.need || 1), 0, 1), 0) / L.length; }
+  meterView() {
+    const G = this.sim.goal(); if (!G || !this.metered()) return null; const p = Math.min(99, Math.floor(this.way(G) * 100)), done = Math.min(G.need, G.items.filter(i => i.done).length);
+    return h('button', { type: 'button', class: 'to-next', key: 'next-stage', 'aria-pressed': String(this.drawer === 'goals'), 'aria-label': `Next: ${G.name}, ${p}% of the way. ${done} of ${G.need} goals done.`, title: `${done} of ${G.need} goals done`, onclick: () => this.toggleDrawer('goals') },
+      h('span', { class: 'n' }, `Next: ${G.name}`), h('i', { class: 'track' }, h('i', { style: `width:${Math.max(p, 2)}%` })), h('b', null, `${p}%`));
   }
   openMenu(on = true) { this.menuOn = on; this.held = null; this.dirty = true; if (on) this.app.play('open'); }
   // The pages that are not needed every minute. A dot on the button tells that something is new there.
@@ -506,9 +519,8 @@ export class UI {
     if (this.small && app.selection && !app.night) return null;                                         // a panel is open: the line would only say it twice
     const text = sim.hint(this.unseen), turn = !sheet && !sim.s.cards.some(c => c.kind === 'urgent') && !sim.s.boats.some(b => b.mine && b.nav.st === 'berth' && !b.busy) && this.turn.view(); if (turn) return app.selection?.id === this.turn.id ? null : turn;
     const wait = storm && !sim.whyNotSkip(), G = sim.goal(); if (!text) return null;
-    if (G && text.startsWith(`Next: ${G.name}`) && !this.small && !home) return h('button', { class: 'next goals', key: 'goals', type: 'button', onclick: () => this.toggleDrawer('goals') }, h('b', null, `Next: ${G.name}`), this.nearest(G).map(i => h('span', { key: i.key, class: i.done ? 'done' : '', title: i.label }, h('span', null, GOAL[i.key] || i.label), h('b', null, i.done ? 'done' : this.amount(i)), h('i', { class: 'track' }, h('i', { style: `width:${Math.round(clamp(i.have / i.need, 0, 1) * 100)}%` })))));
-    const mate = G && text.startsWith('Next:') && this.mate();
-    return h('div', { class: 'row', key: 'hint' }, this.btn([icon('info'), h('span', null, text)], () => this.nextStep(), { cls: 'next', key: 'next' }), mate && this.btn('Sail along', () => app.along(mate.id), { key: 'along', cls: 'along', title: `Goes out with ${mate.name}` }), wait && this.btn('Skip ahead', () => app.skip(), { cls: 'main', key: 'ahead', title: 'Runs the clock fast until a boat can leave or something needs you' }), sleep);
+    const mate = G && text.startsWith('Next:') && this.mate(), goal = G && text.startsWith('Next:'); if (goal && !mate && !wait && !sleep) return null;      // the meter at the top says it
+    return h('div', { class: 'row', key: 'hint' }, !(goal && (mate || wait)) && this.btn([icon('info'), h('span', null, text)], () => this.nextStep(), { cls: 'next', key: 'next' }), mate && this.btn('Sail along', () => app.along(mate.id), { key: 'along', cls: 'along', title: `Goes out with ${mate.name}` }), wait && this.btn('Skip ahead', () => app.skip(), { cls: 'main', key: 'ahead', title: 'Runs the clock fast until a boat can leave or something needs you' }), sleep);
   }
   // While everybody is out one can go with them: the boat that has left last and can be seen.
   mate() { const { app, sim } = this; return sim.isNight() ? null : sim.s.boats.filter(b => ['out', 'work'].includes(b.nav.st) && b.trip && !b.trip.trouble && !b.trip.helps && app.fleet.pose(b.id)?.vis).sort((a, b) => (a.nav.st === 'work') - (b.nav.st === 'work') || b.nav.t0 - a.nav.t0)[0] || null; }
@@ -540,7 +552,7 @@ export class UI {
   guideGo(id) {
     const { sim, app } = this, first = sim.boat(this.lead.want) || sim.s.boats[0]; if (this.lead.want) return [`Show ${first.name}`, () => { this.closeDrawer(false); app.visit({ kind: 'boat', id: first.id }); }];
     if (id === 'send' || id === 'care') return first && (app.selection?.id !== first.id) ? [`Show ${first.name}`, () => { this.closeDrawer(false); app.visit({ kind: 'boat', id: first.id }); }] : null;
-    if (id === 'fuel') return ['Open Build', () => this.build('buildings')]; if (id === 'second') return sim.guideShort() > 0 && first ? app.selection?.id !== first.id && [`Show ${first.name}`, () => { this.closeDrawer(false); app.visit({ kind: 'boat', id: first.id }); }] : ['Open boats', () => this.build('boats')]; if (id === 'contract') return ['Open Requests', () => this.openDrawer('contracts')];
+    if (id === 'fuel') return ['Open Build', () => this.build('buildings')]; if (id === 'second') return sim.guideShort() > 0 && first ? app.selection?.id !== first.id && [`Show ${first.name}`, () => { this.closeDrawer(false); app.visit({ kind: 'boat', id: first.id }); }] : ['Open boats', () => this.build('boats')]; if (id === 'contract') return ['Open Contracts', () => this.openDrawer('contracts')];
     return null;
   }
 
@@ -934,7 +946,7 @@ export class UI {
     }))];
   }
   // Everything that somebody wants from you, one tab for each kind.
-  contractsDrawer() { return h('div', { class: `asks-${this.askTab}`, key: this.askTab }, this[{ clients: 'jobsView', guests: 'guestsView', services: 'servicesView', town: 'wantsTab', goals: 'goalsView', log: 'logTab' }[this.askTab]]()); }
+  contractsDrawer() { return h('div', { class: `asks-${this.askTab}`, key: this.askTab }, this[{ clients: 'jobsView', guests: 'guestsView', services: 'servicesView', town: 'wantsTab', log: 'logTab' }[this.askTab]]()); }
   guestsView() { return guestsTab(this); }
   wantsTab() { const call = this.callCard(), wish = this.wishCard(); return call || wish ? [call, wish] : [h('p', { key: 'none' }, this.sim.s.tier < 3 ? 'Nobody in town wants anything yet. The weekly wishes begin when you run a bigger harbor.' : 'Nobody in town wants anything now.')]; }
   // A part that is only read now and then: its title opens it.
@@ -995,19 +1007,21 @@ export class UI {
     const s = this.sim.s; return h('div', { class: 'g-log', key: 'log' }, h('ol', { class: 'log' }, s.log.map(l => h('li', { class: l.kind }, h('span', null, `Day ${dayOf(l.t)} ${at(l.t)}`), l.text))), !s.log.length && h('p', null, 'Nothing has happened yet.'));
   }
   // What the town needs before the harbor may grow.
-  goalsView() {
+  goalsDrawer() {
     const { sim } = this, s = sim.s;
     const g = sim.goal(), near = g ? this.nearest(g) : [], pick = g && g.need < g.items.length, grant = g && D.TIERS[g.tier]?.grant, part = i => i.have / (i.need || 1), brings = g && UNLOCKS[g.tier] && [...(grant ? [`${usd(grant)} from the town`] : []), ...UNLOCKS[g.tier]];
     const go = { earned: ['Money', () => this.openDrawer('money')], boats: ['Boats to buy', () => this.build('boats')], jobs: ['Contracts', () => this.openDrawer('contracts')], lots: ['Fleet', () => this.openDrawer('fleet')], big: ['Fleet', () => this.openDrawer('fleet')], happy: ['Guests', () => this.showGuests()], turned: ['Map', () => this.openDrawer('map')], stages: ['Projects', () => this.build('projects')], money: ['Money', () => this.openDrawer('money')] };
     const items = g ? [...g.items].sort((a, b) => b.done - a.done || part(b) - part(a)) : [];
-    return [h('div', { class: 'g-top', key: 'top' }, h('h3', null, g ? `Next: ${g.name}` : 'All goals reached'), h('p', null, !g ? 'The harbor is yours. Play on as long as you like.' : pick ? `Reach any ${g.need} of these ${g.items.length}. ${items.filter(i => i.done).length} done.${items.some(i => !i.done && near.includes(i)) ? ' A star marks the nearest.' : ''}` : 'You need all of these.')),
+    return [h('div', { class: 'g-top', key: 'top' }, h('h3', null, g ? `Next: ${g.name}` : 'All goals reached'), g && h('div', { class: 'g-way' }, h('i', { class: 'track' }, h('i', { style: `width:${Math.max(2, Math.min(99, Math.floor(this.way(g) * 100)))}%` })), h('b', null, `${Math.min(99, Math.floor(this.way(g) * 100))}%`)), h('p', null, !g ? 'The harbor is yours. Play on as long as you like.' : pick ? `Reach any ${g.need} of these ${g.items.length}. ${items.filter(i => i.done).length} done.${items.some(i => !i.done && near.includes(i)) ? ' A star marks the nearest.' : ''}` : 'You need all of these.')),
       g && h('div', { class: 'g-grid', key: 'goals' }, items.map(i => h('button', { type: 'button', key: i.key, class: `goal${i.done ? ' done' : near.includes(i) && pick ? ' near' : ''}`, title: `Open ${go[i.key][0]}`, onclick: go[i.key][1] }, icon(i.done ? 'good' : 'star'), h('div', null, this.meter(i.label, i.done ? 'Done' : this.amount(i), i.done ? 1 : part(i)), !i.done && C.GOALS[i.key] && g.tier < 6 && h('p', null, C.GOALS[i.key][1]))))),
       brings && this.foldLine('brings', 'What it brings', h('div', { class: 'brings', key: 'brings' }, h('ul', null, brings.map(t => h('li', { key: t }, t))))),
-      this.foldLine('stars', 'Your stars: the reputation of the harbor', h('div', { class: 'g-stars', key: 'stars' }, h('p', null, h('span', { class: 'stars', style: `--p:${clamp(s.rep, 0, 100)}%`, 'aria-hidden': 'true' }, h('span', null, '\u2605\u2605\u2605\u2605\u2605'), h('span', { class: 'on' }, '\u2605\u2605\u2605\u2605\u2605')), ' ', h('b', null, `${Math.round(s.rep)} of 100`)),
-        h('p', null, `Every ${D.GUESTS.fame} points bring one more boat that asks for a berth, and guests pay more.`),
-        h('div', { class: 'updown' }, h('div', null, h('b', { class: 'pos' }, 'Goes up'), h('ul', null, ['Contracts done in time', 'Guests at the end of their stay', 'Trips, most of all with passengers', 'Finds for your collection'].map(t => h('li', { key: t }, t)))),
-          h('div', null, h('b', { class: 'neg' }, 'Goes down'), h('ul', null, [s.contracts.done < 3 ? `Late or dropped contracts: -${D.JOBS.rep}, once you have finished three` : `Late or dropped contracts: -${D.JOBS.rep}`, 'Limping home after a breakdown: -2', `Hitting something with passengers on board: -${D.HIT.rep}`, s.rep > D.REP.easy ? `Above ${D.REP.easy} it fades a little every day` : null].filter(Boolean).map(t => h('li', { key: t }, t))))))),
       this.foldLine('far', 'So far', h('div', { class: 'g-far', key: 'far' }, h('p', null, `${D.TIERS[s.tier].name}, reputation ${Math.round(s.rep)} of 100. ${many(s.stats.trips, 'trip')}, ${many(s.stats.visitors, 'guest')}, ${many(s.stats.contracts, 'contract')}, ${many(s.stats.incidents, 'breakdown')}. Earned ${usd(s.earned)}.`)))];
+  }
+  starsDrawer() {
+    const s = this.sim.s; return h('div', { class: 'g-stars', key: 'stars' }, h('p', null, this.starsLine(), ' ', h('b', null, `${Math.round(s.rep)} of 100`)),
+      h('p', null, `Every ${D.GUESTS.fame} points bring one more boat that asks for a berth, and guests pay more.`),
+      h('div', { class: 'updown' }, h('div', null, h('b', { class: 'pos' }, 'Goes up'), h('ul', null, ['Contracts done in time', 'Guests at the end of their stay', 'Trips, most of all with passengers', 'Finds for your collection'].map(t => h('li', { key: t }, t)))),
+        h('div', null, h('b', { class: 'neg' }, 'Goes down'), h('ul', null, [s.contracts.done < 3 ? `Late or dropped contracts: -${D.JOBS.rep}, once you have finished three` : `Late or dropped contracts: -${D.JOBS.rep}`, 'Limping home after a breakdown: -2', `Hitting something with passengers on board: -${D.HIT.rep}`, s.rep > D.REP.easy ? `Above ${D.REP.easy} it fades a little every day` : null].filter(Boolean).map(t => h('li', { key: t }, t))))));
   }
   // The wishes of the town: three to choose from, or the chosen one and how it goes.
   wishCard() {

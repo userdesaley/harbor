@@ -19,7 +19,7 @@ const LOOK = {
   map:     { at: g => g.page('map'), done: ({ ui }) => ui.drawer === 'map' },
   view:    { at: () => null, done: ({ ui, from }) => ui.app.cam.moves > from.moves + 12 },
   weather: { at: ({ ui }) => ({ el: ui.$bar.querySelector('.wx') }), done: ({ ui }) => ui.dialogs.some(d => d.name === 'today') },
-  goals:   { at: g => g.page('contracts', 'goals'), done: ({ ui }) => ui.drawer === 'contracts' && ui.askTab === 'goals' },
+  goals:   { at: ({ ui }) => ui.drawer !== 'goals' && { el: ui.$bar.querySelector('.to-next') }, done: ({ ui }) => ui.drawer === 'goals' },
 };
 // The thing itself on the page that the first words and the help have opened (SHOW in ui.js).
 const THING = {

@@ -801,7 +801,7 @@ export class Sim {
   _serviceEnds(now) {
     for (const k of Object.keys(D.SERVICE.needs)) {
       const u = this.s.service[k]; if (u === null) continue; const T = C.SERVICES[k];
-      if (now >= u) { this.s.service[k] = null; this.say(`${T.label}: it has run out. ${T.over}`, 'bad'); } else if (u - now <= DAY && u - now > DAY - HOUR) this.say(`${T.label}: it runs out tomorrow. You can renew it under Requests.`, 'info');
+      if (now >= u) { this.s.service[k] = null; this.say(`${T.label}: it has run out. ${T.over}`, 'bad'); } else if (u - now <= DAY && u - now > DAY - HOUR) this.say(`${T.label}: it runs out tomorrow. You can renew it under Contracts.`, 'info');
     }
   }
   _auto(b) {

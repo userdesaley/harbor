@@ -12,7 +12,7 @@ const swap = (text, on, label, fn, why = '') => h('label', { class: `t-switch${w
   h('input', { type: 'checkbox', role: 'switch', checked: on, disabled: !!why, 'aria-label': label, onchange: fn }));
 
 
-// Only to read: what yesterday was, and what this day has. What is to be decided lies in the harbor and under Requests.
+// Only to read: what yesterday was, and what this day has. What is to be decided lies in the harbor and under Contracts.
 export function todayBox(ui) {
   const { sim } = ui, T = sim.today(), early = sim.s.now % DAY < MORNING + HOUR; if (ui.todayState?.day !== T.day) ui.todayState = { day: T.day, past: outcomes(sim, T) };
   const soon = !sim.learning() && (sim.s.now % DAY >= EVENING || sim.s.now % DAY < MORNING) ? sim.tomorrow().slice(0, 4) : [];
