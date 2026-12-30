@@ -130,7 +130,7 @@ async function start() {
     // The clock stands because somebody talks, a page is open, or the player has stopped it. While one learns the game it also stands to wait for a press, and that is no reason to go quiet.
     still() { return !!this.ui && this.playing && sim.speed === 0 && (this.holds > 0 || !!this.ui.scene() || !sim.learning()); },
     unlockSound() { quietly('sound', () => audio.unlock()); },
-    play(name) { quietly('sound', () => audio.play(name)); },
+    play(name, step) { quietly('sound', () => audio.play(name, step)); },
 
     // --- selection: { kind: 'boat' | 'visitor' | 'berth' | 'dock' | 'plot' | 'dest' | 'finale', id }
     select(sel) {

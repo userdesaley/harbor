@@ -85,11 +85,12 @@ export class HarborAudio {
     return this.shot(len, gain, 0, this.effects, (g, t) => list.flatMap(([f, s, l, a]) => { const e = this.env(g, t + s, a, 0.006, l), r = [this.osc(type, f, t + s, e)]; if (over) { const h = this.env(g, t + s, a * over, 0.004, l * 0.5); r.push(this.osc('sine', f * 2.76, t + s, h)); } return r; }));
   }
 
-  play(name) {
+  // step: how many steps higher, for things that go well one after the other.
+  play(name, step = 0) {
     if (!this.ctx) return;
     try {
       const now = this.ctx.currentTime; if (now - (this.last[name] ?? -9) < (GAP[name] ?? 0.05)) return; this.last[name] = now;
-      SOUND[name]?.call(this);
+      SOUND[name]?.call(this, step);
     } catch { /* a missing sound is no reason to stop */ }
   }
   // A finger on the water. k: from the left (0) to the right (1) of the screen, from low to high; always a note of the chord that is being played.
@@ -182,19 +183,19 @@ export class HarborAudio {
       if (m) { const p = poseAt(m, sim.s.now, this.pose); this.place(p.x, p.z); loud = Math.min(1, 0.12 + this.near * 1.5); } else this.side = 0;
       this.last.depart = T; this.horn(e.type, this.side, loud * (e.own === false ? 0.6 : 1));
     });
-    on('money', e => { if (e.amount > 0) this.play('coin'); });
     on('built', () => this.play('build'));
-    on('tier', () => { this.play('tier'); this.music?.cue('quay'); });                // the harbor has grown: its own tune, with everybody
+    // The harbor has grown: its own tune, with everybody, and up to three of the boats at the docks sound their horns.
+    on('tier', () => { this.play('tier'); this.music?.cue('quay'); [...new Set(sim.s.boats.map(b => b.type))].slice(-3).forEach((t, i) => setTimeout(() => { try { if (this.ctx?.state === 'running') this.horn(t, i * 0.5 - 0.5, 0.3); } catch { /* silence */ } }, 1900 + i * 850)); });
     on('ending', () => { this.play('tier'); this.music?.cue('quay'); });                                          // cards and messages sound when they are shown, see news.js
   }
 }
 function set(p, v, t, tc) { p.setTargetAtTime(v, t, tc); }
 
-const GAP = { toll: 0.7, drop: 0.06, plop: 0.3, mutter: 1, bell: 6, find: 0.6, word: 0.3, radio: 0.5, boom: 0.12, coin: 0.25, spend: 0.2, build: 0.4, alert: 0.4, urgent: 0.8, success: 0.4, tier: 2, error: 0.15, horn: 0.5 };
+const GAP = { toll: 0.7, drop: 0.06, plop: 0.3, mutter: 1, bell: 6, find: 0.6, word: 0.3, radio: 0.5, boom: 0.12, coin: 0.25, done: 0.6, bold: 0.6, hit: 0.6, failed: 1, spend: 0.2, build: 0.4, alert: 0.4, urgent: 0.8, success: 0.4, tier: 2, error: 0.15, horn: 0.5 };
 const SOUND = {
   click() { this.shot(0.06, 0.16, 0, this.effects, (g, t) => { const o = this.osc('triangle', 720, t, this.env(g, t, 0.7, 0.002, 0.05)); o.frequency.exponentialRampToValueAtTime(420, t + 0.05); return [o]; }); },
   open() { this.shot(0.18, 0.14, 0, this.effects, (g, t) => { const s = this.hiss(t, this.env(g, t, 0.8, 0.03, 0.17), 'bandpass', 700, 1.2); s.filter.frequency.exponentialRampToValueAtTime(2200, t + 0.15); return [s]; }); },
-  coin() { const [a, b] = this.tones(1175, 2); this.notes([[a, 0, 0.16, 0.5], [b, 0.07, 0.3, 0.5]], 0.17, 'sine', 0.25); },
+  coin(k = 0) { const [a, b] = this.tones(988, 6).slice(Math.min(4, k)); this.notes([[a, 0, 0.16, 0.5], [b, 0.07, 0.3, 0.5]], 0.17, 'sine', 0.25); },
   find() { const [a, b, c] = this.tones(988, 3); this.notes([[a, 0, 0.5, 0.35], [b, 0.12, 0.5, 0.35], [c, 0.24, 0.9, 0.35]], 0.18, 'sine', 0.4); },
   word() { const [a, b] = this.tones(440, 2); this.notes([[a, 0, 0.12, 0.4], [b, 0.09, 0.2, 0.4]], 0.13, 'triangle'); },
   radio() { this.shot(0.4, 0.09, 0, this.effects, (g, t) => [this.hiss(t, this.env(g, t, 0.9, 0.01, 0.12), 'bandpass', 1800, 1.5), this.hiss(t, this.env(g, t + 0.26, 0.7, 0.01, 0.1), 'bandpass', 1500, 1.5)]); },
@@ -208,6 +209,11 @@ const SOUND = {
   alert() { const [a, b] = this.tones(784, 2); this.notes([[a, 0, 0.3, 0.5], [b, 0.14, 0.45, 0.45]], 0.24, 'sine', 0.2); },
   urgent() { const [a] = this.tones(880, 1); this.notes([[a, 0, 0.9, 0.6], [a, 0.28, 0.9, 0.55], [a, 0.56, 1.1, 0.5]], 0.3, 'sine', 0.55); },        // a ship's bell, struck three times
   success() { const [a, b, c] = this.tones(523, 3); this.notes([[a, 0, 0.3, 0.45], [b, 0.1, 0.3, 0.45], [c, 0.2, 0.55, 0.5]], 0.26, 'triangle', 0.15); },
+  // The five things that matter have a sound of their own: money (coin), a contract, a bold contract, an accident, a contract that failed; and a new stage (tier).
+  done(k = 0) { const [a, b, c, d] = this.tones(523, 7).slice(Math.min(3, k)); this.notes([[a, 0, 0.3, 0.42], [b, 0.11, 0.3, 0.42], [c, 0.22, 0.35, 0.45], [d, 0.36, 0.9, 0.5]], 0.27, 'triangle', 0.18); },
+  bold(k = 0) { k = Math.min(2, k); const L = this.tones(523, 8).slice(k, k + 6); this.notes([...L.map((f, i) => [f, i * 0.07, 0.35, 0.36]), [L[3], 0.52, 1.3, 0.42], [L[4], 0.52, 1.3, 0.34], [L[5], 0.52, 1.5, 0.3]], 0.28, 'triangle', 0.25); },
+  hit() { this.shot(0.8, 0.4, 0, this.effects, (g, t) => { const o = this.osc('triangle', 130, t, this.env(g, t, 0.9, 0.003, 0.3)); o.frequency.exponentialRampToValueAtTime(48, t + 0.24); return [o, this.hiss(t, this.env(g, t, 0.55, 0.002, 0.12), 'bandpass', 700, 0.8), this.hiss(t + 0.1, this.env(g, t + 0.1, 0.35, 0.04, 0.6), 'highpass', 1500, 0.4)]; }); },
+  failed() { const [a, b, c] = this.tones(196, 3); this.notes([[c, 0, 0.32, 0.5], [b, 0.24, 0.32, 0.5], [a, 0.48, 0.95, 0.55]], 0.28, 'triangle'); },
   tier() { this.notes([[392, 0, 0.5, 0.4], [494, 0.16, 0.5, 0.4], [587, 0.32, 0.5, 0.4], [784, 0.48, 1.3, 0.45], [988, 0.64, 1.6, 0.4]], 0.32, 'triangle', 0.2); },
   error() { this.notes([[196, 0, 0.14, 0.6], [165, 0.11, 0.22, 0.6]], 0.26, 'triangle'); },
   horn() { this.horn('fishing', 0, 0.7); },

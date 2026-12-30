@@ -109,6 +109,9 @@ export const ASKS = {
   steady: { pay: 0.3, days: [3, 4], share: [0.3, 0.42], able: 0.4, rep: 1, late: 0, lose: 0, rounds: [1, 1.5, 2] },
   friend: { pay: 0.1, days: [3, 5], share: [0.25, 0.36], able: 0.4, rep: 5, late: 0.15, lose: 4, guest: 1 },
 };
+// A client of the morning can be promised speed: the job then pays `pay` times as much, but the time is only what your boats need for it (Sim.jobTime) times something within `slack`, in whole hours, at least `least` of them and at most the part `time` of the days.
+// Late costs `late` times what the safe job would have paid, and `lose` reputation; done, it brings `rep` times the reputation, and a friend `guests` guests. Offered after `after` finished jobs.
+export const BOLD = { pay: 2, slack: [1.2, 1.9], least: 6, time: 0.7, late: 1, lose: 8, rep: 1.5, guests: 2, after: 3 };
 // From stage 3 three people of the town have a wish each week, and one can be chosen. Done in time, their thanks helps for a week; there is no penalty.
 // more: how much more than in your last 7 days they ask for (happy: guests more); least: the smallest wish; rest: days without a trip to one place; known: days that must be counted first. The thanks: extra pay, extra good trips, part of a day's income in cash, extra guests.
 export const TOWN = { tier: 3, days: 7, list: 3, known: 4, more: { fish: 1.1, tours: 1.1, salvage: 1.1, happy: 1 }, least: { fish: 60, tours: 6, salvage: 3, happy: 2 }, rest: 5, thanks: { mia: 1.3, vales: 1.15, tomas: 1, rosa: 0.5, bruno: 1 } };

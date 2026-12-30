@@ -63,7 +63,7 @@ const IN = { trips: 'Trips', fish: 'Fish', visitors: 'Guests', contracts: 'Contr
 function yesterday(Y, past) {
   if (!Y) return h('section', { class: 't-past', key: 'past' }, h('header', null, h('h2', null, 'Yesterday')), h('p', null, 'The first morning in your harbor.'));
   const marks = [Y.best && { good: true, text: Y.best }, Y.worst && { good: false, text: Y.worst }].filter(m => m && !past.some(o => m.text.includes(o.about))), all = [...past, ...marks].slice(0, 4), line = (k, t, v) => h('div', { key: k }, h('dt', null, t), h('dd', { class: v < 0 ? 'neg' : '' }, usd(v)));
-  return h('section', { class: 't-past', key: 'past' }, h('header', null, h('h2', null, 'Yesterday'), h('b', { class: `t-net${Y.net < 0 ? ' neg' : ''}` }, `${Y.net > 0 ? '+' : ''}${usd(Y.net)}`)),
+  return h('section', { class: 't-past', key: 'past' }, h('header', null, h('h2', null, 'Yesterday'), h('b', { class: `t-net${Y.net < 0 ? ' neg' : ''}` }, `${Y.net > 0 ? '+' : ''}${usd(Y.net)}`)), Y.top && h('p', { key: 'top', class: 't-top' }, icon('star'), 'Your best day so far!'),
     h('dl', { class: 't-sums' }, Object.entries(IN).filter(([k]) => Math.round(Y.in[k])).map(([k, t]) => line(k, t, Math.round(Y.in[k]))), Y.costs > 0 && line('costs', 'Costs', -Y.costs), Y.invested > 0 && line('new', 'Boats and buildings', -Y.invested)),
     all.length > 0 && list(all.map(m => [icon(m.good === null ? 'info' : m.good ? 'good' : 'warn', m.good === null ? '' : m.good ? 'ok' : 'warn'), m.text])));
 }

@@ -136,6 +136,7 @@ body.has-drawer:not(.wide) #alerts { max-height: calc(var(--vh) * 100 - var(--pa
 /* ---------- help under the pointer, tags, messages ---------- */
 #tip { position: fixed; left: 0; top: 0; max-width: 28rem; padding: 0.3rem 0.8rem; background: var(--ink); color: var(--on-ink); border-radius: 3px; font-size: 1.3rem; pointer-events: none; z-index: 30; }
 #tags { position: fixed; inset: 0; overflow: hidden; pointer-events: none; z-index: 1; } #tags div { position: absolute; left: 0; top: 0; padding: 0.1rem 0.7rem; font-size: 1.3rem; white-space: nowrap; background: var(--ink); color: var(--on-ink); border-radius: 3px; will-change: transform; }
+#tags em { font-style: normal; font-weight: 600; color: var(--flag); margin-inline-start: 0.6rem; } #tags em:empty { display: none; } #tags .on em { color: var(--green); } #tags .help em { color: #fff; } #tags .float.bad { color: #ffa899; }
 #tags .idle { background: var(--paper); color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); } #tags .on { background: var(--flag); color: var(--ink); } #tags .help { background: var(--red); color: #fff; font-weight: 600; } #tags .guest { background: #dfe8e6; color: var(--ink); } #tags .float { background: none; color: #fff; font-size: 2rem; font-weight: 600; text-shadow: 0 0 3px var(--ink), 0 0 3px var(--ink), 0 1px 5px var(--ink); }
 #toast { position: fixed; bottom: calc(var(--nav) + 1.4rem); left: 50%; transform: translateX(-50%); max-width: min(56rem, calc(100vw - 3rem)); padding: 0.9rem 1.6rem; background: var(--ink); color: var(--on-ink); border-radius: var(--r); box-shadow: var(--shadow); border-inline-start: 5px solid var(--flag); z-index: 60; pointer-events: none; } #toast.bad { border-color: #ff8d7a; } .has-drawer #toast { bottom: calc(var(--panel) + var(--nav) + 1.4rem); } .placing #toast { bottom: 24rem; }
 #perf { position: fixed; right: 0.8rem; bottom: 0.8rem; margin: 0; padding: 0.6rem 1rem; background: #14303fe6; color: var(--on-ink); font: 1.3rem/1.5 Consolas, monospace; border-radius: 3px; z-index: 40; pointer-events: none; }
@@ -286,3 +287,19 @@ html { background: var(--ink); } .howto { margin: 0; padding-inline-start: 2.4re
 .g-way { display: flex; align-items: center; gap: 1rem; max-width: 46rem; margin: 0.6rem 0; } .g-way .track { flex: 1; height: 1rem; }
 #bar .rep .one { color: var(--flag); font-size: 1.4rem; font-weight: 600; }
 .d-goals, .d-stars { display: grid; gap: 1.4rem; align-content: start; }
+
+/* what a boat has earned on its way to the sum at the top, see till.js */
+#till { position: fixed; inset: 0; overflow: hidden; pointer-events: none; z-index: 21; } .titled #till { display: none; }
+#till > div { position: absolute; left: 0; top: 0; display: grid; justify-items: center; white-space: nowrap; color: #fff; font-size: 2rem; line-height: 1.1; text-shadow: 0 0 3px var(--ink), 0 0 3px var(--ink), 0 1px 5px var(--ink); transform-origin: 50% 100%; will-change: transform, opacity; direction: ltr; }
+#till small { font-size: 1.4rem; font-weight: 600; } #till .big { color: var(--flag); font-size: 2.8rem; } #till .bold { font-size: 3.2rem; }
+#till i { position: absolute; left: 50%; top: 55%; width: 0.7rem; height: 0.7rem; margin: -0.35rem; border-radius: 50%; background: var(--flag); box-shadow: 0 0 0 1px #14303f80; opacity: 0; animation: spark 0.9s 0.12s ease-out; } #till .bold i { animation-iteration-count: 2; }
+#till .off i { display: none; } @keyframes spark { from { opacity: 1; transform: rotate(var(--a)) translateX(1.6rem); } to { opacity: 0; transform: rotate(var(--a)) translateX(7.5rem); } }
+#bar .money b { transform-origin: 50% 60%; } #bar .money.got b { animation: got 0.4s ease-out; } #bar .money.much b { animation: got-much 0.8s ease-out; }
+@keyframes got { 30% { transform: scale(1.12); color: var(--flag); } } @keyframes got-much { 20% { transform: scale(1.28); color: var(--flag); } 60% { transform: scale(1.1); color: var(--flag); } }
+/* one job in two ways */
+.ways { display: grid; grid-template-columns: 1fr 1fr; gap: 0.6rem; } .ways button { flex-direction: column; gap: 0; min-height: 6.4rem; padding: 0.5rem 0.4rem; line-height: 1.25; } .ways button span { font-size: 1.7rem; font-weight: 600; } .ways button small { font-size: 1.3rem; }
+.ways button.bold { background: var(--flag); border-color: #b98a00; color: var(--ink); } @media (hover: hover) { .ways button.bold:not([aria-disabled=true]):hover { background: #ffdf80; } }
+.card > b > button { flex: none; align-self: flex-start; } .risk { color: var(--ink-2); } .risk.close { color: var(--red); } .aim > b.bold { background: var(--ink); color: var(--flag); } .turn .who .hurry { color: var(--red); font-weight: 600; font-size: 1.25rem; white-space: nowrap; }
+.box .t-body .t-past .t-top { display: flex; align-items: center; gap: 0.5rem; color: var(--green); font-weight: 600; }
+/* a new stage: flags come down behind the page, once */
+.paper { position: fixed; inset: 0; overflow: hidden; pointer-events: none; z-index: -1; } .paper i { position: absolute; top: -3rem; width: 1rem; height: 1.6rem; opacity: 0; animation: paper 3.6s linear; } @keyframes paper { 0% { opacity: 1; transform: none; } 85% { opacity: 1; } 100% { opacity: 0; transform: translate(var(--x), 105vh) rotate(var(--r)); } } .reduce .paper { display: none; }

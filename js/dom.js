@@ -83,6 +83,7 @@ export const range = ([a, b]) => Math.round(a / 10) === Math.round(b / 10) ? usd
 export const many = (n, one, more = `${one}s`) => `${n} ${n === 1 ? one : more}`;
 export const listed = l => l.length > 1 ? `${l.slice(0, -1).join(', ')} and ${l.at(-1)}` : l[0] || '';
 export const hm = m => { m = Math.max(0, Math.ceil(m)); const d = Math.floor(m / 1440), hh = Math.floor(m % 1440 / 60), mm = m % 60; return d ? `${d} d ${hh} h` : hh ? `${hh} h${mm ? ` ${mm} min` : ''}` : `${mm} min`; };
+export const hrs = m => m < 60 ? hm(m) : `${Math.floor(m / 60)} h`;                       // only hours, to compare two times
 export const real = s => { if (s < 90) return `${Math.round(s)} s`; const t = Math.round(s / 10) * 10, r = t % 60; return `${Math.floor(t / 60)} min${r ? ` ${r} s` : ''}`; };
 export const at = m => { const t = Math.floor(m) % 1440; return `${String(Math.floor(t / 60)).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}`; };
 export const dayOf = m => Math.floor(m / 1440) + 1;

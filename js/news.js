@@ -4,7 +4,7 @@
 import * as D from './data.js';
 import * as C from './content.js';
 import { usd } from './sim.js';
-import { at, clamp, pct, plus } from './dom.js';
+import { at, clamp, hrs, pct, plus } from './dom.js';
 
 export function news(ui) {
   const { sim, app } = ui, on = (name, fn) => sim.on(name, fn), had = new Map();
@@ -12,19 +12,25 @@ export function news(ui) {
 
   /* ---------- boats, money and jobs ---------- */
   on('arrive', e => {
-    const b = e.own && e.pay > 0 && sim.boat(e.id); if (!b) return;                  // without pay the rules send their own notice
-    ui.float(e.id, plus(e.pay)); ui.home.set(e.id, { pay: e.pay, at: sim.s.now });
+    const b = e.own && e.pay > 0 && sim.boat(e.id); if (!b) return; if (e.best && !sim.learning()) ui.tell({ key: 'best', kind: 'good', at: { boat: e.id }, text: `${b.name} brings home ${usd(e.pay)}. No trip has ever paid more!` }, 2);                  // without pay the rules send their own notice
+    ui.home.set(e.id, { pay: e.pay, at: sim.s.now });
     // A boat that waits for you stands in the line at the bottom, with her pay and the next trip. Here only the ones that sail by themselves are told, and not for a big fleet, which would never stop talking.
     if (!sim.learning() && !(b.order.repeat && sim.mayRepeat()) || sim.s.boats.length > 8) return;
     const old = ui.said('back'), n = (old?.n || 0) + 1, pay = (old?.pay || 0) + e.pay;
     ui.tell({ key: 'back', kind: 'good', n, pay, at: n === 1 ? { boat: e.id } : null, go: n === 1 ? null : () => ui.openDrawer('fleet'), text: `${n === 1 ? `${b.name} is` : `${n} boats`} back, ${plus(pay)}` }, 3);
   });
-  on('money', e => { if (e.visitor && e.amount > 0) ui.float(e.visitor, plus(e.amount)); });
+  on('money', e => ui.till.take(e));                                                 // it rises over the boat and flies to the sum at the top, see till.js
+  on('hit', e => { ui.till.spoil(); app.play('hit'); app.phone?.buzz(35); if (e.loss > 0) ui.float(e.id, `-${usd(e.loss)}`, true); });
   on('contract', e => {
     const jobs = () => ui.openDrawer('contracts');
     if (e.state === 'accepted') return ui.accepted(e.id);
-    if (e.state === 'done') return ui.tell({ kind: 'good', sound: 'success', text: `Contract done: ${e.title}. ${plus(e.reward)}${e.guest ? ', and one more guest next morning' : e.again ? '. The client comes back and pays more' : ''}`, go: jobs }, 1);
-    if (e.state === 'failed') return ui.tell({ kind: 'bad', sound: 'error', long: true, text: `Contract failed: ${e.title}. ${e.cost ? `You pay ${usd(e.cost)}${e.rep >= 0.05 ? ` and lose ${+e.rep.toFixed(1)} reputation` : ''}.` : 'It costs nothing yet, because you are new. After three finished contracts it costs money and reputation.'}`, go: jobs }, 1);
+    if (e.state === 'done') {
+      ui.till.contract(e); app.play(e.bold ? 'bold' : 'done', e.row - 1); app.phone?.buzz(e.bold ? [30, 40, 60] : 30);
+      const said = [`${e.bold ? 'Bold contract' : 'Contract'} done: ${e.title}.`, e.bold && e.early >= 60 ? `${plus(e.reward)}, with ${hrs(e.early)} to spare.` : `${plus(e.reward)}.`, e.guest > 1 ? `${e.guest} more guests next morning.` : e.guest ? 'One more guest next morning.' : e.again ? 'The client comes back and pays more.' : '', e.row === 3 || e.row % 5 === 0 ? `That is ${e.row} in a row, all in time!` : ''];
+      return ui.tell({ kind: 'good', text: said.filter(Boolean).join(' '), go: jobs }, 1);
+    }
+    if (e.state === 'late') return ui.tell({ kind: 'bad', sound: 'alert', key: `job-${e.id}`, text: `Only ${hrs(e.left)} left for "${e.title}". ${e.needs < Infinity ? `Your boats need about ${hrs(Math.max(30, Math.round(e.needs / 60) * 60))} more.` : 'No boat of yours can do it now.'}`, act: ['Open Contracts', jobs], go: jobs }, 1, () => sim.s.contracts.active.some(c => c.id === e.id));
+    if (e.state === 'failed') return ui.till.spoil(), app.play('failed'), ui.tell({ kind: 'bad', long: true, text: `Contract failed: ${e.title}. ${e.cost ? `You pay ${usd(e.cost)}${e.rep >= 0.05 ? ` and lose ${+e.rep.toFixed(1)} reputation` : ''}.` : 'It costs nothing yet, because you are new. After three finished contracts it costs money and reputation.'}`, go: jobs }, 1);
     // On the way: at half, and when one more like the last one will do. The button at the bottom shows the rest.
     const c = sim.s.contracts.active.find(x => x.id === e.id); if (!c) return; const was = had.get(c.id) || 0, left = c.need - c.have; had.set(c.id, c.have);
     if (sim.learning() || was < c.need / 2 && c.have >= c.need / 2 || left <= c.have - was) ui.tell({ key: `job-${c.id}`, kind: 'good', text: `${c.title}: ${Math.floor(c.have)} of ${c.need} done.`, go: jobs }, 3);

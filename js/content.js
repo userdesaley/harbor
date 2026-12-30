@@ -1,6 +1,6 @@
 // Words and small rule tables: guide, tips, traits, weather, contracts and every card the player can be dealt.
 // No DOM, no three.js. Card logic receives the Sim, so all chance still comes from its seed.
-import { ROUTES, BOATS, GUESTS, SEA, HELP, SKILL, STORM, ROUGH, BUSY as CROWD, CALL, LOAN, SERVICE, TOWN as WEEK } from './data.js';
+import { ROUTES, BOATS, BOLD, GUESTS, SEA, HELP, SKILL, STORM, ROUGH, BUSY as CROWD, CALL, LOAN, SERVICE, TOWN as WEEK } from './data.js';
 import { STORY_CARDS, purse } from './people.js';
 export * from './people.js';
 
@@ -149,6 +149,7 @@ export const INTROS = {
   front:  { who: 'tomas', text: 'A building helps the dock right in front of it. Think about who lies there before you build.' },
   flag:   { who: 'vivian', text: sim => `Do you see my black yacht out there, darling? Tomorrow at noon I take ${sim.flag().place}. Send ${sim.flag().n === 1 ? 'a boat' : `${sim.flag().n} boats`} to meet me, or call me about a deal. Or do nothing at all. I like that best.` },
   jobs:   { who: 'tomas', text: 'Clients ask us every morning now, and we can take only one of them. One is in a hurry and pays best, but do not be late. A regular comes back and pays more each time. A friend pays little, but brings a guest and a good name.' },
+  bold:   { who: 'tomas', text: 'The clients trust us now. Promise one of them more speed, and he pays twice as much. But if we are late, we pay him, and people talk.' },
   goals:  { who: 'tomas', text: sim => { const n = ['', 'one', 'two', 'three', 'four', 'five'][sim.goal()?.need ?? 3]; return `The bar at the top shows how far the next stage is. Press it, and you see what the town needs before it lets us grow. It wants ${n} things from that list, not all of them. Take the ${n} that suit us.`; } },
   crew:   { who: 'tomas', text: sim => `${sim.alone()?.name || 'She'} has no skipper yet. Each of them has a strong side and a weak one, so take one who suits her trips. Or steer her yourself.` },
   money:  { who: 'tomas', text: 'Six in the morning. Wages, upkeep and the bank take their share now. Under Money you see what comes in and what goes out.' },
@@ -195,6 +196,8 @@ export const HELP_PAGES = [
   ['Guests and jobs', [
     ['guests',  'Guests', `Every morning boats wait outside the breakwater. Under Contracts, Guests, you choose a berth for them; a press on the boat does it too. If she gets the place she wishes for, she pays ${pc(GUESTS.happy - 1)} more.`, 2],
     ['jobs',    'Contracts', 'A client pays on top of the trips when the job is done in time. A job that is late costs money and stars.'],
+    ['bold',    'Bold contracts', `After ${BOLD.after} finished contracts most jobs come in two ways. Safe: more time. Bold: ${BOLD.pay === 2 ? 'twice' : `${BOLD.pay} times`} the pay for little time, and being late costs as much as the safe one pays. Read how long your boats need before you choose.`, 2],
+    ['aboard',  'What is on board', 'While a boat works, the sum beside her name grows. A boat you call home early brings what is on board.'],
     ['busy',    'A busy place', `Now and then one place pays ${pc(CROWD.pay - 1)} more for ${CROWD.days} days. You hear of it the morning before.`, CROWD.tier],
     ['call',    'Only you', 'Sometimes somebody asks for you at the wheel. It pays well, and it costs nothing to say no.', CALL.tier],
     ['stars',   'Stars', 'Good work brings stars, late jobs cost them. With more stars more guests come, and they pay more.'],

@@ -19,10 +19,10 @@ const PER_DAY = { motorboat: [1300, 200, 240], fishing: [1800, 230, 400], tug: [
    dawn: looks once a day, at 06:00, and leaves the rest to Repeat; otherwise looks every half hour and sends the boats by hand.
    orders: 'think' = chooses the trips every morning, 'once' = sets Repeat when a boat is new. guests: best, first, worst, no, tomas. berth: best, any. flag: judge, nodeal, deal (whenever she takes one), all, no. jobs: best, top, no.
    last: leaves the last good trip unless it pays. wx: heeds the forecast. plots: where buildings go (best, worst, or null for the first free plot). boats: types it buys. cards: answers them. extras: refits and better skippers. special: the one special building it chooses. fear: what a stronger Vivian costs, in days of income. skip: a building it never builds. */
-const BASE = { dawn: false, orders: 'think', guests: 'best', berth: 'best', flag: 'judge', jobs: 'best', last: true, wx: true, plots: 'best', boats: ALL, small: 12, loan: true, cards: true, extras: true, special: 'beachclub', fear: 0.05, busy: 'gsl', guest: 1, town: 'best' };
+const BASE = { bold: 'smart', dawn: false, orders: 'think', guests: 'best', berth: 'best', flag: 'judge', jobs: 'best', last: true, wx: true, plots: 'best', boats: ALL, small: 12, loan: true, cards: true, extras: true, special: 'beachclub', fear: 0.05, busy: 'gsl', guest: 1, town: 'best' };
 const without = t => ALL.filter(k => k !== t), CHANGES = {
   worstguests: { guests: 'worst' }, firstguests: { guests: 'first' }, noguests: { guests: 'no' }, anyberth: { berth: 'any' }, badplots: { plots: 'worst' }, lasttrip: { last: false }, guardall: { flag: 'all' }, guardno: { flag: 'no' }, nodeal: { flag: 'nodeal' }, dealall: { flag: 'deal' },
-  noyacht: { boats: without('yacht') }, noferry: { boats: without('ferry') }, nocargo: { boats: without('cargo') }, notug: { boats: without('tug') }, motoronly: { boats: without('fishing') }, fishonly: { boats: without('motorboat') }, noloan: { loan: false }, nojobs: { jobs: 'no' }, blind: { wx: false },
+  noyacht: { boats: without('yacht') }, noferry: { boats: without('ferry') }, nocargo: { boats: without('cargo') }, notug: { boats: without('tug') }, motoronly: { boats: without('fishing') }, fishonly: { boats: without('motorboat') }, noloan: { loan: false }, nojobs: { jobs: 'no' }, boldall: { bold: 'always' }, boldno: { bold: 'no' }, blind: { wx: false },
   once: { orders: 'once' }, cash: { guest: 0 }, friend: { guest: 99 }, coin: { jobs: 'coin' }, notown: { town: '' }, towncoin: { town: 'coin' }, townidle: { town: 'idle' }, ...Object.fromEntries(['fish', 'tours', 'rest', 'happy', 'salvage'].map(k => ['only' + k, { town: k }])), nobusy: { busy: '' }, go: { busy: 'g' }, spare: { busy: 's' }, save: { busy: 'gS' }, tomas: { guests: 'tomas', berth: 'any' }, topjobs: { jobs: 'top' }, rush: { jobs: 'rush' }, steady: { jobs: 'steady' }, buddy: { jobs: 'friend' }, nocards: { cards: false }, noextras: { extras: false },
   ...Object.fromEntries(MAIN.map(t => ['no' + t, { skip: t }])), light: { special: 'lighttower' }, yard: { special: 'boatyard' }, nospecial: { special: '' },
 };
@@ -39,8 +39,8 @@ const sum = (l, f) => l.reduce((n, x) => n + f(x), 0), typeOf = r => ALL.find(t 
 export class Bot {
   constructor(name, seed, difficulty = 'standard') {
     if (!STYLES[name]) throw new Error('no such style: ' + name); this.name = name; this.o = { ...BASE, ...STYLES[name] }; this.sim = new Sim({ seed }); this.sim.newGame(difficulty, seed); this.r = seed * 7919 | 0;
-    this.tiers = [null, 1]; this.finale = null; this.stuck = 0; this.worstStuck = 0; this.bad = ''; this.n = { lent: 0, caught: 0, thin: 0, flags: 0, guests: 0 }; this.how = [];
-    const { sim, n } = this; sim.on('tier', e => { this.tiers[e.tier] = sim.s.now / DAY; }); sim.on('ending', () => { this.finale = sim.s.now / DAY; });
+    this.tiers = [null, 1]; this.finale = null; this.stuck = 0; this.worstStuck = 0; this.bad = ''; this.n = { bold: 0, boldok: 0, lent: 0, caught: 0, thin: 0, flags: 0, guests: 0 }; this.how = [];
+    const { sim, n } = this; sim.on('contract', e => { if (e.bold && e.state === 'accepted') n.bold++; if (e.bold && e.state === 'done' && !e.again) n.boldok++; }); sim.on('tier', e => { this.tiers[e.tier] = sim.s.now / DAY; }); sim.on('ending', () => { this.finale = sim.s.now / DAY; });
     sim.on('notice', e => { if (e.text.includes('lends you')) n.lent++; if (e.text.startsWith('The storm has caught')) n.caught++; }); sim.on('depart', e => { if (e.own && sim.boat(e.id).trip.demand < 1) n.thin++; }); sim.on('rival', e => { if (e.kind === 'flag') n.flags++; });
     if (!this.o.cards) sim.setRescue('tow');
   }
@@ -98,9 +98,12 @@ export class Bot {
     for (const c of list) {
       // Too much for the boats I have: leave it.
       if (o.jobs === 'best' && c.need > c.days * (c.kind === 'catch' ? this.count('fishing') * 26 : Math.min(this.reach(c.route) * 1.5, sim.sea(c.route).grow * 1.3))) continue;
-      if (!sim.whyNotAcceptContract(c.id)) sim.acceptContract(c.id);
+      if (!sim.whyNotAcceptContract(c.id)) sim.acceptContract(c.id, this.bold(c));
     }
   }
+
+  // Twice the pay for less time: only when my boats need a good part less than there is.
+  bold(c) { const { sim, o } = this; return sim.mayBold(c) && (o.bold === 'always' || o.bold === 'smart' && sim.jobTime(c) < sim.boldTerms(c).days * DAY * (o.nerve || 0.7)); }
 
   // The wish of the week: what the thanks is worth for me, and how sure I am to do it.
   town() {
@@ -286,12 +289,12 @@ else {
   const next = async () => { let job; while ((job = jobs.shift())) out.push(await new Promise((ok, no) => { const w = new Worker(fileURLToPath(import.meta.url), { workerData: { job } }); w.once('message', ok); w.once('error', no); })); };
   await Promise.all(Array.from({ length: 3 }, next));
   const f = (v, w = 6) => (v == null ? '-' : v.toFixed(1)).padStart(w), mean = (L, k) => { const v = L.map(k); return v.some(x => x == null) ? null : sum(v, x => x) / v.length; };
-  console.log('style            day of tier 2   3     4     5   finale | against day | tier 5 by seed | earned by day 7, 14, 21, 28 ($1,000) | trips thin caught guests happy flags turned jobs failed rep stuck | fleet of the first seed'); let bad = 0;
+  console.log('style            day of tier 2   3     4     5   finale | against day | tier 5 by seed | earned by day 7, 14, 21, 28 ($1,000) | trips thin caught guests happy flags turned jobs failed bold rep stuck | fleet of the first seed'); let bad = 0;
   // Later or earlier than the style 'day' on the same seeds, with the standard error.
   const base = new Map(out.filter(r => r.name === 'day').map(r => [r.seed, r.tiers[5]])), against = L => { const v = L.map(r => r.tiers[5] / base.get(r.seed) * 100 - 100); if (v.some(x => !Number.isFinite(x)) || v.length < 2) return '-'; const a = sum(v, x => x) / v.length; return `${a >= 0 ? '+' : ''}${a.toFixed(1)}% \u00b1${Math.sqrt(sum(v, x => (x - a) ** 2) / (v.length - 1) / v.length).toFixed(1)}`; };
   for (const name of names) {
     const L = out.filter(r => r.name === name).sort((a, b) => a.seed - b.seed), m = k => mean(L, k);
-    console.log(`${name.padEnd(17)} ${[2, 3, 4, 5].map(t => f(m(r => r.tiers[t]))).join('')}${f(m(r => r.finale))} | ${against(L).padEnd(11)} | ${L.map(r => f(r.tiers[5], 4)).join(' ')} | ${[7, 14, 21, 28].map(d => f(m(r => (r.earned[d - 1] ?? r.earned.at(-1)) / 1000), 5)).join(' ')} | ${[r => r.stats.trips, r => r.n.thin, r => r.n.caught, r => r.stats.visitors, r => r.stats.happy, r => r.n.flags, r => r.stats.turned, r => r.stats.contracts, r => r.failed, r => r.rep, r => r.stuck].map(k => m(k).toFixed(0).padStart(4)).join(' ')} | ${L[0].fleet} ${L[0].level}${L.some(r => r.bad) ? '  BAD ' + L.find(r => r.bad).bad : ''}`);
+    console.log(`${name.padEnd(17)} ${[2, 3, 4, 5].map(t => f(m(r => r.tiers[t]))).join('')}${f(m(r => r.finale))} | ${against(L).padEnd(11)} | ${L.map(r => f(r.tiers[5], 4)).join(' ')} | ${[7, 14, 21, 28].map(d => f(m(r => (r.earned[d - 1] ?? r.earned.at(-1)) / 1000), 5)).join(' ')} | ${[r => r.stats.trips, r => r.n.thin, r => r.n.caught, r => r.stats.visitors, r => r.stats.happy, r => r.n.flags, r => r.stats.turned, r => r.stats.contracts, r => r.failed, r => r.n.bold, r => r.rep, r => r.stuck].map(k => m(k).toFixed(0).padStart(4)).join(' ')} | ${L[0].fleet} ${L[0].level}${L.some(r => r.bad) ? '  BAD ' + L.find(r => r.bad).bad : ''}`);
     if (process.env.HOW) for (const r of L) console.log(`    seed ${r.seed}: ${r.how.join(' | ')}`); bad += L.filter(r => r.bad || r.stuck >= 72).length;
   }
   if (bad) { console.log(`${bad} harbors broke a rule`); process.exitCode = 1; }
@@ -458,6 +461,19 @@ s.sea.bay = 1; S.setOrder(M1.id, { route: 'bay', repeat: true }); S.advance(10);
     X._morning = n => { const extra = X.s.mods.filter(q => q.key === 'guest').length; m(n); const O = X.s.contracts.offers; if (X.s.tier < 2) return; mornings++; if (O.length > X.clients() || O.some(c => !c.aim)) bad.push('wrong offers'); if (O.length > 1 && new Set(O.map(c => c.aim)).size < 2) bad.push('no choice'); if (O.some(c => O.some(d => d !== c && d.kind === c.kind && d.route === c.route && d.aim === c.aim))) bad.push('the same twice'); if (due && X.s.picks < D.GUESTS.picks[X.s.tier] + due) bad.push('no extra guest'); if (due) guests++; due = 0; };
     X.acceptContract = id => { const aim = X.s.contracts.offers.find(c => c.id === id)?.aim, ok = acc(id); if (ok && aim && X.s.contracts.offers.length) bad.push('the others stay'); return ok; }; X._progress = (...a) => { const g = X.s.mods.filter(q => q.key === 'guest' && q.uses).length; pro(...a); due += X.s.mods.filter(q => q.key === 'guest' && q.uses).length - g; };
     x.play(25, 6); test('clients to choose from', mornings > 10 && guests > 0 && !bad.length, `${mornings} mornings, ${guests} with an extra guest${bad.length ? ', ' + [...new Set(bad)].join('; ') : ''}`); }
+
+  // Bold contracts: the same job for twice the pay and less time, and what is on board on the way.
+  {
+    const fresh = (aim = 'friend', done = 3) => { const S = new Sim({ seed }); S.newGame('standard', seed); S.skipGuide(); const s = S.s; Object.assign(s, { tier: 3, money: 1e5, rep: 50, lastEvent: 1e8, lastTale: 1e8, lastSight: 1e8, lastRare: 1e8 }); s.cards.length = 0; s.weather = [{ from: 0, to: 60 * DAY, state: 'calm', guess: 'calm', look: 'clear' }]; s.contracts.done = done; s.contracts.offers.length = 0; for (const x of s.boats) { x.mine = false; x.skipper.name = 'Ada Finch'; x.skipper.trait = x.skipper.flaw = null; x.fuel = D.BOATS[x.type].tank; x.condition = 100; }
+      S._offer('trips', 'bay', 3, 4, 1000, 4, 1, aim); return [S, s, s.contracts.offers[0]]; }, B = D.BOLD, near = (x, y) => Math.abs(x - y) < 1e-6;
+    { const [S, s, c] = fresh(), safe = { reward: c.reward, rep: c.rep, days: c.days }, need = S.jobTime(c), T = S.boldTerms(c); S.acceptContract(c.id, true); const a = s.contracts.active[0], ok = a.bold && a.reward === safe.reward * B.pay && near(a.due - s.now, c.fast * DAY) && c.fast < safe.days && c.fast * DAY >= Math.min(need, safe.days * DAY * B.time) && S.failCost(a.id).money === safe.reward * B.late && S.failCost(a.id).rep === B.lose && T.cost === safe.reward * B.late;
+      S.undoContract(a.id); const o = s.contracts.offers[0]; test('a bold contract pays twice for less time, and Undo gives the old one back', ok && !o.bold && o.reward === safe.reward && o.rep === safe.rep && o.due === null && S.mayBold(o), `${safe.days} days or ${Math.round(c.fast * 24)} h, your boats need ${Math.round(need / 60)} h`); }
+    { const [S, s, c] = fresh(), paid = s.money; let e = null; S.on('contract', x => { e = x; }); S.acceptContract(c.id, true); const pay = c.reward; S._progress('trips', 'bay', 3, s.boats[0].id); test('done in time: the pay, two guests, and one more in the row', e.state === 'done' && e.bold && e.guest === B.guests && e.row === 1 && e.boat === s.boats[0].id && s.money - paid === pay && s.mods.some(m => m.key === 'guest' && m.value === B.guests) && s.records.row === 1); }
+    { const [S, s, c] = fresh('steady'), rep = s.rep; let late = 0, failed = null; S.on('contract', x => { if (x.state === 'late') late++; if (x.state === 'failed') failed = x; }); S.acceptContract(c.id, true); s.contracts.row = 4; const cost = S.failCost(c.id).money, due = c.due; S.advance(due - s.now + 5); test('too late: a warning first, then the penalty, also from a regular', late === 1 && failed?.cost === cost && cost > 0 && failed.rep > 0 && s.rep < rep && s.contracts.row === 0, `${late} warnings, ${failed?.cost}`); }
+    { const [S, s, c] = fresh('rush', 2); test('nothing bold during the first jobs', !S.mayBold(c) && S.acceptContract(c.id, true) && !c.bold && S.failCost(c.id).money === 0); }
+    { const [S, s] = fresh(), b = s.boats[0], seen = []; s.contracts.offers.length = 0; S.send(b.id, 'bay'); for (let i = 0; i < 600 && b.nav.st !== 'work'; i++) S.advance(1); for (let i = 0; i < 12; i++) { seen.push(S.aboard(b)); S.advance(2); } const up = seen.every((v, i) => !i || v >= seen[i - 1]) && seen.at(-1) > seen[0], had = S.aboard(b), m = s.money; S.recall(b.id); for (let i = 0; i < 600 && b.trip; i++) S.advance(1); test('what is on board grows, and a boat called home brings just that', up && Math.abs(s.money - m - had) <= 10, `${Math.round(seen[0])} to ${Math.round(had)}, brought ${Math.round(s.money - m)}`); }
+    { const [S] = fresh(), o = JSON.parse(S.exportText()); delete o.records; delete o.contracts.row; for (const c of o.contracts.offers) { delete c.bold; delete c.fast; } const X = new Sim({ seed: 1 }), why = X.importText(JSON.stringify(o)); test('a harbor from before the bold contracts still opens', !why && X.s.contracts.offers[0].bold === false && !X.mayBold(X.s.contracts.offers[0]) && X.s.records.from >= 3, why); }
+  }
 
   // 5. Damaged saves: refused, or accepted and playable without errors.
   const good = JSON.parse(text(a.sim)); let refused = 0, played = 0, broke = []; const paths = []; const walk = (o, p) => { for (const k of Object.keys(o)) { paths.push([...p, k]); if (o[k] && typeof o[k] === 'object') walk(o[k], [...p, k]); } }; walk(good, []);

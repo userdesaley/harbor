@@ -99,6 +99,7 @@ const KEEP = 'harbor-files', FILES = [
   'js/touch.js',
   'js/trails.js',
   'js/tunes.js',
+  'js/till.js',
   'js/turn.js',
   'js/ui.js',
   'js/guide.js',

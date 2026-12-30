@@ -146,7 +146,7 @@ Big trips are private charters, island crossings and freight runs.
 - **By stage:** rough sea comes from stage 3 on, storms from stage 4 on (`SKY`). Before that these days are calm, so the shares above hold from stage 4.
 - **Storm, fishing boats:** they work on and fish pays **130%**, near and far. One boat in three is damaged: 15 to 30% condition, and 20 to 50% of a catch on board is lost.
 - **Storm, all other boats:** a boat caught at sea keeps 25% of her pay and loses 40% condition.
-- Boats on Repeat stay in port if a certain storm would catch them. Boats at sea can be recalled.
+- Boats on Repeat stay in port if a certain storm would catch them. Boats at sea can be recalled: a boat brings home what she has earned until then, at least 30% of her pay.
 - The forecast is certain until the next 06:00, or for 12 hours if that is longer. Beyond that a management office shows forecasts marked "maybe", which are right about 80% of the time.
 
 ## 8. Condition, breakdowns and skippers
@@ -282,6 +282,13 @@ At stage 5, when her strength is 20 or less, you can buy her company for $400,00
   - **A friend:** 10%, 5 reputation, and on the morning after you finish, one more boat asks for a berth and you may welcome one more guest. That is worth nothing without a free berth.
   - The clients of one morning have different characters as far as possible. With an office 3 clients ask (4 at level 3), and you still take one.
 - Otherwise being late or dropping one costs 15% of the reward and 4 reputation. This is free until you have finished 3 contracts.
+- **Safe or bold** (`BOLD`): after 3 finished contracts the jobs of the morning come in two versions.
+  - Bold pays twice as much and brings 1.5 times the reputation; a friend brings 2 guests.
+  - The time is what your boats need for the job when they do nothing else (`Sim.jobTime`), times something between 1.2 and 1.9, in whole hours: at least 6 hours, at most 70% of the days of the safe version. If your boats need longer than that, there is no bold version.
+  - Being late or dropping it costs as much as the safe version would have paid, and 8 reputation, also with a regular. A regular who was promised speed gets a new time for each of his visits.
+  - The card says how long your boats need. When half of the time is over and your boats are behind, you are told once.
+  - Computer players who always take the bold version finish 4 of 5 (in stage 2 two of three) and do not grow faster than those who choose with care.
+- The number of contracts in a row that were in time is counted, and the longest one is kept with the dearest trip and the best day (`records`).
 - When a boat that can do the job lies at the dock, the view goes to her, with that trip ready in the line at the bottom. For 10 seconds after taking a job, "Undo" gives it back for free, and all clients of the morning are there again.
 - "Send boats on this job" sets suitable boats on Repeat for it.
 

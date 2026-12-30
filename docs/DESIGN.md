@@ -97,6 +97,16 @@ From stage 2 clients ask every morning (`PAIR`, `ASKS`): two, more with an offic
 
 A contract asks for a number of trips or lots of fish by a time. It pays on top of the trips, and brings reputation. "Send boats on this job" sends the boats that can do it and sets them on Repeat. After the first few jobs, dropping or missing one costs some money and reputation.
 
+Then every client can be promised more speed (`BOLD`): twice the pay, a time that is only a little longer than your boats need, and a penalty as high as the safe pay. The card shows both versions side by side, with how long your boats need for it, so it is a risk one can judge and not a lottery.
+
+## What success looks and sounds like
+
+- The money is seen on its way (`js/till.js`). While a boat works, what is on board grows beside her name (`Sim.aboard`); a boat that is called home brings just that. At the dock the sum rises over her, flies to the sum at the top, and only when it lands does the sum there climb. The rules book the money at once; only the number at the top waits.
+- Three strengths: a boat that is sent (her horn, a short tremble of the phone), a contract that is done (large, in gold, with sparks and its own tune), a new stage (paper in the air, music, and the horns of your boats). Nothing else may use the strongest one.
+- Five events have a sound of their own: money, a contract, a bold contract, an accident, a contract that failed. Boats that come home one after the other let the coin climb, at most four steps; an accident or 25 quiet seconds take it back down. Contracts in a row do the same with their tune.
+- Praise says what was good: a whole storm without a scratch, hours to spare, the dearest trip ever, the best day so far, so many contracts in a row. At most one of a kind a day, never while somebody learns the game.
+- With "less motion" nothing flies and nothing falls: the sum stands over the boat, and the number at the top changes at once.
+
 ## Goals
 
 There are five tiers. To reach the next one you need any three of the goals on the list, on Hard any four from the third stage on (`TIERS`, `DIFFICULTY.goals`): money earned, fish, contracts, happy guests, big trips, Vivian turned back. So you choose your own way up. Guests and Vivian together are the fastest way. Leaving one of them out costs about 10 to 20% more time. Every tier pays a grant and opens new docks, buildings, boats and trips. After tier 5 the Grand Harbor is built in stages, and it ends the story. Play goes on.

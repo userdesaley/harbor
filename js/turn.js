@@ -3,7 +3,7 @@
 import * as D from './data.js';
 import { BERTH } from './layout.js';
 import { usd } from './sim.js';
-import { h, icon, many, plus } from './dom.js';
+import { h, hrs, icon, many, plus } from './dom.js';
 
 const round = v => Math.round(v / 10) * 10, FRESH = 90, NEAR = 62, FAR = 155;                                              // for how many minutes her pay is shown, and how close and how far away the view stands on the way
 
@@ -26,16 +26,16 @@ export class Turn {
 
   view() {
     const { ui, sim } = this, b = this.boat(), r = b && this.trip(b); if (!r) return null; const Q = sim.quote(b.id, r), q = sim.careFor(b, r), all = sim.openTrips(b), more = sim.waiting().length - 1, home = ui.home.get(b.id), pay = home && sim.s.now - home.at < FRESH ? plus(home.pay) : '';
-    const what = q.repair && q.fuel ? 'Repair, refuel, send' : q.repair ? 'Repair and send' : q.fuel ? 'Refuel and send' : 'Send her', job = sim._jobWants(r, b), trail = sim.trailOn(r);
+    const what = q.repair && q.fuel ? 'Repair, refuel, send' : q.repair ? 'Repair and send' : q.fuel ? 'Refuel and send' : 'Send her', job = sim._jobWants(r, b), trail = sim.trailOn(r), bold = sim.s.contracts.active.find(c => c.bold && c.due > sim.s.now && (c.kind === 'catch' ? !!D.ROUTES[r].lots : c.route === r));
     return h('div', { class: 'turn', key: 'turn' },
-      ui.btn([h('span', { class: 'who' }, h('b', null, b.name), trail ? h('small', { class: 'goes-on' }, trail.title) : Q.storm?.sure && !sim._immune(b) ? h('small', { class: 'danger' }, 'Storm: at a risk') : pay ? h('em', null, pay) : job && h('small', null, 'for your contract')), h('span', { class: 'trip' }, all.length > 1 && icon('repeat'), h('span', null, ui.tripName(r)), h('small', null, `${ui.tall ? '~' : 'about '}${usd(round((Q.net[0] + Q.net[1]) / 2))}`))],
+      ui.btn([h('span', { class: 'who' }, h('b', null, b.name), trail ? h('small', { class: 'goes-on' }, trail.title) : Q.storm?.sure && !sim._immune(b) ? h('small', { class: 'danger' }, 'Storm: at a risk') : pay ? h('em', null, pay) : job && h('small', bold ? { class: 'hurry' } : null, bold ? `Bold: ${hrs(bold.due - sim.s.now)} left` : 'for your contract')), h('span', { class: 'trip' }, all.length > 1 && icon('repeat'), h('span', null, ui.tripName(r)), h('small', null, `${ui.tall ? '~' : 'about '}${usd(round((Q.net[0] + Q.net[1]) / 2))}`))],
         () => all.length > 1 ? this.swap(b, all) : ui.app.visit({ kind: 'boat', id: b.id }), { key: `trip-${b.id}`, cls: 'turn-b', label: `${b.name}: ${D.ROUTES[r].label}${all.length > 1 ? '. Another trip' : ''}`, title: all.length > 1 ? 'Another trip' : 'Open her panel' }),
       ui.btn([h('b', null, what), q.cost > 0 && h('small', null, usd(q.cost))], () => this.go(b, r), { key: 'send', cls: 'main', why: sim.whyNotPrepare(b.id, r) }),
       more > 0 && ui.btn([h('b', null, `+${more}`), icon('next')], () => this.skip(b), { key: 'more', cls: 'more-b', label: `${many(more, 'more boat')} ${more > 1 ? 'wait' : 'waits'}. Show the next one.`, title: 'The next boat' }));
   }
   swap(b, all) { this.route = all[(all.indexOf(this.route) + 1) % all.length]; this.shown = 7; this.ui.app.showPath(b.id, this.route); if (!this.inSight(b)) this.look(b); this.ui.app.play('click'); }
   skip(b) { const L = this.sim.waiting(), i = L.findIndex(x => x.id === b.id), next = L[(i + 1) % L.length]; if (!next) return; this.id = next.id; this.route = null; this.begin(); this.look(next); }
-  go(b, r) { if (!this.sim.prepare(b.id, r)) return; this.ui.app.play('click'); this.sent(b.id); }
+  go(b, r) { if (!this.sim.prepare(b.id, r)) return; this.ui.app.play('click'); this.ui.app.phone?.buzz(12); this.sent(b.id); }
 
   /* ---------- the way from one boat to the next ---------- */
   get on() { const { app } = this.ui; return app.settings.glide && !this.sim.learning() && !app.following && !app.riding && !app.wheel?.on; }
