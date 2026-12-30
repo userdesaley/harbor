@@ -13,12 +13,14 @@ html, body { overscroll-behavior: none; } body { touch-action: pan-x pan-y; -web
 /* ---------- the bar at the top ---------- */
 /* not quite solid: with a solid bar over it some browsers leave out a strip of the picture at the bottom */
 #bar { background: #14303ffd; }
-.small #bar { height: var(--top); padding-block: var(--st) 0; padding-inline: calc(0.2rem + var(--ss)) calc(0.2rem + var(--se)); gap: 0.2rem; }
-.small #bar .opt { display: none; } .small #bar .money { padding: 0 0.7rem; } .small #bar .money b { font-size: 1.8rem; } .small .when { padding: 0 0.5rem; } .small #bar .wx { padding: 0 0.7rem; }
+.small #bar { height: var(--top); padding-block: var(--st) 0; padding-inline: calc(0.2rem + var(--ss)) calc(0.2rem + var(--se)); gap: 0 0.4rem; }
+.small #bar .opt, .small #bar .then, .small #bar .wx > span { display: none; } .small .zone { gap: 0.4rem; } .small #bar .money { padding: 0 0.8rem; } .small #bar .money b { font-size: 1.8rem; } .small .when { font-size: 1.15rem; } .small .when b { min-width: 0; font-size: 1.5rem; } .small #bar .wx { min-width: 4.4rem; padding: 0; justify-content: center; }
+.small .speeds { background: none; padding: 0; gap: 0.4rem; } #bar .zone .menu { min-width: 4.4rem; padding: 0; } .small #bar .speeds button { height: 4.4rem; } .small #bar .speeds button:not([aria-pressed=true]) { background: #0f2632; }
+.flat .zone { gap: 0.8rem; } .flat #bar .rep { padding: 0 0.8rem; } .flat .z-day { gap: 1rem; } .flat #bar .to-next { display: flex; align-items: center; gap: 0.8rem; flex: 0 1 18rem; } .flat #bar .to-next .track { flex: 1; } .flat #bar .to-next .n { display: none; }
+/* with large text or on a small phone the line at the top still has to fit */
+.tall #bar .money b { font-size: min(1.8rem, 5vw); } .tall #bar .speeds button, .tall #bar .wx, .tall #bar .menu { min-width: min(4.4rem, 11.6vw); padding: 0; } .tall .when b { font-size: min(1.5rem, 4.1vw); } .tall .when { font-size: min(1.15rem, 3.4vw); }
 
-.tall .when { display: grid; justify-items: center; padding: 0 0.3rem; font-size: 1.15rem; line-height: 1.2; } .tall .when b { min-width: 0; font-size: 1.5rem; } .tall #bar .wx { min-width: 4rem; padding: 0; } .tall #bar .wx > span { display: none; } .tall #bar .menu { min-width: 4rem; padding: 0; }
 /* with large text the line at the top still has to fit */
-.tall #bar .money b { font-size: min(1.8rem, 5vw); } .tall #bar .speeds button, .tall #bar .wx, .tall #bar .menu { min-width: min(4.4rem, 12.2vw); padding: 0; } .tall #bar .wx, .tall #bar .menu { min-width: min(4rem, 11vw); } .tall .when b { font-size: min(1.5rem, 4.1vw); } .tall .when { font-size: min(1.15rem, 3.1vw); }
 
 /* ---------- the eight buttons at the bottom ---------- */
 .small #nav { left: auto; right: auto; inset-inline: var(--ss) var(--pe); bottom: calc(0.3rem + var(--sb)); width: max-content; max-width: calc(100vw - var(--ss) - var(--pe) - 0.4rem); height: 4.4rem; margin-inline: auto; gap: 0.4rem; transform: none; }
@@ -137,5 +139,4 @@ body.small.flat:not(.narrow):not(.map) #drawer { inset-inline: 16vw 0; box-shado
 .tall:has(#chip .guide):not(.has-inspector) #tools, .tall.folded:has(#chip .guide) #tools, .flat.narrow.folded:has(#chip .guide) #tools { display: none; }
 .tall:has(#chip .halts) #tools { bottom: calc(var(--foot) + 14.6rem); }
 /* the stars and the way to the next stage: a line of their own under the bar when upright */
-.tall.metered { --bar: 8.2rem; } .tall.metered #bar { padding-bottom: 3.8rem; } #bar .prog { position: absolute; inset: auto 0 0 0; height: 3.8rem; display: flex; align-items: stretch; padding-inline: 0.4rem; border-top: 1px solid #2a4757; } #bar .prog button { height: 100%; min-height: 0; } #bar .prog .rep { flex: none; padding: 0 0.8rem; } #bar .prog .to-next { flex: 1; }
-.flat #bar .rep { padding: 0 0.6rem; } .flat #bar .to-next .n { display: none; } .flat #bar .to-next { padding: 0 0.5rem; gap: 0.5rem; } .flat #bar .to-next .track { min-width: 4rem; width: 6rem; }
+.tall.metered { --bar: 8.2rem; } .tall.metered #bar { padding-bottom: 3.8rem; } #bar .prog .to-next { display: flex; align-items: center; gap: 1rem; } #bar .prog .to-next .track { flex: 1 0 5rem; } #bar .prog { position: absolute; inset: auto 0 0 0; height: 3.8rem; display: flex; align-items: stretch; padding-inline: 0.4rem; border-top: 1px solid #2a4757; } #bar .prog button { height: 100%; min-height: 0; } #bar .prog .rep { flex: none; padding: 0 0.8rem; } #bar .prog .to-next { flex: 1; }

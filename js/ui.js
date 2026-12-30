@@ -380,21 +380,21 @@ export class UI {
     const { sim, app } = this, s = sim.s, now = sim.wx(), next = sim.forecast().find(b => b.from > s.now && b.state !== now.state), net = sim.netPerDay();
     const W = k => C.WEATHER[k]?.label || k, speed = app.holds ? app.resume : sim.speed, pace = speed || app.lastSpeed;
     const knob = v => this.btn(v ? `${v}x` : '', () => app.setSpeed(v), { key: `s${v}`, pressed: speed === v, icon: v ? null : 'pause', label: v ? `Speed ${v}` : 'Pause', title: v ? `Speed ${v}x` : 'Pause (Space)' });
-    return [
-      this.btn([h('b', { class: s.money < 0 ? 'neg' : '' }, usd(s.money)), h('span', { class: 'opt' }, `${plus(net)}${s.ledger.days.length ? '/day' : ' today'}`)], () => this.toggleDrawer('money'), { cls: 'money', key: 'money', title: 'Money' }),
-      !this.tall && [this.repView(), this.meterView()],
-      h('span', { class: 'when', key: 'when' }, `Day ${sim.day()} `, h('b', null, sim.clock())),
-      this.btn([icon(now.look === 'cloudy' ? 'cloudy' : now.state), h('span', null, W(now.state)), next && h('span', { class: 'opt then' }, `then ${next.sure === false ? 'maybe ' : ''}${lower(W(next.state))} ${dayOf(next.from) > sim.day() ? 'tomorrow ' : ''}${at(next.from)}`)], () => this.weather(), { cls: 'wx', key: 'wx', title: 'Weather. Opens the Today page' }),
-      h('div', { class: 'speeds', role: 'group', 'aria-label': 'Speed', key: 'speeds' }, !this.tall ? D.SPEEDS.map(knob) : [knob(0), this.btn(`${pace}x`, () => app.setSpeed(speed ? D.SPEEDS[D.SPEEDS.indexOf(pace) + 1] || 1 : pace), { key: 'pace', pressed: speed > 0, label: `Speed ${pace}` })]),      // upright there is room for one button, which goes through the speeds
-      s.hands || app.wheel?.on ? this.btn('', () => this.dialog({ name: 'settings' }), { cls: 'menu', key: 'menu', icon: 'menu', label: 'Settings', title: 'Settings' }) : this.menuView(),
-      this.tall && this.metered() && h('div', { class: 'prog', key: 'prog' }, this.repView(), this.meterView()),
-    ];
+    const money = this.btn([h('b', { class: s.money < 0 ? 'neg' : '' }, usd(s.money)), h('span', { class: 'opt' }, `${plus(net)}${s.ledger.days.length ? '/day' : ' today'}`)], () => this.toggleDrawer('money'), { cls: 'money two-up', key: 'money', title: 'Money' });
+    const when = h('span', { class: 'when', key: 'when' }, h('span', null, `Day ${sim.day()}`), ' ', h('b', null, sim.clock()));
+    const wx = this.btn([icon(now.look === 'cloudy' ? 'cloudy' : now.state), h('span', { class: 'two-up' }, h('span', null, W(now.state)), next && h('span', { class: 'then' }, `then ${next.sure === false ? 'maybe ' : ''}${lower(W(next.state))} ${dayOf(next.from) > sim.day() ? 'tomorrow ' : ''}${at(next.from)}`))], () => this.weather(), { cls: 'wx', key: 'wx', label: `Weather: ${W(now.state)}`, title: 'Weather. Opens the Today page' });
+    const speeds = h('div', { class: 'speeds', role: 'group', 'aria-label': 'Speed', key: 'speeds' }, !this.small ? D.SPEEDS.map(knob) : [knob(0), this.btn(`${pace}x`, () => app.setSpeed(speed ? D.SPEEDS[D.SPEEDS.indexOf(pace) + 1] || 1 : pace), { key: 'pace', pressed: speed > 0, label: `Speed ${pace}` })]);      // on a phone one button goes through the speeds
+    const menu = s.hands || app.wheel?.on ? this.btn('', () => this.dialog({ name: 'settings' }), { cls: 'menu', key: 'menu', icon: 'menu', label: 'Settings', title: 'Settings' }) : this.menuView();
+    // Three groups: what you have, the day, and where it goes. Upright the stars and the way to the next stage stand on a line of their own.
+    const zone = (k, ...L) => h('div', { class: `zone ${k}`, key: k }, L);
+    return this.tall ? [zone('z-have', money), zone('z-day', when, wx), zone('z-go', speeds, menu), this.metered() && h('div', { class: 'prog', key: 'prog' }, this.repView(), this.meterView())]
+      : [zone('z-have', money, this.repView()), zone('z-day', when, wx, speeds), zone('z-go', this.meterView(), menu)];
   }
   // The stars and how far the next stage is. Upright they have a line of their own under the bar.
   metered() { return !this.sim.s.hands && !this.app.wheel?.on; }
   starsLine() { return h('span', { class: 'stars', style: `--p:${clamp(this.sim.s.rep, 0, 100)}%`, 'aria-hidden': 'true' }, h('span', null, '\u2605\u2605\u2605\u2605\u2605'), h('span', { class: 'on' }, '\u2605\u2605\u2605\u2605\u2605')); }
   repView() {
-    const n = Math.round(this.sim.s.rep), short = this.small && !this.tall && this.narrow;
+    const n = Math.round(this.sim.s.rep), short = this.small && !this.tall;
     return this.btn(short ? h('span', { class: 'one' }, '\u2605 ', String(n)) : this.starsLine(), () => this.toggleDrawer('stars'), { cls: 'rep', key: 'rep', label: `Reputation ${n} of 100. What it does.`, title: `Reputation ${n} of 100. It brings more guests, who pay more` });
   }
   // The share of the way: the goals that are nearest, as many as the stage asks for.
