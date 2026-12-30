@@ -177,7 +177,7 @@ const pa = {}, pb = {};
 // `others` = every other mover whose nav.st is not 'berth'. Returns '' or the id of the vessel in the way.
 export function clear(m, nav, now, others, margin = 5) {
   const me = { type: m.type, berth: m.berth, nav }, A = HULLS[m.type], P = legPath(m.type, m.berth, nav.dest, nav.slot, nav.st);
-  const secs = P.dur / nav.pace, dt = 0.5, start = Math.max(now, nav.t0);
+  const secs = P.dur / nav.pace, dt = 0.25, start = Math.max(now, nav.t0);
   for (const q of others) {
     if (q === m) continue;
     const B = HULLS[q.type], reach = (A.len + B.len) / 2 + margin;
@@ -187,7 +187,7 @@ export function clear(m, nav, now, others, margin = 5) {
       if (pa.vis && pb.vis) {
         const D = Math.hypot(pa.x - pb.x, pa.z - pb.z);
         if (D < reach && gap(pa, A, pb, B) < margin) return q.id ?? 'x';
-        s += Math.max(dt, (D - reach) / 50);        // nothing closes faster than 50 m/s, so far-away pairs are skipped quickly
+        s += Math.max(dt, (D - reach) / 100);       // nothing closes faster than 100 m/s, so far-away pairs are skipped quickly
       } else s += 2;
     }
   }

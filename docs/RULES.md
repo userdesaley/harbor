@@ -164,6 +164,7 @@ Big trips are private charters, island crossings and freight runs.
   - The view then moves on to the next boat that waits, and back to where it was when nobody waits any more. A touch of the harbor stops that, and Settings, Play switches it off.
   - The same button stands at the top of the panel of a boat.
 - **Sail along**: while everybody is out and nothing waits for you, a button takes the view out to sea with one of the boats. The skipper says something now and then. The view comes back when she lies at the dock, or when you press Back to the harbor.
+- **Motorboats are quick**: a whole trip takes them half the time it would take otherwise, about 2 hours for the bay tour and 2 hours 45 minutes to the lighthouse. Pay, fuel and wear of a trip stay the same. When one is damaged or towed, she loses her speed.
 - **Tanks**: motorboat 120 L, fishing boat 230, service tug 300, yacht 400, ferry 1,000, cargo ship 4,400. The longest trip takes about two thirds of a full tank, and at most 80% with the thirstiest skipper. Every trip shows what it takes. Fuel is marked as low when it is not enough for the trip she is on, for the trips she repeats, or for even her shortest trip.
 - **Bigger tank**: a refit for 10% of the price of the boat (cheaper with a boatyard). It takes 6 hours, holds 50% more fuel for good, and does not take the place of the engine, hull or comfort refit.
 - The gauges of a boat move all the time: fuel and condition fall on the way out, at work and on the way home, and rise while she refuels or is in repair.

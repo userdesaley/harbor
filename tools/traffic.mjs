@@ -11,14 +11,14 @@ const waits = {}, trips = {}; let overlaps = 0; const first = [];
 for (let now = 0; now < DAYS * 1440; now++) {
   for (const v of V) if (v.nav.st === 'out' || v.nav.st === 'back') {
     const end = N.legEnd(v); if (now < end) continue;
-    if (v.nav.st === 'out') { v.nav = { ...v.nav, st: 'work', t0: end }; v.ready = now + work[v.nav.dest] * (0.8 + R() * 0.4); }
+    if (v.nav.st === 'out') { v.nav = { ...v.nav, st: 'work', t0: end }; v.ready = now + work[v.nav.dest] / (HULLS[v.type].quick || 1) * (0.8 + R() * 0.4); }
     else { v.nav = { st: 'berth' }; v.ready = now + turn[HULLS[v.type].size]; trips[v.type] = (trips[v.type] || 0) + 1; }
   }
   if (now % 3 === 0) N.dispatch(V.filter(v => (v.nav.st === 'berth' || v.nav.st === 'work') && v.ready <= now).map(m => ({ m, since: m.ready, plan: () => {
     if (m.nav.st === 'work') return N.backNav(m, now);
     const h = now / 60 % 24; if (['motorboat', 'yacht', 'ferry'].includes(m.type) && (h < 6 || h >= 20)) { m.ready = now; return null; }   // waiting starts when it is allowed to go
     const dest = routes[m.type][R() * routes[m.type].length | 0], slot = N.freeSlot(dest, V);
-    return slot < 0 ? null : { st: 'out', dest, slot, t0: now, pace: 0.9 + R() * 0.35 };
+    return slot < 0 ? null : { st: 'out', dest, slot, t0: now, pace: (0.9 + R() * 0.35) * (HULLS[m.type].quick || 1) };
   } })), now, V, (m, nav) => { (waits[`${m.type} ${nav.st}`] ??= []).push(now - m.ready); m.nav = nav; });
   const P = V.map(v => N.poseAt(v, now, {}));
   for (let i = 0; i < V.length; i++) for (let j = i + 1; j < V.length; j++) {

@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { Sim, usd, readSave } from '../js/sim.js';
 import * as D from '../js/data.js';
 import * as N from '../js/nav.js';
-import { BERTHS, BERTH } from '../js/layout.js';
+import { HULLS, BERTHS, BERTH } from '../js/layout.js';
 import { EVENTS, INVEST } from '../js/content.js';
 import * as C2 from '../js/content.js';
 
@@ -474,7 +474,7 @@ s.sea.bay = 1; S.setOrder(M1.id, { route: 'bay', repeat: true }); S.advance(10);
   for (const x of T.s.boats) if (x.type !== 'tug') T.setOrder(x.id, { route: D.BOATS[x.type].routes[x.livery % D.BOATS[x.type].routes.length], repeat: true, repairAt: 30 });
   while (T.day() < start + 30) {
     T.advance(1); const s = T.s; if (Math.floor(s.now) % 30 === 0) { for (const q of [...s.cards]) { if (q.key === 'breakdown') T.answer(q.id, !T.whyNotAnswer(q.id, 0) ? 0 : R(2) + 1); else if (EVENTS[q.key]) T.answer(q.id, 0); } for (const a of [...s.asks]) { s.picks = Math.max(s.picks, 1); const at = T.freeBerth(a.size); if (at && T.welcome(a.id, at)) guests++; } if (s.flag) for (const x of s.boats) T.guard(x.id); for (const p in D.ROUTES) if (!s.black[p]) s.sea[p] = Math.max(s.sea[p], 2); } if (s.money < 1e6) s.money = 1e7;
-    const M = T.movers(); for (let i = 0; i < M.length; i++) { pose[i] = N.poseAt(M[i], T.s.now, pose[i] || {}); const l = last.get(M[i].id), p = pose[i]; if (l && l.vis && p.vis && Math.hypot(l.x - p.x, l.z - p.z) > 12.5) { jumps++; if (first.length < 6) first.push(`${M[i].type} jumps ${Math.hypot(l.x - p.x, l.z - p.z).toFixed(0)} m, ${l.st} to ${p.st}`); } last.set(M[i].id, { x: p.x, z: p.z, vis: p.vis, st: p.st }); if (M[i].since !== null && M[i].nav.st !== 'berth') queueWorst = Math.max(queueWorst, T.s.now - M[i].since); }
+    const M = T.movers(); for (let i = 0; i < M.length; i++) { pose[i] = N.poseAt(M[i], T.s.now, pose[i] || {}); const l = last.get(M[i].id), p = pose[i]; if (l && l.vis && p.vis && Math.hypot(l.x - p.x, l.z - p.z) > 12.5 * (HULLS[M[i].type].quick || 1)) { jumps++; if (first.length < 6) first.push(`${M[i].type} jumps ${Math.hypot(l.x - p.x, l.z - p.z).toFixed(0)} m, ${l.st} to ${p.st}`); } last.set(M[i].id, { x: p.x, z: p.z, vis: p.vis, st: p.st }); if (M[i].since !== null && M[i].nav.st !== 'berth') queueWorst = Math.max(queueWorst, T.s.now - M[i].since); }
     for (let i = 0; i < M.length; i++) for (let j = i + 1; j < M.length; j++) { const p = pose[i], q = pose[j]; if (!p.vis || !q.vis || (p.st === 'berth' && q.st === 'berth') || Math.hypot(p.x - q.x, p.z - q.z) > 75) continue; if (N.hullGap(p, M[i].type, q, M[j].type) < 1) { overlaps++; if (first.length < 6) first.push(`${M[i].type} ${p.st} ${M[i].nav.dest} / ${M[j].type} ${q.st} ${M[j].nav.dest} at ${p.x | 0},${p.z | 0}`); } }
   }
   test('30 days of full traffic without hull overlaps', !overlaps, `${overlaps} overlaps, ${rescues} tug rescues, ${guards} guards, ${guests} guests, ${T.s.stats.trips} trips, ${T.s.stats.incidents} breakdowns, longest wait at sea ${Math.round(queueWorst)} min ${first.join(' | ')}`); test('saves during a rescue', !rescueWrong && rescueSaves > 0, `${rescueSaves}`); test('no vessel jumps', !jumps, `${jumps}`);

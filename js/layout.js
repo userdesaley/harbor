@@ -68,8 +68,9 @@ export const DESTS = {
 export const LANDINGS = DESTS.gull.slots.map(([x, z]) => ({ x: x + 10, z, w: 7, len: 44 }));
 
 // Hull sizes and speeds. vh and vs are metres per real second at 1x, inside and outside the breakwater; a = acceleration.
+// quick: a whole trip, the way there, the time at the place and the way home, goes so many times as fast. A boat that is damaged or towed loses it.
 export const HULLS = {
-  motorboat: { size: 'S', len: 8,  beam: 2.9, vh: 14, vs: 24, a: 5,   pivot: 1.4 },
+  motorboat: { size: 'S', len: 8,  beam: 2.9, vh: 14, vs: 24, a: 5,   pivot: 1.4, quick: 2 },
   sailboat:  { size: 'S', len: 11, beam: 3.4, vh: 10, vs: 13, a: 3,   pivot: 2 },
   fishing:   { size: 'S', len: 13, beam: 4.4, vh: 11, vs: 17, a: 3.5, pivot: 2 },
   tug:       { size: 'M', len: 16, beam: 6,   vh: 12, vs: 18, a: 3,   pivot: 2.4 },

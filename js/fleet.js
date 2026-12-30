@@ -72,7 +72,7 @@ export class Fleet {
     if (fresh || !was) { v.ox = v.oz = v.oh = 0; v.appear = fresh === 2 ? 1 : 0; v.trail.n = 0; v.turn = 0; v.first = true; }
     else if (d > 60) { v.ox = v.oz = v.oh = 0; v.appear = 0; v.trail.n = 0; v.first = true; }
     else {
-      if (d > 0.6 + v.H.vs * 1.7 * gdt) { v.ox -= dx; v.oz -= dz; }
+      if (d > 0.6 + v.H.vs * (v.H.quick || 1) * 1.7 * gdt) { v.ox -= dx; v.oz -= dz; }
       if (Math.abs(dh) > 0.3 + 4 * gdt) v.oh = wrap(v.oh - dh);
       else if (gdt > 0.001) v.turn += (clamp(dh / gdt, -1.2, 1.2) - v.turn) * (1 - Math.exp(-dt * 3));
     }

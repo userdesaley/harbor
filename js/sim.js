@@ -301,7 +301,7 @@ export class Sim {
     return this.s.contracts.active.some(c => c.route === route && under < c.need - c.have);
   }
   demand(route, b = null) { return this.free(route, b) > 0 || this._jobWants(route, b) ? 1 : D.SEA.thin; }
-  _pace(b) { return 1 / (1 - D.SKILL.pace * (b.skipper.level - 1)) / (b.refit === 'engine' ? 0.85 : 1) * (this.wx().state === 'fog' ? 0.77 : 1) / (b.skipper.flaw === 'slow' ? 1.08 : 1); }
+  _pace(b) { const lame = b.trip && (b.trip.trouble || b.trip.tow); return (lame ? 1 : HULLS[b.type].quick || 1) / (1 - D.SKILL.pace * (b.skipper.level - 1)) / (b.refit === 'engine' ? 0.85 : 1) * (this.wx().state === 'fog' ? 0.77 : 1) / (b.skipper.flaw === 'slow' ? 1.08 : 1); }
   _leg(b, dest, dir) { return N.legMinutes(b.type, b.berth, dest, Math.floor(DESTS[dest].slots.length / 2), dir, this._pace(b)); }
   _minutes(b, routeId) { const r = D.ROUTES[routeId]; return this._leg(b, r.dest, 'out') + r.work / this._pace(b) + this._leg(b, r.dest, 'back'); }
   _fuelUse(b, routeId) { return D.ROUTES[routeId].fuel * (b.skipper.trait === 'thrifty' ? 0.8 : 1) * (b.skipper.flaw === 'thirsty' ? 1.15 : 1); }
@@ -399,7 +399,7 @@ export class Sim {
   _yield(type, n, berth) {
     const T = D.BOATS[type], s = this.s, trips = [], W = C.WEATHER, dock = BERTH[berth].dock, point = T.repair * (1 - this._perk('workshop', 'discount')); if (!n) return 0;
     for (const r of T.routes) {
-      const R = D.ROUTES[r]; if (R.tier > Math.max(s.tier, T.tier)) continue; const mid = Math.floor(DESTS[R.dest].slots.length / 2), h = (N.legMinutes(type, berth, R.dest, mid, 'out') + R.work + N.legMinutes(type, berth, R.dest, mid, 'back') + T.turn + 30) / HOUR;
+      const R = D.ROUTES[r]; if (R.tier > Math.max(s.tier, T.tier)) continue; const mid = Math.floor(DESTS[R.dest].slots.length / 2), h = ((N.legMinutes(type, berth, R.dest, mid, 'out') + R.work + N.legMinutes(type, berth, R.dest, mid, 'back')) / (HULLS[type].quick || 1) + T.turn + 30) / HOUR;
       const sky = 1 + W.rough.share * (this._roughPay(r, 'rough') - 1) - (R.pax ? W.storm.share / 2 : 0), wear = R.wear * (1 + W.rough.share);
       const v = (R.pay || (R.lots[0] + R.lots[1]) / 2 * D.FISH.base) * sky * D.DIFFICULTY[s.difficulty].pay * this._frontPay({ berth }, r) - R.fuel * D.FUEL_PRICE * (this.front('fuel', dock) ? 0 : 1 - this._perk('fuel', 'discount')) - wear * point;
       for (let q = this.grows(r) * D.SEA.use; q > 0; q--) trips.push({ h: R.pax ? h * 24 / 17 : h, v: v * Math.min(1, q), k: Math.min(1, q), wear });
@@ -722,13 +722,13 @@ export class Sim {
     }
     for (const v of s.visitors) {
       if (v.nav.st === 'work') ask(v, () => N.backNav(v, now));
-      else if (v.nav.st === 'berth' && v.leaveAt !== null && v.leaveAt <= now) ask(v, () => { const i = slot('edge'); return i < 0 ? null : { st: 'out', dest: 'edge', slot: i, t0: now, pace: 1 }; });
+      else if (v.nav.st === 'berth' && v.leaveAt !== null && v.leaveAt <= now) ask(v, () => { const i = slot('edge'); return i < 0 ? null : { st: 'out', dest: 'edge', slot: i, t0: now, pace: HULLS[v.type].quick || 1 }; });
     }
     if (Q.length) N.dispatch(Q, now, M, (m, nav) => this._cleared(m, nav, now));
   }
   // The way home at today's pace. The circle already sailed keeps its phase, so the boat does not jump.
   _homeward(b, now) {
-    const n = b.nav, pace = b.trip ? this._pace(b) * (b.trip.trouble ? 0.6 : b.trip.tow ? 0.65 : b.trip.slow ? D.HIT.slow : 1) : 1;
+    const n = b.nav, pace = b.trip ? this._pace(b) * (b.trip.trouble ? 0.6 : b.trip.tow ? 0.65 : b.trip.slow ? D.HIT.slow : 1) : HULLS[b.type].quick || 1;
     return N.backNav({ type: b.type, berth: b.berth, nav: { ...n, pace, t0: now - (now - n.t0) * n.pace / pace } }, now);
   }
   _cleared(m, nav, now) {
@@ -968,7 +968,7 @@ export class Sim {
   _guestType(size) { return size === 'L' ? 'liner' : size === 'M' ? (this.rand() < 0.6 ? 'yacht' : 'sailboat') : (this.rand() < 0.65 ? 'sailboat' : 'motorboat'); }
   // A guest who sails in from the open sea.
   addVisitor(berth, type, days) {
-    const slot = N.freeSlot('edge', this.movers()), v = { id: this._id('v'), type, name: this._guestName(type), livery: this._int(0, 5), berth, nav: { st: 'work', dest: 'edge', slot: slot < 0 ? -1 : slot, t0: this.s.now, pace: 1 },
+    const slot = N.freeSlot('edge', this.movers()), v = { id: this._id('v'), type, name: this._guestName(type), livery: this._int(0, 5), berth, nav: { st: 'work', dest: 'edge', slot: slot < 0 ? -1 : slot, t0: this.s.now, pace: HULLS[type].quick || 1 },
       since: null, stay: days * DAY, leaveAt: null, fee: 0, spent: 0, gift: null, happy: false, wish: null };
     this.s.visitors.push(v); return v;
   }
@@ -1436,7 +1436,7 @@ export class Sim {
     const s = this.s, names = D.NAMES[type], used = new Set(s.boats.map(b => b.name)); let name = names.find(n => !used.has(n)), i = 2;
     while (!name) { name = names.map(n => `${n} ${i}`).find(n => !used.has(n)); i++; }
     const slot = N.freeSlot('edge', this.movers());
-    return { id: this._id('b'), type, name, livery: this._int(0, 5), berth, nav: { st: 'work', dest: 'edge', slot, t0: s.now, pace: 1 }, condition: 100, fuel: D.BOATS[type].tank, refit: null, big: false, skipper: crewed ? this.newSkipper(1, type) : this._nobody(),
+    return { id: this._id('b'), type, name, livery: this._int(0, 5), berth, nav: { st: 'work', dest: 'edge', slot, t0: s.now, pace: HULLS[type].quick || 1 }, condition: 100, fuel: D.BOATS[type].tank, refit: null, big: false, skipper: crewed ? this.newSkipper(1, type) : this._nobody(),
       trip: null, busy: null, order: { route: null, repeat: false, repairAt: 60 }, then: null, since: null, earned: 0, spent: 0, trips: 0, boughtAt: s.now, lentUntil: null, mine: !crewed };
   }
   // Why she lies at the dock although you wait for her, in the beginning and during the guide: { kind, text, left, part, at } or null.
