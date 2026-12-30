@@ -220,6 +220,7 @@ export const HELP_PAGES = [
     ['loan',    'The bank', `When money is short the bank lends you some, and you pay it back in ${LOAN.parts} parts. You can never lose the harbor.`],
     ['pace',    'The clock', 'The buttons at the top stop the clock, or let it run faster. While a page is open that needs your answer, it waits.'],
     ['menu',    'Where the pages are', 'Today, Money and Locals are in the menu at the top. A press on the money, the weather or the stars opens their page too.'],
+    ['diary',   'The diary', 'Your game keeps a diary on this device. Share it from Settings, Save, and whoever builds the game sees where it is slow or unclear. Nothing is sent by itself.'],
     ['save',    'Saving', 'The harbor saves itself. Under Save you can make a copy for another device.'],
   ]],
 ];

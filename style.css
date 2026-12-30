@@ -297,8 +297,8 @@ html { background: var(--ink); } .howto { margin: 0; padding-inline-start: 2.4re
 #bar .money b { transform-origin: 50% 60%; } #bar .money.got b { animation: got 0.4s ease-out; } #bar .money.much b { animation: got-much 0.8s ease-out; }
 @keyframes got { 30% { transform: scale(1.12); color: var(--flag); } } @keyframes got-much { 20% { transform: scale(1.28); color: var(--flag); } 60% { transform: scale(1.1); color: var(--flag); } }
 /* one job in two ways */
-.ways { display: grid; grid-template-columns: 1fr 1fr; gap: 0.6rem; } .ways button { flex-direction: column; gap: 0; min-height: 6.4rem; padding: 0.5rem 0.4rem; line-height: 1.25; } .ways button span { font-size: 1.7rem; font-weight: 600; } .ways button small { font-size: 1.3rem; }
-.ways button.bold { background: var(--flag); border-color: #b98a00; color: var(--ink); } @media (hover: hover) { .ways button.bold:not([aria-disabled=true]):hover { background: #ffdf80; } }
+.two-ways { display: grid; grid-template-columns: 1fr 1fr; gap: 0.6rem; } .two-ways button { flex-direction: column; gap: 0; min-height: 6.4rem; padding: 0.5rem 0.4rem; line-height: 1.25; } .two-ways button span { font-size: 1.7rem; font-weight: 600; } .two-ways button small { font-size: 1.3rem; }
+.two-ways button.bold { background: var(--flag); border-color: #b98a00; color: var(--ink); } @media (hover: hover) { .two-ways button.bold:not([aria-disabled=true]):hover { background: #ffdf80; } }
 .card > b > button { flex: none; align-self: flex-start; } .risk { color: var(--ink-2); } .risk.close { color: var(--red); } .aim > b.bold { background: var(--ink); color: var(--flag); } .turn .who .hurry { color: var(--red); font-weight: 600; font-size: 1.25rem; white-space: nowrap; }
 .box .t-body .t-past .t-top { display: flex; align-items: center; gap: 0.5rem; color: var(--green); font-weight: 600; }
 /* a new stage: flags come down behind the page, once */

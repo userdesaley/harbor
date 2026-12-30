@@ -99,6 +99,16 @@ A contract asks for a number of trips or lots of fish by a time. It pays on top 
 
 Then every client can be promised more speed (`BOLD`): twice the pay, a time that is only a little longer than your boats need, and a penalty as high as the safe pay. The card shows both versions side by side, with how long your boats need for it, so it is a risk one can judge and not a lottery.
 
+## The look of the pages
+
+`look.css`, loaded last, holds only colours, lines and textures: a painted name board with a rope under it over every page, chart paper behind, labels with a hole for contracts, enamel signs for the main buttons, the planks of the quay for the four buttons at the bottom. The numbers and texts keep their plain ground.
+
+On a phone only what is needed all the time stays in sight: money, the clock, speed, the menu, four buttons and the boat that waits. After 9 seconds without a touch the stars, the way to the next stage and the button for the view fade (`Ui.rest`); a touch or a change brings them back, and never while somebody learns the game. The weather shows when it is not calm or will change within 12 hours. The way home shows when the view has moved; "From above" is on the map.
+
+## The diary
+
+`js/diary.js` notes what a player does, opens, waits for and is refused, and the notes he writes (menu, "Write a note"). It stays in the browser, at most 2,600 lines, can be switched off and deleted, and is only given on by the player himself (Settings, Save). What is typed into other fields is never kept. `node tools/diary.mjs harbor-diary.txt` reads it.
+
 ## What success looks and sounds like
 
 - The money is seen on its way (`js/till.js`). While a boat works, what is on board grows beside her name (`Sim.aboard`); a boat that is called home brings just that. At the dock the sum rises over her, flies to the sum at the top, and only when it lands does the sum there climb. The rules book the money at once; only the number at the top waits.

@@ -33,6 +33,7 @@ const fact = (type, level) => FACTS[type](D.BUILDINGS[type], level - 1), next = 
 const MAIN = Object.keys(D.BUILDINGS);
 // Where the first words and the topics of the help lead. The guide then marks the thing itself, when there is one (THING in guide.js).
 const SHOW = {
+  diary: u => { u.dialog({ name: 'settings' }); u.setTab = 'save'; u.dirty = true; },
   menu: u => u.openMenu(),
   turn: u => { u.closeDrawer(false); u.app.select(null); },
   send: u => u.showBoat(b => !b.mine), care: u => u.showBoat(b => !b.mine), skipper: u => u.showBoat(b => !b.mine), refit: u => { u.fold.add('more'); u.showBoat(b => !b.mine && !b.refit); }, crew: u => u.showBoat(b => b.mine), repeat: u => u.sim.mayRepeat() ? u.showBoat(b => !b.mine && !b.order.repeat) : u.build('buildings'),
@@ -56,7 +57,7 @@ const ASKS = [['clients', 'Clients'], ['guests', 'Guests'], ['services', 'Servic
 const FINGERS = [['One finger', 'moves the view'], ['Two fingers', 'zoom and turn the view'], ['Two fingers up or down', 'tilt the view'], ['A tap', 'chooses a boat, a berth or a building; water, people and the church answer'], ['Two taps', 'go there'], ['A long press on a place', 'sends the chosen boat there'], ['One finger, when you follow a boat', 'looks around her']];
 const RESCUE = { ask: ['Ask me', 'A card stops the clock and asks what to do.'], tow: ['Send a tug', 'Your own tug goes when one is free, otherwise a hired one.'], limp: ['Limp home', 'She comes home at half speed and earns less.'] };
 // Four buttons for what is used all the time. The other pages are in the menu at the top; money, stars and weather also open theirs.
-const NAV = [['build', 'Build', 'B'], ['fleet', 'Fleet', 'F'], ['contracts', 'Contracts', 'C'], ['map', 'Map', 'M']], MENU = [['today', 'Today', 'Y'], ['locals', 'Locals', 'L'], ['money', 'Money', 'N'], ['settings', 'Settings', '']];
+const NAV = [['build', 'Build', 'B'], ['fleet', 'Fleet', 'F'], ['contracts', 'Contracts', 'C'], ['map', 'Map', 'M']], MENU = [['today', 'Today', 'Y'], ['locals', 'Locals', 'L'], ['money', 'Money', 'N'], ['note', 'Write a note', ''], ['settings', 'Settings', '']];
 const DRAWER_TITLE = { build: 'Build', fleet: 'Fleet', contracts: 'Contracts', goals: 'The next stage', stars: 'Reputation', map: 'Map', money: 'Money', locals: 'Locals', weather: 'Weather' };
 const WAITS = { storm: 'Storm: in port', night: 'Waits for 06:00', empty: 'No good trip left', black: 'Waits for Vivian', guard: 'Guards at noon', room: 'Leaves room', rest: 'Rests for Tomas' };   // short, for the Fleet list
 const BRIEF = { 'Waiting for the workshop': 'Waits for repair', 'Waiting to come in': 'Waits outside', 'Waiting to leave': 'Waits to leave', 'You are at the wheel': 'You steer her' };
@@ -64,6 +65,7 @@ const SHORT = { bay: 'Bay', isle: 'Lighthouse', shoal: 'Inshore', deep: 'Deep se
 const LATER = /^\+|^For your|^Promised|free trip/;                              // notes that still hold for the next trip of a boat that is out
 const GOOD = /^\+|^For your|^Counts|^Home before|^It goes on|: [1-9]\d0%/, BAD = /^She needs|is damaged|catches|half pay|not be back|breakdown|place of your guard|: [1-9]0%/;
 const $ = id => document.getElementById(id);
+const QUIET = 9, way20 = ui => { const G = ui.sim.goal(); return G ? Math.floor(ui.way(G) * 20) : 0; };          // seconds without a touch, and the way to the next stage in steps of 5%
 const MAX_TAGS = 12, FLOATS = 4, CARD_OPEN = 25;
 
 export class UI {
@@ -72,14 +74,14 @@ export class UI {
     this.drawer = null; this.opener = null; this.tab = 'docks'; this.askTab = 'clients'; this.moneyDay = null; this.localTab = 'town'; this.find = null; this.open = new Set(); this.filter = 'all'; this.forBerth = null; this.fleetShown = [];
     this.fold = new Set(); this.confirm = null; this.renaming = null; this.renameWhy = '';
     this.notices = []; this.noticeId = 0; this.openAlert = null; this.alertOrder = []; this.moreAlerts = false;
-    this.dialogs = []; this.text = { sure: '', data: '', dataWhy: '' }; this.setTab = 'picture'; this.small = this.tall = this.narrow = false; this.short = false; this.told = false; this.floats = []; this.todayDue = false; this.time = 0;
+    this.dialogs = []; this.text = { sure: '', data: '', dataWhy: '' }; this.setTab = 'picture'; this.small = this.tall = this.narrow = false; this.short = false; this.told = false; this.still = 0; this.floats = []; this.todayDue = false; this.time = 0;
     this.v = new app.THREE.Vector3();
     this.teller = new Teller(); this.unseen = new Set(); this.home = new Map(); this.acting = false; this.openFor = 0; this.calm = 0; this.lines = []; this.bubble = null;          // what waits to be told, cards nobody has seen yet, who came home with how much, and how long a card has been open by itself
     const act = () => { this.acting = true; clearTimeout(this.actEnd); this.actEnd = setTimeout(() => { this.acting = false; }, 0); }; for (const n of ['pointerup', 'click', 'change', 'keydown']) window.addEventListener(n, act, true);
     this.queue = []; for (const id of ['scene', 'wheel', 'bar', 'chip', 'alerts', 'inspector', 'drawer', 'strip', 'nav', 'tools', 'toast', 'tip', 'perf', 'dialog', 'live', 'unphoto']) this[`$${id}`] = $(id);
     this.lead = new Guide(this); this.turn = new Turn(this); this.till = new Till(this); this.makeTags(); this.listen();
     this.$unphoto.onclick = () => { if (app.photo) app.togglePhoto(); };
-    document.addEventListener('pointerdown', e => { if (this.menuOn && !e.target.closest?.('.menu-box')) this.openMenu(false); this.held = e.target.closest?.('.lever') ? null : e.target.closest?.('.ui') || null; }, true);      // a lever is held for minutes, and the line above it goes on
+    document.addEventListener('keydown', () => { this.still = 0; }, true); document.addEventListener('pointerdown', e => { this.still = 0; if (this.menuOn && !e.target.closest?.('.menu-box')) this.openMenu(false); this.held = e.target.closest?.('.lever') ? null : e.target.closest?.('.ui') || null; }, true);      // a lever is held for minutes, and the line above it goes on
     const letGo = () => setTimeout(() => { this.held = null; this.dirty = true; }, 0);
     window.addEventListener('pointerup', letGo, true); window.addEventListener('pointercancel', letGo, true);
     document.addEventListener('click', e => { const b = e.target.closest?.('.ui button'); if (b && b.getAttribute('aria-disabled') !== 'true') app.play('click'); }, true);
@@ -124,7 +126,7 @@ export class UI {
   /* ---------- messages ---------- */
   say(text) { text = tr(text); if (this.$live.textContent === text) this.$live.textContent = ''; this.$live.textContent = text; }
   toast(text, bad = false) { text = tr(text); this.toastLeft = 2.5 + text.length * 0.045; this.$toast.textContent = text; this.$toast.className = `ui${bad ? ' bad' : ''}`; this.$toast.hidden = false; this.say(text); }
-  refuse(why) { this.app.play('error'); this.toast(why, true); return false; }
+  refuse(why) { this.app.diary?.refused(why); this.app.play('error'); this.toast(why, true); return false; }
   onceNoSaving() { if (this.told) return; this.told = true; this.notice({ kind: 'bad', text: 'This browser does not allow saving. Export your harbor from Settings to keep it.', long: true }); }
   // { text, kind: 'info' | 'good' | 'bad' | 'tip', at, key: replaces the notice with the same key, go: function, act: [label, fn], long }
   notice(n) {
@@ -314,7 +316,13 @@ export class UI {
     if (this.notices.length && !this.dialogs.length && !this.alertHover()) { let gone = false; for (const n of this.notices) if (!(n.intro && (n.hid || this.small && this.drawer)) && (n.left -= dt) <= 0) gone = true; if (gone) { this.notices = this.notices.filter(n => n.left > 0); this.dirty = true; } }
     const changed = this.seen !== this.sim.version || this.sim.speed > 0 || this.notices.length > 0;
     if (this.dirty || (this.clock >= 0.2 && changed) || this.clock >= 1) { this.clock = 0; this.seen = this.sim.version; this.dirty = false; this.render(); }
-    this.moveTags(dt); this.till.frame(dt); this.lead.frame(dt); this.turn.frame(dt);
+    this.rest(dt); this.moveTags(dt); this.till.frame(dt); this.lead.frame(dt); this.turn.frame(dt);
+  }
+  // On a phone what is only looked at now and then goes away while the harbor is left alone, and comes back with the next touch or when it has changed: the stars, the way to the next stage and the button for the view.
+  rest(dt) {
+    const s = this.sim.s, now = `${Math.round(s.rep / 5)} ${s.tier} ${way20(this)}`; if (now !== this.restAt) { this.restAt = now; this.still = 0; }
+    this.still += dt; const free = this.small && this.app.playing && !this.lead.on && !this.sim.learning() && !this.dialogs.length && !this.drawer && !this.menuOn && !this.app.selection && !this.app.wheel?.on, on = free && this.still > QUIET;
+    if (on !== !!this.resting) { this.resting = on; document.body.classList.toggle('resting', on); }
   }
   // The last thing used was a finger, which leaves no pointer behind.
   get finger() { return document.body.classList.contains('touch'); }
@@ -387,9 +395,10 @@ export class UI {
     const speeds = h('div', { class: 'speeds', role: 'group', 'aria-label': 'Speed', key: 'speeds' }, !this.small ? D.SPEEDS.map(knob) : [knob(0), this.btn(`${pace}x`, () => app.setSpeed(speed ? D.SPEEDS[D.SPEEDS.indexOf(pace) + 1] || 1 : pace), { key: 'pace', pressed: speed > 0, label: `Speed ${pace}` })]);      // on a phone one button goes through the speeds
     const menu = s.hands || app.wheel?.on ? this.btn('', () => this.dialog({ name: 'settings' }), { cls: 'menu', key: 'menu', icon: 'menu', label: 'Settings', title: 'Settings' }) : this.menuView();
     // Three groups: what you have, the day, and where it goes. Upright the stars and the way to the next stage stand on a line of their own.
+    const fine = this.small && !this.lead.on && !sim.learning() && now.state === 'calm' && (!next || next.from > s.now + 720);
     const zone = (k, ...L) => h('div', { class: `zone ${k}`, key: k }, L);
-    return this.tall ? [zone('z-have', money), zone('z-day', when, wx), zone('z-go', speeds, menu), this.metered() && h('div', { class: 'prog', key: 'prog' }, this.repView(), this.meterView())]
-      : [zone('z-have', money, this.repView()), zone('z-day', when, wx, speeds), zone('z-go', this.meterView(), menu)];
+    return this.tall ? [zone('z-have', money), zone('z-day', when, !fine && wx), zone('z-go', speeds, menu), this.metered() && h('div', { class: 'prog', key: 'prog' }, this.repView(), this.meterView())]
+      : [zone('z-have', money, this.repView()), zone('z-day', when, !fine && wx, speeds), zone('z-go', this.meterView(), menu)];
   }
   // The stars and how far the next stage is. Upright they have a line of their own under the bar.
   metered() { return !this.sim.s.hands && !this.app.wheel?.on; }
@@ -408,9 +417,9 @@ export class UI {
   openMenu(on = true) { this.menuOn = on; this.held = null; this.dirty = true; if (on) this.app.play('open'); }
   // The pages that are not needed every minute. A dot on the button tells that something is new there.
   menuView() {
-    const on = !!this.menuOn, new_ = this.badges(), some = new_.locals, go = k => { this.openMenu(false); if (k === 'today') this.openToday(); else if (k === 'settings') this.dialog({ name: 'settings' }); else this.toggleDrawer(k); };
+    const on = !!this.menuOn, new_ = this.badges(), some = new_.locals, go = k => { this.openMenu(false); if (k === 'today') this.openToday(); else if (k === 'settings') this.dialog({ name: 'settings' }); else if (k === 'note') this.dialog({ name: 'note' }); else this.toggleDrawer(k); };
     return h('div', { class: 'menu-box', key: 'menubox' }, this.btn('', () => this.openMenu(!this.menuOn), { cls: `menu${some ? ' news' : ''}`, key: 'menu', icon: 'menu', expanded: on, label: some ? 'Menu. Something is new.' : 'Menu', title: 'Menu' }),
-      on && h('div', { class: 'menu-pop', key: 'pop' }, MENU.map(([k, label, key]) => h('button', { key: k, 'data-m': k, onclick: () => go(k) }, icon({ today: 'calm', settings: 'menu' }[k] || k), h('span', null, label), new_[k] ? h('em', null, String(new_[k])) : key && !this.small && h('kbd', null, key)))));
+      on && h('div', { class: 'menu-pop', key: 'pop' }, MENU.filter(([k]) => k !== 'note' || this.app.diary?.on).map(([k, label, key]) => h('button', { key: k, 'data-m': k, onclick: () => go(k) }, icon({ today: 'calm', settings: 'menu', note: 'edit' }[k] || k), h('span', null, label), new_[k] ? h('em', null, String(new_[k])) : key && !this.small && h('kbd', null, key)))));
   }
   // How many requests wait for an answer, by tab.
   asksNew() {
@@ -438,7 +447,7 @@ export class UI {
   // For fingers, what the keys H and O do, and full screen when the browser was left with its address bar.
   toolsView() {
     const { app } = this, P = app.phone, B = (key, icon, label, fn, o) => this.btn('', fn, { key, icon, label, title: label, ...o });
-    return [P?.canFull && !P.isFull && this.small && B('full', 'full', 'Full screen', () => P.full(true)), B('above', 'above', 'From above', () => app.above()), B('home', 'home', 'Whole harbor', () => { app.select(null); app.home(); })];
+    return [P?.canFull && !P.isFull && this.small && B('full', 'full', 'Full screen', () => P.full(true)), app.playing && !app.cam.atHome && B('home', 'home', 'Whole harbor', () => { app.select(null); app.home(); })];
   }
   /* ---------- the beginning: who speaks, what to do, the wheel ---------- */
   // The line on the screen: what somebody answered, the end of a trip, a chapter that is being told, or the next line of the beginning.
@@ -807,6 +816,7 @@ export class UI {
   drawerView(name) { return [h('header', { class: 'p-head', key: 'head' }, h('h2', null, DRAWER_TITLE[name]), this.drawerTools(name), this.btn('', () => this.closeDrawer(), { icon: 'close', cls: 'x', label: `Close ${lower(DRAWER_TITLE[name])}` })), this.haste(), h('div', { class: `d-body d-${name}`, key: name }, this[`${name}Drawer`]())]; }
   drawerTools(name) {
     if (name === 'build') return this.switcher('Group', [['docks', 'Docks'], ['buildings', 'Buildings'], ['boats', 'Boats'], ['projects', 'Projects']], this.tab, k => { this.tab = k; this.$drawer.querySelector('.d-body').scrollTop = 0; });
+    if (name === 'map' && this.finger && !this.sim.s.hands) return this.btn('From above', () => { this.closeDrawer(false); this.app.above(); }, { key: 'above', icon: 'above' });
     if (name === 'fleet') return this.switcher('Show', [['all', 'All'], ['idle', 'Idle'], ['sea', 'At sea'], ['care', 'Needs care']], this.filter, k => { this.filter = k; this.fleetShown = []; });
     if (name === 'locals') {
       const s = this.sim.s;
@@ -968,7 +978,7 @@ export class UI {
       why = c => !['guest', 'friend'].includes(c.aim) ? about(c) : !room ? 'No berth is free now, so a guest would have no place.' : `${many(room, 'berth')} ${room > 1 ? 'are' : 'is'} free now. A guest pays about ${fee(sizes[0])}${sizes.length > 1 ? ` to ${fee(sizes.at(-1))}` : ''}.`, take = (c, bold = false) => { if (!sim.acceptContract(c.id, bold)) return; this.fresh = c.id; this.undoTill = performance.now() + 10000; setTimeout(() => { this.dirty = true; }, 10050); const d = this.$drawer.querySelector('.d-body'); setTimeout(() => { this.render(); if (d) d.scrollTop = 0; d?.querySelector('.fresh button')?.focus({ preventScroll: true }); }, 0); setTimeout(() => { if (this.fresh === c.id) { this.fresh = null; this.dirty = true; } }, 4000); };
     // A client who can be promised speed: the same job twice, and what it costs to be late with the promise.
     const two = c => sim.mayBold(c), gains = c => `${two(c) ? '' : ', '}${['guest', 'friend'].includes(c.aim) ? '1 guest, ' : ''}reputation +${+sim.repGain(c.rep).toFixed(1)}`, way = (c, w, bold, T) => this.btn([h('b', null, bold ? 'Bold' : 'Safe'), h('span', null, usd(T.reward)), h('small', null, `within ${bold ? hrs(T.days * 1440) : many(T.days, 'day')}`)], () => take(c, bold), { why: w, key: bold ? 'bold' : 'safe', cls: w ? '' : bold ? 'bold' : 'main', label: `${bold ? 'Bold' : 'Safe'}: ${c.title}` });
-    const ways = (c, w) => { const T = sim.boldTerms(c); return [h('div', { class: 'ways', key: 'ways', role: 'group' }, way(c, w, false, c), way(c, w, true, T)), h('p', { class: this.jobTime(c) > T.days * 1440 ? 'risk close' : 'risk', key: 'risk' }, `Your boats need about ${hrs(this.jobTime(c))}. `, `Late on the bold one: you pay ${usd(T.cost)} and lose ${T.lose} reputation.`)]; };
+    const ways = (c, w) => { const T = sim.boldTerms(c); return [h('div', { class: 'two-ways', key: 'ways', role: 'group' }, way(c, w, false, c), way(c, w, true, T)), h('p', { class: this.jobTime(c) > T.days * 1440 ? 'risk close' : 'risk', key: 'risk' }, `Your boats need about ${hrs(this.jobTime(c))}. `, `Late on the bold one: you pay ${usd(T.cost)} and lose ${T.lose} reputation.`)]; };
     const open = pair && s.contracts.active.length < slots, mine = [
       h('h3', { key: 'h1' }, `Under contract, ${s.contracts.active.length} of ${Math.max(slots, s.contracts.active.length)}`), !s.contracts.active.length && h('p', { key: 'n1' }, 'No job yet. Take one below. It pays on top of the trips, and its trips always pay in full.'),
       h('div', { class: 'cards jobs', key: 'active' }, s.contracts.active.map(c => h('div', { class: `card have${this.fresh === c.id ? ' fresh' : ''}`, key: c.id }, h('b', null, c.title, h('span', null, c.due > s.now ? `${c.bold ? hrs(c.due - s.now) : hm(c.due - s.now)} left` : '')), c.aim && h('div', { class: 'aim' }, kind(c)), pay(c), c.aim === 'steady' && h('p', { class: 'pay' }, about(c)), c.bold && c.due > s.now && h('p', { class: this.jobTime(c) > c.due - s.now ? 'risk close' : 'risk', key: 'risk' }, `Your boats need about ${hrs(this.jobTime(c))} more. `, late(c)), s.flag?.kind === 'job' && s.flag.ref === c.id && !s.flag.deal && h('p', { class: 'warn' }, h('i', { class: 'flag' }), `Vivian wants this client. Finish it before ${sim.at(s.flag.at)}, and she stays at home.`),
@@ -1242,7 +1252,7 @@ export class UI {
     const others = ['scene', 'wheel', 'bar', 'chip', 'alerts', 'inspector', 'drawer', 'strip', 'nav', 'tools']; for (const n of others) this[`$${n}`].inert = !!d;
     el.hidden = !d; if (!d) return;
     el.className = `ui dlg-${d.name}`;
-    patchKids(el, [h('div', { class: 'box', key: d.name, role: 'dialog', 'aria-modal': 'true', 'aria-label': { title: 'Harbor', fresh: 'New harbor', settings: 'Settings', welcome: 'Welcome back', install: 'Install the game', tier: 'New stage', ending: 'The Grand Harbor', today: 'Today' }[d.name], tabindex: '-1', onkeydown: e => this.trap(e) }, flat([this[`${d.name}Box`](d)]))]);
+    patchKids(el, [h('div', { class: 'box', key: d.name, role: 'dialog', 'aria-modal': 'true', 'aria-label': { title: 'Harbor', fresh: 'New harbor', settings: 'Settings', note: 'Write a note', welcome: 'Welcome back', install: 'Install the game', tier: 'New stage', ending: 'The Grand Harbor', today: 'Today' }[d.name], tabindex: '-1', onkeydown: e => this.trap(e) }, flat([this[`${d.name}Box`](d)]))]);
     if (fresh) { const box = el.firstChild; (box.querySelector('[data-first], .set-body button, .set-body input') || box).focus({ preventScroll: true }); }
   }
   trap(e) {
@@ -1286,6 +1296,16 @@ export class UI {
     return [h('p', { class: 'over' }, 'It is done'), h('h1', null, 'The Grand Harbor!'), h('p', null, 'You started with one old motorboat. Now ships from everywhere steer by your lights. Well done, harbormaster!'), h('dl', null, rows.map(([a, b]) => [h('dt', { key: a }, a), h('dd', { key: `${a}v` }, String(b ?? 0))])),
       h('div', { class: 'row' }, h('button', { class: 'main', 'data-first': true, onclick: () => { this.closeDialog(); this.app.visit({ kind: 'finale' }); } }, 'Play on'))];
   }
+  // A word to whoever builds the game, at the moment it comes to mind. It goes into the diary, with the day and the page.
+  noteBox() {
+    const { app } = this, T = this.text, done = () => { if (!T.note?.trim()) return; app.diary?.note(T.note); T.note = ''; this.closeDialog(); this.toast('Written into the diary.'); };
+    return [this.head('Write a note', () => this.closeDialog()), h('p', null, 'What was fun, boring or unclear just now? The day and the page are noted with it.'), h('textarea', { rows: 4, maxlength: 400, 'aria-label': 'Your note', 'data-first': true, value: T.note || '', oninput: e => { T.note = e.target.value; this.dirty = true; } }), h('div', { class: 'row' }, this.btn('Write it down', done, { key: 'ok', cls: 'main', why: T.note?.trim() ? '' : 'Write something first.' }), this.btn('Diary', () => { this.closeDialog(); this.dialog({ name: 'settings' }); this.setTab = 'save'; }, { key: 'd', cls: 'quiet' }))];
+  }
+  diaryView() {
+    const J = this.app.diary; if (!J) return null;
+    return h('section', { key: 'diary' }, h('h3', null, 'Diary of the game'), h('label', { class: 'check' }, h('span', null, 'Keep a diary', h('small', null, 'What you press, where you wait and what you write as a note. It stays on this device until you share it yourself.')), h('span', { class: 't-switch' }, h('input', { type: 'checkbox', role: 'switch', checked: J.on, 'aria-label': 'Keep a diary', onchange: e => { J.turn(e.target.checked); this.dirty = true; } }))),
+      J.on && h('div', { class: 'row', key: 'row' }, this.btn('Share the diary', () => { J.give().then(ok => { if (ok) this.toast('The diary is ready.'); }); }, { key: 'give', cls: 'main', why: J.size ? '' : 'The diary is still empty.' }), J.size > 0 && this.sure('nodiary', 'Delete the diary', 'Delete everything in the diary?', 'Delete it', () => { J.clear(); if (this.app.playing) J.begin(); }, { cls: 'quiet' })));
+  }
   // Four short pages. The buttons at the end stay in sight.
   settingsBox() {
     const { app, sim } = this, S = app.settings, P = app.phone, T = this.text, set = k => v => app.set(k, v), row = (t, kid) => h('div', { class: 'field', key: t }, h('span', null, t), kid);
@@ -1304,7 +1324,7 @@ export class UI {
         this.btn('Use text instead', () => { T.open = !T.open; }, { key: 'txt', cls: 'quiet small', expanded: !!T.open }),
         T.open && h('div', { class: 'astext', key: 'astext' }, h('textarea', { rows: 3, 'aria-label': 'Save text', spellcheck: 'false', placeholder: 'Paste the text of a save here', value: T.data, oninput: e => { T.data = e.target.value; T.dataWhy = T.over = ''; } }),
           h('div', { class: 'row' }, app.playing && this.btn('Copy as text', () => this.exportSave(), { key: 'x' }), this.btn('Load this text', () => this.loadSave(T.data), { key: 'i' })))),
-      app.playing && h('section', { key: 'over' }, h('h3', null, 'Start over'), h('p', null, 'Your harbor is put aside. You find it on the title screen as "Other harbor".'), h('label', { class: 'field' }, h('span', null, 'Type HARBOR to confirm'), h('input', { type: 'text', autocomplete: 'off', value: T.sure, oninput: e => { T.sure = e.target.value; this.dirty = true; } })),
+      this.diaryView(), app.playing && h('section', { key: 'over' }, h('h3', null, 'Start over'), h('p', null, 'Your harbor is put aside. You find it on the title screen as "Other harbor".'), h('label', { class: 'field' }, h('span', null, 'Type HARBOR to confirm'), h('input', { type: 'text', autocomplete: 'off', value: T.sure, oninput: e => { T.sure = e.target.value; this.dirty = true; } })),
         this.btn('Start over', () => { T.sure = ''; this.dialog({ name: 'fresh' }); }, { cls: 'danger', why: T.sure.trim().toUpperCase() === 'HARBOR' ? '' : 'Type HARBOR in the field first.' }))],
       // Everything the guide teaches, to read again: what this harbor has already come to, one line for each group.
       help: () => [h('section', { key: 'help', class: 'help' }, C.HELP_PAGES.map(([name, list]) => { const L = list.filter(t => (t[3] || 1) <= sim.s.tier); return h('div', { key: name }, this.foldLine(`help-${name}`, name, h('dl', { class: 'help-l', key: 'l' }, L.map(([id, title, text]) => [h('dt', { key: id }, title, app.playing && !sim.s.hands && !app.wheel?.on && SHOW[id] && this.btn('Show me', () => { while (this.dialogs.length) this.closeDialog(); this.show(id); }, { key: 'show', cls: 'small', label: `Show me: ${title}` })), h('dd', { key: `${id}t` }, text)])))); })),

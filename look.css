@@ -1,0 +1,34 @@
+/* How the harbor looks on its pages: name boards of painted wood with a rope under them, chart paper, labels like those on a crate, and the planks of the quay at the bottom. Loaded last. Only colours, lines and textures; sizes and places are in the other sheets. */
+:root {
+  --board: #17384a; --board-2: #112c3b; --plank: #5b412c; --plank-2: #4a3322; --cream: #f7eed8;
+  --rope: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='6'%3E%3Crect width='14' height='6' fill='%23b8935a'/%3E%3Cpath d='M-3 6 4 0h4L1 6zM4 6l7-6h4L8 6zM11 6l7-6h4l-7 6z' fill='%23dcbc83'/%3E%3Cpath d='M1 6 8 0M8 6l7-6' stroke='%23795a30' stroke-width='.9'/%3E%3C/svg%3E");
+  --grain: repeating-linear-gradient(180deg, #0000 0 1.5rem, #00000038 1.5rem 1.6rem, #ffffff0d 1.6rem 1.7rem);
+  --chart: linear-gradient(#1f5c7d0f 1px, #0000 1px) 0 0 / 100% 4.8rem, linear-gradient(90deg, #1f5c7d0f 1px, #0000 1px) 0 0 / 4.8rem 100%;
+}
+/* the name board over every page */
+#drawer { overflow: hidden; background: var(--chart), var(--paper); background-attachment: local; }
+#drawer > .p-head, .dlg-settings .p-head, .dlg-note .p-head, #strip > .p-head { position: relative; background: var(--grain), linear-gradient(var(--board), var(--board-2)); color: var(--cream); border-bottom: 0; padding-bottom: 1.1rem !important; }
+#drawer > .p-head::after, .dlg-settings .p-head::after, .dlg-note .p-head::after, #strip > .p-head::after { content: ''; position: absolute; inset: auto 0 0 0; height: 6px; background: var(--rope) repeat-x; }
+.p-head h2 { letter-spacing: 0.02em; }
+#drawer > .p-head .x, .dlg-settings .p-head .x, .dlg-note .p-head .x, #strip > .p-head .x { color: var(--cream); } @media (hover: hover) { #drawer > .p-head .x:hover, .dlg-settings .p-head .x:hover, .dlg-note .p-head .x:hover { background: #ffffff1f; } }
+#drawer > .p-head .seg button, .dlg-settings .p-head .seg button { background: #ffffff14; border-color: #ffffff3d; color: var(--cream); } #drawer > .p-head .seg button[aria-pressed=true], .dlg-settings .p-head .seg button[aria-pressed=true] { background: var(--cream); border-color: var(--cream); color: var(--ink); font-weight: 600; }
+#drawer > .p-head > button:not(.x) { background: #ffffff14; border-color: #ffffff3d; color: var(--cream); }
+/* the board of a boat, a berth or a building is lighter: her name can be changed there */
+#inspector { background: var(--chart), var(--paper); background-attachment: local; } .i-body > .p-head { box-shadow: 0 6px 0 -0px var(--paper); } .i-body > .p-head::after { content: ''; position: absolute; inset: auto -1.2rem -6px; height: 6px; background: var(--rope) repeat-x; } .i-body > .p-head + * { margin-top: 1.1rem; }
+/* labels like those on a crate: a hole at the top and a stitched edge */
+.card, .route { background: #fbf5e6; border-color: #d3c5a2; box-shadow: 0 1px 0 #b9a77c; } .card.have { box-shadow: inset 0 4px var(--sea), 0 1px 0 #b9a77c; } .card.done { box-shadow: inset 0 4px var(--green), 0 1px 0 #b9a77c; } .card.off { background: #fbf5e680; box-shadow: none; } .card.fresh { box-shadow: inset 0 0 0 2px var(--green); }
+.d-contracts .cards.pick .card, .d-contracts .cards.jobs .card { position: relative; padding-top: 1.7rem; border-style: dashed; border-color: #b9a77c; } .d-contracts .cards.pick .card::before, .d-contracts .cards.jobs .card::before { content: ''; position: absolute; top: 0.55rem; left: calc(50% - 0.45rem); width: 0.9rem; height: 0.9rem; border-radius: 50%; background: #8d7a51; box-shadow: 0 0 0 2px #d9c48f, inset 0 1px 1px #0007; }
+/* enamel signs */
+button.main, button.danger, .two-ways button.bold { box-shadow: inset 0 0 0 2px #ffffff2e, 0 1px 0 #0a1c2866; } .two-ways button.bold { box-shadow: inset 0 0 0 2px #fff6, 0 1px 0 #7a5c00; } button.main:active, button.danger:active, .two-ways button.bold:active { translate: 0 1px; box-shadow: inset 0 0 0 2px #ffffff2e; }
+button.main[aria-disabled=true], button.danger[aria-disabled=true] { box-shadow: none; }
+:focus-visible { box-shadow: 0 0 0 5px var(--ink); }
+/* the quay at the bottom */
+#nav button { background: var(--grain), linear-gradient(#69492f, var(--plank-2)); color: var(--cream); } #nav button kbd { color: #dcc9a6; } #nav button[aria-pressed=true] { background: var(--cream); color: var(--ink); } #nav button[aria-pressed=true] kbd { color: var(--ink-2); } @media (hover: hover) { #nav button:hover { background: var(--grain), #755338; border-color: #dcbc83; } #nav button[aria-pressed=true]:hover { background: var(--cream); } }
+.tall #nav { background: var(--rope) repeat-x top, var(--grain), linear-gradient(#69492f, var(--plank-2)); box-shadow: 0 -2px 10px #0a1c2850; } .tall #nav button { background: none; color: var(--cream); } .tall #nav button[aria-pressed=true] { background: var(--cream); color: var(--ink); box-shadow: none; margin-top: 6px; padding-top: 0.2rem; } @media (hover: hover) { .tall #nav button:hover { background: #ffffff14; } .tall #nav button[aria-pressed=true]:hover { background: var(--cream); } }
+#bar { background: var(--grain), #14303ffd; }
+/* a page of its own, a new stage, a question: a frame with a second line, as around an old chart */
+.dlg-tier .box, .dlg-ending .box, .dlg-welcome .box, .dlg-fresh .box { background: var(--chart), var(--paper); box-shadow: inset 0 0 0 5px var(--paper), inset 0 0 0 6px var(--ink-2), var(--shadow); }
+.dlg-note .box { padding-top: 0; overflow: hidden; } .dlg-note .p-head { margin-inline: -2.4rem; padding: 0.8rem 1rem 1.1rem 2.4rem; padding-inline: 2.4rem 1rem; } .dlg-note textarea { min-height: 11rem; font-size: max(16px, 1.5rem); }
+.t-head { position: relative; background: var(--grain), linear-gradient(var(--board), var(--board-2)); } .t-head::after { content: ''; position: absolute; inset: auto 0 0 0; height: 6px; background: var(--rope) repeat-x; }
+/* while nobody touches the harbor (Ui.rest) */
+#bar .prog, #tools { transition: opacity 0.6s; } .resting #bar .prog, .resting #tools { opacity: 0; pointer-events: none; } .tall.resting.metered #bar { background: linear-gradient(#14303ffd 0 0) top / 100% calc(var(--top) - 3.8rem) no-repeat; transition: none; }

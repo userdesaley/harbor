@@ -59,6 +59,7 @@ async function start() {
   const [THREE, layout, nav, data, Rules, Cam, In, Ui, Hands, Ph, W, F, A] = await Promise.all([
     part('three'), part('./layout.js'), part('./nav.js'), part('./data.js'), part('./sim.js'), part('./camera.js'), part('./input.js'), part('./ui.js'), part('./wheel.js'), part('./phone.js'),
     part('./world.js', false), part('./fleet.js', false), part('./audio.js', false)]);
+  const Di = await part('./diary.js', false);
   tr = (await part('./lang.js', false))?.tr || tr;
 
   let renderer;
@@ -87,7 +88,7 @@ async function start() {
 
   const KEPT = 'harbor-save-kept', kept = () => { try { return storage?.getItem(KEPT) || ''; } catch { return ''; } };
   const app = {
-    wheel: null, phone: null, THREE, sim, world, fleet, audio, cam, camera, renderer, dom: canvas, settings, storage, broken, ui: null,
+    wheel: null, phone: null, diary: null, THREE, sim, world, fleet, audio, cam, camera, renderer, dom: canvas, settings, storage, broken, ui: null,
     playing: false, skipping: false, skipTo: 0, guided: null, placement: null, selection: null, selectedBoat: null, aboard: null, following: false, riding: false, photo: false,
     lastSpeed: 1, night: 0, rest: 99, holds: 0, resume: 0, autoSpeed: 0, frameMs: 0, fps: 0,
 
@@ -263,7 +264,7 @@ async function start() {
     // --- starting and leaving a game
     begin(speed) {
       this.playing = true; cam.idle = false; this.stopFollow(); if (this.placement) this.endPlacement();
-      this.select(null); this.holds = this.night = 0; this.rest = 99; this.autoSpeed = 0; this.lastSpeed = 1; sim.setSpeed(speed); this.wheel?.on && this.wheel.stop(); this.ui.begin(); this.home(); this.phone?.begin();
+      this.select(null); this.holds = this.night = 0; this.rest = 99; this.autoSpeed = 0; this.lastSpeed = 1; sim.setSpeed(speed); this.wheel?.on && this.wheel.stop(); this.ui.begin(); this.home(); this.phone?.begin(); this.diary?.leave(); if (this.diary?.on) this.diary.begin();
       if (!storage) this.ui.onceNoSaving();
       if (broken.length) this.ui.notice({ key: 'broken', kind: 'bad', text: `Part of the game could not start (${broken.join(', ')}). You can still play. Reloading the page may help.`, long: true });
     },
@@ -343,7 +344,7 @@ async function start() {
   cam.onFollowEnd = () => { app.following = app.riding = false; if (app.leave()) cam.home(); if (app.ui) app.ui.dirty = true; };
   progress(0.86, 'Opening the office');
   const ui = app.ui = new Ui.UI(app); app.phone = new Ph.Phone(app); app.phone.sheet(); try { app.wheel = new Hands.Wheel(scene, app); } catch (e) { console.error('Harbor: the wheel could not be made.', e); }
-  const input = app.input = new In.Input(app);
+  const input = app.input = new In.Input(app); if (Di) try { app.diary = new Di.Diary(app); } catch (e) { console.error('Harbor: no diary.', e); }
   window.harbor = { sim, world, fleet, cam, app };
   // The keyboard of a phone covers a part of the page while a name is written. That is no new size.
   let wide = window.innerWidth, late = false;
@@ -351,8 +352,8 @@ async function start() {
   window.addEventListener('resize', () => { if (typing() && window.innerWidth === wide) { late = true; return; } wide = window.innerWidth; quality.due = true; });
   document.addEventListener('focusout', () => setTimeout(() => { if (late && !typing()) { late = false; wide = window.innerWidth; quality.due = true; } }, 300));
   app.apply(); quality.use();
-  window.addEventListener('pagehide', () => app.save());
-  document.addEventListener('visibilitychange', () => { if (document.hidden) app.save(); });
+  window.addEventListener('pagehide', () => { app.save(); quietly('diary', () => app.diary?.leave()); });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) app.save(); quietly('diary', () => document.hidden ? app.diary?.leave() : app.diary?.back()); });
 
   // An urgent card stops the clock when the player wants that, and the clock goes on once it is answered.
   sim.on('card', ({ card }) => {
@@ -397,9 +398,10 @@ async function start() {
     try { audio.update(dt, sim, world.env, camera, cam.target, app.still()); } catch (e) { bad('sound', e); }
     if (!hidden) renderer.render(scene, camera);
     try { input.update(t); ui.frame(dt); } catch (e) { bad('panels', e); }
+    quietly('diary', () => app.diary?.frame(dt));
     app.frameMs += (performance.now() - began - app.frameMs) * 0.05;
     if (real > 0 && real < 0.5) { const f = 1 / real; app.fps += (f - app.fps) * Math.min(1, real * 2); if (!hidden) quality.watch(real, app.fps); }
-    saveClock += dt; if (saveClock > SAVE_EVERY) { saveClock = 0; if (sim.speed || app.playing) app.save(); }
+    saveClock += dt; if (saveClock > SAVE_EVERY) { saveClock = 0; if (sim.speed || app.playing) app.save(); quietly('diary', () => app.diary?.save()); }
   }
   renderer.setAnimationLoop(frame);
   window.harborProgress?.(null);
