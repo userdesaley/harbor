@@ -483,7 +483,14 @@ export class UI {
     const { sim } = this, b = sim.boat(sim.helm?.boat); if (!b) return null; const own = C.CARDS.breakdown.tug(sim);
     return this.btn(own ? 'Call your tug' : `Call a tug, ${usd(sim.towCost(b, I.dry))}`, () => W.tow(), { key: 'tow', cls: I.dry ? 'main small' : 'quiet small', title: I.dry ? null : 'She is pulled home. You are paid only if you were at your place.' });
   }
+  // While the clock stands still a line says so, and its button starts it. After coming back it stands alone, so that nobody wonders why nothing moves.
   chipView() {
+    const line = this.lineView(); if (!this.halted()) { if (this.sim.speed) this.looking = false; return line; }
+    const { app } = this, first = this.looking, halt = h('div', { class: `halt${first ? ' first' : ''}`, key: 'halt', role: 'status' }, icon('pause'), h('span', null, h('b', null, 'The clock is stopped.'), first && h('small', null, 'No boat sails until you start.')), this.btn(first ? 'Open the harbor' : 'Go on', () => app.setSpeed(app.lastSpeed || 1), { key: 'run', cls: 'main', icon: 'play' }));
+    return !line || first ? halt : h('div', { class: 'halts', key: 'halts' }, halt, line);
+  }
+  halted() { const { app, sim } = this; return app.playing && !sim.speed && !app.holds && !app.autoSpeed && !app.skipping && !app.photo && !app.aboard && !this.dialogs.length && !(this.small && app.selection) && !(this.lead.calm && this.lead.look === 'pace'); }
+  lineView() {
     const { sim, app } = this, g = sim.s.guide, sheet = this.small && !!app.selection && (this.tall || this.narrow || !this.short);        // beside an open panel it has to be small
     if (!app.skipping && this.lead.calm && this.lead.look) return this.lookBox(this.lead.look, sheet);
     if (!app.skipping && !g.off && g.step < C.GUIDE.length) {
@@ -1244,7 +1251,7 @@ export class UI {
     const { sim, app } = this, s = sim.s, idle = s.boats.filter(b => sim.status(b.id).key === 'idle'), g = sim.goal();
     return [h('h2', null, 'Welcome back'), h('p', null, `Day ${sim.day()}, ${sim.clock()}. ${D.TIERS[s.tier].name}. The clock is stopped until you are ready.`),
       h('ul', null, s.flag && !s.flag.let && s.flag.boats.length < s.flag.n && h('li', null, `Vivian comes to ${sim.sea(s.flag.route).place} at ${sim.at(s.flag.at)}. Her black yacht lies outside.`), s.picks > 0 && s.asks.length > 0 && !s.tomas && h('li', null, `You can still welcome ${many(s.picks, 'guest')} today.`), h('li', null, idle.length ? `${many(idle.length, 'boat')} idle: ${idle.slice(0, 4).map(b => b.name).join(', ')}${idle.length > 4 ? ' and others' : ''}` : 'Every boat has something to do.'), h('li', null, s.contracts.active.length ? `Open contracts: ${s.contracts.active.map(c => c.title).join('; ')}` : 'No open contracts.'), g && h('li', null, `Next goal: ${g.name}`)),
-      h('div', { class: 'row' }, h('button', { class: 'main', 'data-first': true, onclick: () => { this.closeDialog(); app.setSpeed(1); } }, 'Open the harbor'), this.btn('Look around first', () => this.closeDialog()))];
+      h('div', { class: 'row' }, h('button', { class: 'main', 'data-first': true, onclick: () => { this.closeDialog(); app.setSpeed(1); } }, 'Open the harbor'), this.btn('Look around first', () => { this.closeDialog(); this.looking = true; this.dirty = true; }))];
   }
   tierBox(d) {
     const t = d.data;

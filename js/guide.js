@@ -46,11 +46,11 @@ export class Guide {
   }
   find() {
     const { ui } = this, { sim, app } = ui, s = sim.s; this.calm = false; if (!app.playing || app.photo || ui.dialogs.length || ui.confirm || ui.renaming || app.skipping) return null;
-    if (s.hands) return this.first(); if (ui.scene() || app.wheel?.on) return null; if (this.asked) { const T = this.asked.at?.(this); if (free(T?.el)) return { id: `ask-${this.asked.id}`, say: '', ...T }; } if (!this.on) return null;
+    if (s.hands) return this.first(); if (ui.scene() || app.wheel?.on) return null; if (this.asked) { const T = this.asked.at?.(this); if (free(T?.el)) return { id: `ask-${this.asked.id}`, say: '', ...T }; } if (!this.on) return null; if (ui.looking && ui.halted()) { const T = this.inBox('run'); return T && { id: 'run', ...T }; }
     const urgent = s.cards.find(c => c.kind === 'urgent');
     if (this.steps) { const id = GUIDE[s.guide.step].id, T = urgent ? this.card(urgent) : app.placement ? this.place(app.placement, id) : this[id]?.(); if (T) return T; }
     if (urgent || app.placement || sim.whyNotAhead()) return null; this.calm = true;                       // nothing to press, and nothing to miss
-    if (!sim.speed && !app.holds && !app.autoSpeed && this.look !== 'pace' && !ui.drawer) { const el = byKey(ui.$bar.querySelector('.speeds'), 'pace') || byKey(ui.$bar.querySelector('.speeds'), `s${app.lastSpeed}`); return el && { el, id: 'paused', say: 'The clock stands still. Press here' }; }
+    if (!sim.speed && !app.holds && !app.autoSpeed && this.look !== 'pace' && !ui.drawer) { const el = this.inBox('run')?.el || byKey(ui.$bar.querySelector('.speeds'), 'pace') || byKey(ui.$bar.querySelector('.speeds'), `s${app.lastSpeed}`); return el && { el, id: 'paused', say: 'The clock stands still. Press here' }; }
     if (ui.drawer && this.look) { const T = LOOK[this.look].at(this); if (this.seen(T?.el)) return { id: `look-${this.look}-in`, ...T }; }          // the way goes on inside the page
     if (ui.drawer) return this.reads > READ && (this.steps || this.look) ? { ...this.shut(), id: 'back', say: 'Back to the harbor' } : null;
     if (!this.look) { const T = this.waits && this.inBox('ahead'); return T ? { id: 'ahead', ...T } : null; }

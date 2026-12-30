@@ -182,3 +182,7 @@ Every message has a button that closes it. One about a sight stays 12 seconds; t
 | `node tools/tunes.mjs` | The music on paper: full bars, one key, no notes that rub, not too many at once |
 | `node tools/offshore.mjs` | Nothing lies in a lane: guests, Vivian, and the things of the trails |
 | `node tools/traffic.mjs` | No hulls overlap. Needed after a change to `layout.js` or `nav.js` |
+
+## When the clock stands still
+
+A harbor that is opened again waits. "Look around first" leaves the clock stopped, so a line says that it is, and why no boat sails, with the button "Open the harbor". It stands alone until the clock runs, in the guide too. After an ordinary pause a shorter line with "Go on" stands above the usual one, because boats can be made ready while the clock is stopped (`ui.halted()`, `ui.looking`).

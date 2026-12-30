@@ -135,3 +135,4 @@ body.small.flat:not(.narrow):not(.map) #drawer { inset-inline: 16vw 0; box-shado
 .small:not(.tall) .t-aim { max-width: 21rem; } .small:not(.tall) .t-aim small { display: none; }
 .tall #drawer .p-head .seg button { padding-inline: 0.5rem; }
 .tall:has(#chip .guide):not(.has-inspector) #tools, .tall.folded:has(#chip .guide) #tools, .flat.narrow.folded:has(#chip .guide) #tools { display: none; }
+.tall:has(#chip .halts) #tools { bottom: calc(var(--foot) + 14.6rem); }

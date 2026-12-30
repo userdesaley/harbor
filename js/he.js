@@ -1207,6 +1207,8 @@ export const HE = {
   "Build a dock": "לבנות רציף",
   "Boats have started to ask for a berth, and we may take one a day. They lie outside the breakwater. Look under Requests, Guests, and choose a berth for one.": "סירות התחילו לבקש מקום עגינה, ומותר לנו לקבל אחת ביום. הן מחכות מחוץ לשובר הגלים. פתחו את הבקשות, בלשונית האורחים, ובחרו מקום לאחת מהן.",
   "Every morning boats wait outside the breakwater. Under Requests, Guests, you choose a berth for them; a press on the boat does it too. If she gets the place she wishes for, she pays {}% more.": "בכל בוקר מחכות סירות מחוץ לשובר הגלים. בבקשות, בלשונית האורחים, בוחרים להן מקום עגינה. אפשר גם ללחוץ על הסירה עצמה. מי שמקבלת את המקום שרצתה משלמת {}% יותר.",
+  "The clock is stopped.": "השעון עצור.",
+  "No boat sails until you start.": "הסירות לא יוצאות עד שמתחילים.",
   "An old man has been sitting on your quay since six. He has already sighed twice.": "זקן אחד יושב על הרציף שלכם משש בבוקר. הוא כבר נאנח פעמיים.",
   "Fifty years I fished this bay. Now I count gulls. Forty-four so far. One of them I have counted twice.": "חמישים שנה דגתי במפרץ הזה. עכשיו אני סופר שחפים. עד עכשיו ארבעים וארבעה. אחד מהם ספרתי פעמיים.",
   "Mind if I sit here and tell you what you are doing wrong?": "אכפת לכם שאשב פה ואגיד לכם מה אתם עושים לא נכון?",
