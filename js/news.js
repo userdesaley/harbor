@@ -66,12 +66,8 @@ export function news(ui) {
     const n = { key: `word-${e.intro || e.face || 'news'}`, kind: 'word', sound: e.face === 'vivian' ? 'radio' : 'word', face: e.face, who: e.name, text: e.text, gain: e.gain, life: e.intro ? clamp(8 + e.text.length * 0.07, 14, 28) : 16, intro: e.intro, act: ui.leads(e.intro) ? ['Show me', () => ui.show(e.intro)] : undefined, go: () => ui.show(e.intro) };
     if (e.lines) ui.notice(n); else ui.tell(n, e.intro ? 2 : 3, e.intro === 'flag' || e.about === 'move' ? coming : null);                              // after a deal she no longer asks to be met
   });
-  // Something a skipper has come across. While it goes on one can look at it, and the line under it says what tomorrow brings.
-  // The skipper only points to it: the story is told out there, when the player presses what the mark stands over.
-  on('trail', e => {
-    const look = () => app.lookTrail(); if (!e.end) ui.untold = { key: `${e.id} ${e.step + 1}`, who: e.face, name: e.name || null };
-    ui.tell({ key: 'trail', kind: 'word', sound: 'word', face: e.face, who: e.name || null, ...(e.end ? { text: e.text, gain: `${e.gain}. New: ${C.FINDS[e.id][1]}` } : { text: 'There is something out there that you should see yourself.', gain: C.TRAILS[e.id].title }), life: 20, act: e.end ? ['Show me', () => ui.showFind(e.id)] : ['Look', look], go: e.end ? () => ui.showFind(e.id) : look }, 2, () => e.end || sim.s.trail?.id === e.id);
-  });
+  // What a skipper has heard or seen of somebody who comes to the quay some hours later, or the next morning. Whoever is on board gets off at once: then the card has the word of the skipper.
+  on('lead', e => { const see = () => ui.show('people'); ui.tell({ key: 'lead', kind: 'word', sound: 'word', face: `k:${e.by}`, who: e.by, text: e.text, gain: ui.moreOf(), life: clamp(8 + e.text.length * 0.07, 14, 22), go: see }, 2, () => sim.s.lead?.who === e.who && sim.s.lead.told > 0); });
   // Boats on Repeat find no good trip any more: what they do for the rest of the day is one press.
   on('dry', e => {
     const L = () => sim.dryBoats(e.route), n = L().length, b = sim.boat(e.boat), say = how => () => sim.answerDry(e.route, how), other = L().some(b => sim.dryTrip(b, 'other')), half = L().some(b => sim.dryTrip(b, 'half'));
@@ -86,7 +82,7 @@ export function news(ui) {
   });
 
   /* ---------- things to see, and cards ---------- */
-  on('found', e => C.TRAILS[e.key] || ui.tell({ kind: 'good', sound: 'find', art: e.key, who: `New: ${e.label}`, text: e.text, life: 14, go: () => ui.showFind(e.key) }, 2));
+  on('found', e => e.set === 'trail' || ui.tell({ kind: 'good', sound: 'find', art: e.key, who: `New: ${e.label}`, text: e.text, life: 14, go: () => ui.showFind(e.key) }, 2));
   on('sight', e => ui.tell({ key: 'sight', kind: 'good', sound: 'find', art: e.kind, text: C.SIGHTS[e.kind].text, life: 12, act: ['Look', () => app.lookAt()], go: () => app.lookAt() }, 1, () => sim.s.sight?.kind === e.kind));
   // A card that cannot wait is dealt at once. The others wait for their turn, and until then nothing on the page speaks of them.
   on('card', ({ card }) => {

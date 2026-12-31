@@ -16,7 +16,8 @@ Three.js and plain ES modules. There is no build step: change a file, reload the
 | `js/guide.js` | The ring that shows what to press while somebody learns the game |
 | `js/offshore.js` | Guests outside the breakwater, and Vivian's yacht on her way; only where they are |
 | `js/sights.js` | Whale, balloon, fireworks and other sights in 3D |
-| `js/trails.js`, `js/props.js` | What skippers come across, in three parts on three days, and what can be seen of it |
+| `js/leads.js` | What the skippers say about somebody before that person comes: one line for every chapter |
+| `js/residents.js`, `models/cast/` | The residents who wait on the quay with a story, each a figure of her own |
 | `js/news.js`, `js/teller.js` | Turns events into messages, and lets one come after the other |
 | `js/turn.js` | The line at the bottom: one boat after the other, and the way of the view |
 | `js/diary.js`, `tools/diary.mjs` | The diary of a player, and what can be read in it |

@@ -3,7 +3,7 @@
 import { BOATS } from './data.js';
 import { CAST, O, both, cash, keep, purse, rep, repNote, usd } from './tales.js';
 export { CAST, purse } from './tales.js';
-export { TRAILS } from './trails.js';
+export { LEADS, leadOf } from './leads.js';
 
 const DAY = 1440, HOUR = 60;
 const own = sim => sim.s.boats;
@@ -91,23 +91,23 @@ export const FINDS = {
   compass: ['keep', 'Vivian\u2019s compass', 'Her father cut a V into the lid.'],
   bell: ['keep', 'Bell of the Marigold', 'It rang once by itself. Probably the wind.'],
   lantern: ['keep', 'Emil’s lantern', 'It hangs next to the lamp. The glass is whole.'],
-  light: ['trail', 'The note in the jar', '"For whoever is late." The ink has run, but you can still read it.'],
-  dog: ['trail', 'Captain\u2019s old collar', 'He has a new one. He kept the rank.'],
-  piano: ['trail', 'A piano key', 'The high C. The fish will miss it.'],
-  umbrellas: ['trail', 'A yellow umbrella', 'One of forty-eight. It has still never been wet.'],
+  light: ['trail', 'The note in the jar', '"For whoever is late." Mia has put it under the lamp.'],
+  dog: ['trail', 'Captain\u2019s old collar', 'Bruno\u2019s dog has a new one. He kept the rank.'],
+  piano: ['trail', 'A piano key', 'The high C, from the bottom of the sea. The fish will miss it.'],
+  umbrellas: ['trail', 'A yellow umbrella', 'Vivian never has one with her. This one she brought back, dry.'],
   letters: ['trail', 'A paper boat', '"Dear sea." The rest is private.'],
-  singing: ['trail', 'Plate of the old buoy', 'Number 7, built in 1931. It sings without it, too.'],
+  singing: ['trail', 'Plate of the old buoy', 'Number 7, built in 1931. Tomas says that he has heard worse singers.'],
   flashes: ['trail', 'A shiny lunch box', 'Three short, one long: do you want half of my sandwich?'],
-  seals: ['trail', 'A chewed boot', 'Returned by the finder, slightly used.'],
-  garden: ['trail', 'Seeds from Palm Cay', 'Tomatoes, in a page from a palace cookbook.'],
-  mail: ['trail', 'A stamp from Gull Island', 'The gull on it looks surprised.'],
-  chair: ['trail', 'A folding chair', 'The best seat on the whole sea. Nobody has seen it.'],
+  seals: ['trail', 'Ingrid\u2019s other shoe', 'A seal has brought it back, slightly used.'],
+  garden: ['trail', 'Seeds from Palm Cay', 'Tomatoes for the next soup, in a page from a palace cookbook.'],
+  mail: ['trail', 'A stamp from Gull Island', 'Henry paid for the tow with it. The gull on it looks surprised.'],
+  chair: ['trail', 'A folding chair', 'Rosa left it here. The best seat on the whole sea.'],
   cat: ['keep', 'The harbor cat', 'Title: Head of Security. Sleeps eighteen hours a day.'],
 };
 export const SETS = {
   net: { label: 'Found in the nets', how: 'Your fishing boats bring these up now and then. Every find brings 1 reputation.', pay: 3, rep: 2, prize: 'The museum gives you a gold medal.' },
   sight: { label: 'Seen from the harbor', how: 'Rare sights last only a while. Press Look when you hear of one: some bring one more good trip.', pay: 3, rep: 3, prize: 'A magazine prints your whole list.' },
-  trail: { label: 'Things from the way', how: 'Your skippers notice things out there. Send a boat to the same place on the days after, and you hear how it goes on.', pay: 3, rep: 3, prize: 'The newspaper prints all of it, on one page.' },
+  trail: { label: 'Left behind on the quay', how: 'Whoever tells you a story sometimes leaves something behind.', pay: 3, rep: 3, prize: 'Mia opens a museum with it. A ticket costs one question.' },
   keep: { label: 'Gifts from friends', how: 'Finish the stories of the locals. Each friend also helps the harbor.', pay: 4, rep: 4, prize: 'The locals throw you a party.' },
 };
 
@@ -122,8 +122,9 @@ export const linesOf = (sim, c) => c.key === 'tale' ? val(scene(c).lines, sim, s
 const GAIN = /\d|reputation|keepsake|learn|weaker|calls you|condition|fireworks|berth/i, parts = note => (note || '').split(/(?<=\.) /).filter(Boolean), odds = t => /% to win/.test(t);
 export const hint = o => parts(o.note).filter(t => odds(t) || !GAIN.test(t)).join(' ').replace(/\.$/, '');
 export const gained = o => (o.note || '').includes('% to win') ? '' : parts(o.note).filter(t => GAIN.test(t)).join(' ').replace(/\.$/, '');
-const tell = (sim, c, o, face) => {
+const tell = (sim, c, o, face, left = null) => {
   const say = typeof o.say === 'function' ? o.say(sim) : o.say, boat = c.ctx.boat && sim.boat(c.ctx.boat), lines = (Array.isArray(say) ? say : [say]).map(l => typeof l === 'string' ? { who: face, text: l } : l); const gain = gained(o); if (gain) lines[lines.length - 1] = { ...lines.at(-1), gain }; o.act?.(sim, boat);
+  if (left && sim.s.album[left[0]] === undefined) { lines.push({ who: null, text: left[1], gain: `New: ${FINDS[left[0]][1]}` }); sim.find(left[0]); }      // what stays when the story is told
   sim.emit('word', { face: lines[0].who, text: lines[0].text, gain, name: lines[0].name || (lines[0].who ? sim.faceName(lines[0].who) : ''), lines, story: c.key === 'tale' });
 };
 export const STORY_CARDS = {
@@ -134,8 +135,8 @@ export const STORY_CARDS = {
     apply(sim, c, i, auto) {
       const p = sim.s.people[c.ctx.who], T = CAST[c.ctx.who];
       p.later = false; if (auto) { p.next = sim.s.now + 1.5 * DAY; return; }                      // nobody is lost: they come back with the same chapter
-      const o = this.list(sim, c)[i]; p.picks.push(i); p.next = sim.s.now + (T.tale[p.picks.length]?.after || 0) * DAY;
-      sim._log(`${T.name}: ${c.title}.`); tell(sim, c, o, c.ctx.who);
+      const o = this.list(sim, c)[i]; p.picks.push(i); p.heard = false; p.next = sim.s.now + (T.tale[p.picks.length]?.after || 0) * DAY;
+      sim._log(`${T.name}: ${c.title}.`); tell(sim, c, o, c.ctx.who, T.tale[c.ctx.step].leaves);
     },
   },
   moment: {

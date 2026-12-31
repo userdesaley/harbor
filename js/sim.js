@@ -66,7 +66,7 @@ export class Sim {
       marks: [noMarks(), noMarks()],                       // the best and the worst thing of today and of yesterday
       ledger: { today: emptyLedger(1), days: [] }, stats: { trips: 0, lots: 0, visitors: 0, happy: 0, big: 0, turned: 0, deals: 0, incidents: 0, contracts: 0 },
       guide: { step: 0, off: false, fuel: false, repair: false, again: false }, service: { fuel: null, repair: null, sea: null }, tips: [], lentAt: null, lastEvent: 0, ended: false, log: [],
-      people: {}, album: {}, sets: [], told: {}, sight: null, show: null, lastTale: 0, lastSight: 0, lastRare: 0, trail: null, trails: {}, lastTrail: 0, hands: null, past: null,
+      people: {}, album: {}, sets: [], told: {}, sight: null, show: null, lastTale: 0, lastSight: 0, lastRare: 0, lead: null, hands: null, past: null,
     };
     const b = this._makeBoat('motorboat', 's1.0', true); b.name = 'Sandpiper'; b.condition = 80; b.livery = 0; b.nav = { st: 'berth' };
     s.boats.push(b);
@@ -392,7 +392,6 @@ export class Sim {
     if (state === 'rough' && r.lots) notes.push('Rough sea: more breakdowns and damage'); if (this._roughPay(routeId, state) !== 1) notes.push(state === 'storm' ? `Fish in a storm: ${pct(D.STORM.fish)}` : `Rough sea: ${pct(this._roughPay(routeId, state))}`);
     if (this.resting(routeId)) notes.push('Tomas asked you not to sail there'); const thanks = s.mods.filter(m => m.key === 'thanks' && m.route === routeId).reduce((n, m) => n * m.value, 1); if (thanks > 1) notes.push(`+${pct(thanks - 1)} thanks from the town`);
     if (this.crowd(routeId) > 1 && bonus) notes.push(`+${pct(D.BUSY.pay - 1)} busy place`); if (bonus !== this.crowd(routeId)) notes.push(bonus ? `Promised: ${pct(bonus / this.crowd(routeId))}` : 'A free trip, as promised');
-    const trail = this.trailOn(routeId); if (trail) notes.push(`It goes on: ${lower(trail.title)}`);
     for (const p of this._frontBy(b.berth, routeId)) notes.push(`+${pct(D.HELP[p.type][p.level - 1] - 1)} ${lower(D.BUILDINGS[p.type].label)} dock`);
     const gift = this._giftPay(routeId) * (r.lots ? this.fishPrice() / s.fish.price : 1); if (r.lots && this.glut()) notes.push(`Vivian sells cheap fish: ${pct(1 - D.RIVAL.fish)} less`); if (gift > 1) notes.push(`+${pct(gift - 1)} thanks to a guest`);
     const next = !storm && this.stormAhead(); if (next && next.from - home < 6 * HOUR && !this._immune(b)) notes.push(`Home at ${this.at(home)}, before the storm`);
@@ -690,7 +689,7 @@ export class Sim {
     } else if (this.guiding()) { if (b.mine) this.heard('crew'); this._log(`${b.name} has come in.`, 'good'); }                       // the box of the guide says what to do with her
     else if (!b.mine || !this._intro('crew')) this.say(b.mine ? this.steers(b) ? `${b.name} has come in. Take the wheel yourself, or hire a skipper for her.` : `${b.name} has come in. She stays in port until you hire a skipper.` : `${b.name} has come in and is ready to work.`, 'good', { boat: b.id });
     this.emit('arrive', { id: b.id, type: b.type, own: true, pay, best: pay > 0 && this._best(pay) });
-    if (t && !t.helps && !t.guard && !t.recalled) this._trail(t.route, b);
+    if (t && !t.helps && !t.guard && !t.recalled) this._tells(b);
   }
   _settle(b, t) {
     const s = this.s, r = D.ROUTES[t.route]; let cash = 0, worth = 0;
@@ -944,8 +943,8 @@ export class Sim {
   }
   _hourly(now) {
     const s = this.s; if (s.hands) return B0.hourly(this, now);
-    if (now % DAY === 20 * HOUR && !this.learning() && s.boats.length) this.emit('evening', { best: s.marks[0].best?.text || '', next: this.tomorrow()[0].text }); if (s.trail && now > s.trail.from + 4 * DAY) { s.trail = null; s.lastTrail = now; }
-    this._serviceEnds(now); this._authority(now); this._checkTier(); this._examTold(); this._intros(now); this._randomEvent(now); this._life(now);
+    if (now % DAY === 20 * HOUR && !this.learning() && s.boats.length) this.emit('evening', { best: s.marks[0].best?.text || '', next: this.tomorrow()[0].text });
+    if (now % DAY === 9 * HOUR) for (const k of Object.keys(C.SETS)) this._setDone(k); this._serviceEnds(now); this._authority(now); this._checkTier(); this._examTold(); this._intros(now); this._randomEvent(now); this._life(now);
   }
   _midnight(now) {
     const s = this.s; s.ledger.days.unshift(s.ledger.today); if (s.ledger.days.length > 7) s.ledger.days.length = 7;
@@ -1254,15 +1253,7 @@ export class Sim {
       const fresh = list.filter(k => s.album[k] === undefined); if (list.length) this.show(this.pickOne(fresh.length && this.rand() < 0.7 ? fresh : list));
     }
     if (h < 8 || h >= 20 || s.cards.filter(c => c.kind !== 'urgent').length > 1) return;
-    // the next chapter of a story, one at a time
-    if (now - s.lastTale > 16 * HOUR && !s.cards.some(c => c.key === 'tale') && this.rand() < 0.3) {
-      const open = Object.values(s.people).filter(p => p.picks.length < 4).length;
-      const list = Object.keys(C.CAST).filter(k => {
-        const T = C.CAST[k], p = s.people[k], t = T.tale[p ? p.picks.length : 0]; if (!t || (p ? now < p.next : open >= 3 || !T.when(this))) return false;
-        return !t.when || t.when(this, p);
-      });
-      if (list.length) { const who = this.pickOne(list), p = s.people[who] ??= { picks: [], next: 0, later: false }; s.lastTale = now; p.later = false; this._deal('tale', { who, step: p.picks.length }); return; }
-    }
+    if (this._stories(now)) return;
     // rare things, and moments with your own skippers
     if (now - s.lastRare > 40 * HOUR && !s.cards.some(c => c.key === 'rare' || c.key === 'moment') && this.rand() < 0.15) {
       const rested = k => s.told[k] === undefined || now - s.told[k] > 20 * DAY, crew = s.boats.filter(b => !b.lentUntil && !b.mine), b = crew.length ? this.pickOne(crew) : null;
@@ -1271,26 +1262,35 @@ export class Sim {
       s.lastRare = s.told[what] = now; if (own) this._deal('moment', { what, boat: b.id, skipper: b.skipper.id }); else this._deal('rare', { what });
     }
   }
-  // Something that was noticed out there goes on from day to day: see trails.js. b: the boat that is back from this trip.
-  _trail(route, b) {
-    const s = this.s, now = s.now, T = s.trail, who = b.mine ? null : b.skipper.name; if (this.learning()) return; let id, step;
-    if (T) { const X = C.TRAILS[T.id]; if (X.at[T.step] !== route || now < T.from) return; id = T.id; step = T.step; }
-    else {
-      if (now - s.lastTrail < 26 * HOUR || this.rand() > 0.4) return; const mine = r => s.boats.some(x => this._able(x).includes(r)), list = Object.keys(C.TRAILS).filter(k => { const X = C.TRAILS[k]; return s.trails[k] === undefined && X.at[0] === route && X.at.every(mine) && (!X.when || X.when(this)); });
-      if (!list.length) return; id = this.pickOne(list); step = 0;
-    }
-    const X = C.TRAILS[id], end = step === X.tell.length - 1, name = who || '', text = X.tell[step]; let gain = '';
-    this._log(`${name ? `${name}: ` : ''}${text}`, end ? 'good' : 'info');
-    if (end) { gain = `Reputation +${+this.repGain(X.rep).toFixed(1)}`; s.trail = null; s.trails[id] = s.lastTrail = now; this.addRep(X.rep); X.act?.(this); }
-    else s.trail = { id, step: step + 1, from: this.nextMorning() };
-    this.emit('trail', { id, step, end, face: who ? `k:${who}` : null, name, text, gain, boat: b.id }); if (end) this.find(id);
+  /* ---------- who comes next with a story ---------- */
+  // The chapter that somebody can tell at this minute, or -1.
+  _chapter(who, at) { const T = C.CAST[who], p = this.s.people[who], k = p ? p.picks.length : 0, t = T.tale[k]; return t && (p ? at >= p.next : T.when(this)) && (!t.when || t.when(this, p)) ? k : -1; }
+  // One chapter at a time. s.lead says who comes next: first a skipper has something to say about them (leads.js), some hours later or the next morning they come themselves.
+  // When no boat brings the word in time, they come without it. True when somebody has come.
+  _stories(now) {
+    const s = this.s, L = s.lead; if (s.cards.some(c => c.key === 'tale')) return false;
+    if (L) { if (this._chapter(L.who, Math.max(now, L.from)) !== L.step) s.lead = null; else if (now >= L.due) { this._comes(L.who, L.step); return true; } return false; }
+    if (now - s.lastTale < 5 * HOUR || this.rand() > 0.5) return false;
+    const till = this.nextMorning() + 4 * HOUR, open = Object.values(s.people).filter(p => p.picks.length < 4).length, list = Object.keys(C.CAST).filter(k => (s.people[k] || open < 3) && this._chapter(k, till) >= 0); if (!list.length) return false;
+    const who = this.pickOne(list), p = s.people[who], step = p ? p.picks.length : 0, from = Math.max(now, s.lastTale + 16 * HOUR, p?.next || 0); s.lead = { who, step, told: 0, by: null, from, due: this._byDay(from + (C.leadOf(who, step).ride ? 12 : 6) * HOUR) };      // for a passenger the boats get half a day more
+    if (p?.heard) Object.assign(s.lead, { told: now, due: this._byDay(from) }); return false;                                     // put off before: the word is out already
   }
-  // The trail that goes on with this trip now, or null. When a boat is already on her way there, she brings the news.
-  trailOn(route) { const T = this.s.trail; return T && this.s.now >= T.from && C.TRAILS[T.id].at[T.step] === route && !this.s.boats.some(b => b.trip?.route === route && !b.trip.helps && !b.trip.guard && !b.trip.recalled) ? C.TRAILS[T.id] : null; }
+  // The same time, or 8 in the morning when that is at night.
+  _byDay(t) { const h = t / HOUR % 24; return h < 8 ? t + (8 - h) * HOUR : h >= 19 ? t + (32 - h) * HOUR : t; }
+  // A boat is back. When her skipper has heard of the one who comes next, she says so; when that one is on board, both come at once.
+  _tells(b) {
+    const s = this.s, now = s.now, L = s.lead, X = L && !L.told && C.leadOf(L.who, L.step), h = now / HOUR % 24; if (!X || b.mine || this.learning() || s.cards.some(c => c.key === 'tale')) return;
+    if (X.ride) { if (now >= L.from && h >= 7 && h < 20 && this._chapter(L.who, now) === L.step) { this._log(`${b.skipper.name}: ${X.text}`); this._comes(L.who, L.step, b); } return; }
+    L.told = now; L.by = b.skipper.name; L.due = this._byDay(Math.max(L.from, now + 5 * HOUR)) + Math.floor(this.rand() * 100); this._log(`${L.by}: ${X.text}`); this.emit('lead', { who: L.who, step: L.step, by: L.by, text: X.text, boat: b.id });
+  }
+  // Somebody stands on the quay (or calls, or writes) with a story. b: the boat she came with.
+  _comes(who, step, b = null) { const s = this.s, p = s.people[who] ??= { picks: [], next: 0, later: false, heard: false }; if (s.lead?.who === who) s.lead = null; s.lastTale = s.now; p.later = false; p.heard = true; this._deal('tale', { who, step, ...(b && { by: b.skipper.name, berth: b.berth }) }); }
+  // What can be said about the one who comes next, without telling the story.
+  comes(L = this.s.lead) { const T = L && C.CAST[L.who], far = T?.tale[L.step].far; return !T ? '' : L.who === 'marta' ? 'The man from the bank comes to the quay.' : this.s.people[L.who]?.picks.length ? far ? `There is news from ${T.short || T.name}.` : `${T.short ? `${T.short[0].toUpperCase()}${T.short.slice(1)}` : T.name} ${T.short ? 'come' : 'comes'} to the quay.` : far ? 'Somebody calls you on the radio.' : 'Somebody new comes to the quay.'; }
   // What tomorrow brings: only what is certain, and the thing most worth staying for first.
   tomorrow() {
-    const s = this.s, L = [], from = this.nextMorning(), to = from + DAY, in_ = t => t >= from && t < to, T = s.trail, F = this.flag(), add = (key, text) => L.push({ key, text });
-    if (T) add('trail', C.TRAILS[T.id].next[T.step - 1]);
+    const s = this.s, L = [], from = this.nextMorning(), to = from + DAY, in_ = t => t >= from && t < to, F = this.flag(), add = (key, text) => L.push({ key, text });
+    if (s.lead && s.lead.due < to) add('lead', this.comes());
     if (F && !F.let && !F.deal && in_(F.at)) add('flag', F.have >= F.n ? `Vivian comes to ${F.place} at noon, and your boats are there to meet her.` : `Vivian comes to ${F.place} at noon.`);
     for (const c of s.contracts.active) if (in_(c.due)) add('job', `The last day for a job: ${c.title}, ${Math.floor(c.have)} of ${c.need} done.`);
     const storm = this.forecast().find(w => w.state === 'storm' && w.sure !== false && w.to > from && w.from < from + 14 * HOUR); if (storm) add('storm', storm.from > from ? `A storm comes at ${this.at(storm.from)}, so the morning counts.` : `The storm is over at ${this.at(storm.to)}.`);
@@ -1304,10 +1304,10 @@ export class Sim {
   whyNotPostpone(id, days = 1) { const c = this.s.cards.find(c => c.id === id); return !c || c.key !== 'tale' ? 'There is no story to put off.' : days >= 1 && days <= 30 ? '' : 'Choose 1 to 30 days.'; }
   postpone(id, days = 1) {
     if (this.whyNotPostpone(id, days)) return false; const s = this.s, c = s.cards.find(c => c.id === id), p = s.people[c.ctx.who]; s.cards.splice(s.cards.indexOf(c), 1);
-    p.next = s.now + days * DAY; p.later = true; this.emit('cardClosed', { id, option: null, auto: true }); return this._done();
+    p.next = s.now + days * DAY; p.later = p.heard = true; this.emit('cardClosed', { id, option: null, auto: true }); return this._done();
   }
   whyNotCall(who) { const p = this.s.people[who], t = p && C.CAST[who].tale[p.picks.length]; return !t || !p.later ? 'Nobody is waiting to tell you something.' : this.s.cards.some(c => c.key === 'tale') ? 'Somebody else is at your door. Hear them out first.' : t.when && !t.when(this, p) ? 'This story has to wait a little.' : ''; }
-  call(who) { if (this.whyNotCall(who)) return false; const s = this.s, p = s.people[who]; p.later = false; s.lastTale = s.now; this._deal('tale', { who, step: p.picks.length }); return this._done(); }
+  call(who) { if (this.whyNotCall(who)) return false; this._comes(who, this.s.people[who].picks.length); return this._done(); }
   // Rare things and small moments may simply pass, as they do when nobody answers.
   whyNotPass(id) { const c = this.s.cards.find(c => c.id === id); return c && ['rare', 'moment'].includes(c.key) ? '' : 'This needs an answer.'; }
   pass(id) { if (this.whyNotPass(id)) return false; const c = this.s.cards.find(c => c.id === id); this._close(c, c.fallback, true); return this._done(); }
@@ -1333,7 +1333,11 @@ export class Sim {
   find(key, at = null) {
     const s = this.s, F = C.FINDS[key]; if (!F || s.album[key] !== undefined) return; s.album[key] = s.now;
     this._log(`New in your collection: ${F[1]}. People come to look at it: reputation +${+this.repGain(1).toFixed(1)}.`, 'good'); this.addRep(1); this.emit('found', { key, set: F[0], label: F[1], text: F[2], at });
-    const set = F[0], Q = C.SETS[set]; if (s.sets.includes(set) || Object.keys(C.FINDS).some(k => C.FINDS[k][0] === set && s.album[k] === undefined)) return;
+    this._setDone(F[0]);
+  }
+  // A full set brings its prize, once.
+  _setDone(set) {
+    const s = this.s, Q = C.SETS[set]; if (s.sets.includes(set) || Object.keys(C.FINDS).some(k => C.FINDS[k][0] === set && s.album[k] === undefined)) return;
     s.sets.push(set); const pay = this.earn('other', C.purse(this) * Q.pay, Q.label, {}, false); this.addRep(Q.rep); this.say(`${Q.label}: complete! ${Q.prize} ${usd(pay)}.`, 'good'); this.showTonight();
   }
 
@@ -1519,7 +1523,7 @@ export class Sim {
   lined() { return !this.learning() || !this.s.hands && this.s.guide.step >= AGAIN; }
   // The guide is over: life begins. What the sky does within twelve hours stays as it is, the first story comes next day at the earliest.
   _lifeBegins() {
-    const s = this.s, W = s.weather, end = Math.ceil((s.now + 12 * HOUR) / BLOCK_MIN) * BLOCK_MIN; s.lastEvent = s.lastTale = s.lastRare = s.lastSight = s.now; s.lastTrail = s.now - 20 * HOUR;
+    const s = this.s, W = s.weather, end = Math.ceil((s.now + 12 * HOUR) / BLOCK_MIN) * BLOCK_MIN; s.lastEvent = s.lastTale = s.lastRare = s.lastSight = s.now;
     while (W.length > 1 && W[W.length - 1].from >= end) W.pop(); const last = W[W.length - 1]; if (last.to > end && last.from < end) last.to = end; this._fc = null; this._extendWeather();
   }
   guideStepDone(id) {
@@ -1660,7 +1664,7 @@ export class Sim {
     } else if (h.took) s.sea[h.route]++;
     let extra = 0; if (h.call && reached && s.call) { extra = this.earn('other', round10(C.purse(this) * D.CALL.pay[hearts]), C.CALLS[h.route].title, {}, false); this.addRep(D.CALL.rep[hearts]); s.call = null; }
     this.emit('landed', { job: h.job, id: b.id, route: h.route, pay: worth, hearts, towed, cost, reached, extra, storm: storm && reached && !r.lots, rep: reached && r.pax && hearts < 2 ? D.HIT.rep : 0 });
-    if (reached && !towed) this._trail(h.route, b);
+    if (reached && !towed) this._tells(b);
   }
   send(boatId, routeId) { if (this.whyNotSend(boatId, routeId)) return false; this.startTrip(this.boat(boatId), routeId); return this._done(); }
   whyNotRecall(boatId) {
@@ -1970,8 +1974,8 @@ const STATE = obj({
   mods: arr(obj({ key: one('fuelprice', 'pay', 'guest', 'perk', 'thanks', 'sea'), route: nul(key(D.ROUTES)), value: range(0, 100), until: nul(num), uses: nul(irange(0, 1000)) }), 60), tally: byRoute(arr(num, 5, 1)),
   ledger: obj({ today: LEDGER, days: arr(LEDGER, 7) }), stats: obj({ trips: irange(0, 1e9), lots: range(0, 1e12), visitors: irange(0, 1e9), happy: irange(0, 1e9), big: irange(0, 1e9), turned: irange(0, 1e9), deals: irange(0, 1e9), incidents: irange(0, 1e9), contracts: irange(0, 1e9) }), guide: obj({ step: irange(0, 9), off: bool, fuel: bool, repair: bool, again: bool }), service: obj({ fuel: nul(num), repair: nul(num), sea: nul(num) }),
   tips: arr(str(20), 80), lentAt: nul(num), lastEvent: num, ended: bool, log: arr(obj({ t: num, text: str(300), kind: one('info', 'good', 'bad') }), 40),
-  people: map(key(C.CAST), obj({ picks: arr(irange(0, 2), 5), next: num, later: bool })), album: map(key(C.FINDS), num), sets: arr(key(C.SETS), 4), told: map(k => k === 'net' || has(C.RARE, k) || has(C.MOMENTS, k), num),
-  sight: nul(obj({ kind: key(C.SIGHTS), from: num, until: num, seen: bool })), show: nul(num), lastTale: num, lastSight: num, lastRare: num, trail: nul(obj({ id: key(C.TRAILS), step: irange(1, 2), from: num })), trails: map(key(C.TRAILS), num), lastTrail: num,
+  people: map(key(C.CAST), obj({ picks: arr(irange(0, 2), 5), next: num, later: bool, heard: bool })), album: map(key(C.FINDS), num), sets: arr(key(C.SETS), 4), told: map(k => k === 'net' || has(C.RARE, k) || has(C.MOMENTS, k), num),
+  sight: nul(obj({ kind: key(C.SIGHTS), from: num, until: num, seen: bool })), show: nul(num), lastTale: num, lastSight: num, lastRare: num, lead: nul(v => obj({ who: key(C.CAST), step: irange(0, 4), told: num, by: nul(str(40)), from: num, due: num })(v) && !!C.leadOf(v.who, v.step)),
   hands: nul(obj({ step: irange(0, 7), scene: nul(key(B0.SCENES)), line: irange(0, 9), picks: map(k => ['vivian', 'mia', 'nell'].includes(k), irange(0, 1)), trips: irange(0, 1e6), earned: num, due: num, late: bool, fueled: bool, mended: bool })), past: nul(obj({ vivian: irange(0, 1), mia: irange(0, 1), nell: irange(0, 1) })),
 });
 // Things that are each fine but do not fit together.
@@ -2018,7 +2022,8 @@ function older(s) {
   for (const k of [...s.boats.map(b => b.skipper), ...s.crew]) k.flaw ??= null;
   for (const k of [...s.boats.map(b => b.skipper), ...s.crew]) if (C.CLASH[k.trait]?.includes(k.flaw)) k.flaw = ['slow', 'dear'][(+k.id.slice(1) || 0) % 2];   // sides that turned out to contradict each other
   s.rescue ??= 'ask'; s.dry ??= { rule: 'ask', day: 0, how: {} }; s.exam ??= null; s.call ??= null; s.lastCall ??= 0; if (!s.people) for (const m of s.mods) if (m.key === 'pay') m.until ??= s.now + 2 * DAY;
-  s.people ??= {}; for (const p of Object.values(s.people)) p.later ??= false; s.album ??= {}; s.sets ??= []; s.told ??= {}; s.sight ??= null; s.show ??= null; s.lastTale ??= 0; s.lastSight ??= 0; s.lastRare ??= 0; s.trail ??= null; s.trails ??= {}; s.lastTrail ??= s.now - 18 * HOUR;
+  s.people ??= {}; for (const p of Object.values(s.people)) { p.later ??= false; p.heard ??= false; } s.album ??= {}; s.sets ??= []; s.told ??= {}; s.sight ??= null; s.show ??= null; s.lastTale ??= 0; s.lastSight ??= 0; s.lastRare ??= 0; s.lead ??= null;
+  if (s.trails) { delete s.trail; delete s.trails; delete s.lastTrail; for (const [k, p] of Object.entries(s.people)) C.CAST[k]?.tale.slice(0, p.picks.length).forEach(t => { if (t.leaves) s.album[t.leaves[0]] ??= s.now; }); }      // from when skippers found things by themselves: what the chapters leave behind by now, for those already told
   for (const b of s.boats) { if (b.trip) b.trip.bonus ??= 1; b.mine ??= false; b.big ??= false; b.then ??= null; } s.hands ??= null; s.past ??= null;
   if (!s.sea) toGoodTrips(s); delete s.strip; for (const v of s.visitors) v.wish ??= null; for (const a of [...s.asks, s.door, s.flag?.door]) if (a) a.left ??= 1;
   for (const c of [...s.contracts.active, ...s.contracts.offers]) { c.aim ??= null; c.round ??= 0; c.bold ??= false; c.fast ??= null; } s.contracts.row ??= 0; s.records ??= { trip: 0, day: 0, row: 0, from: Math.floor(s.now / DAY) + 3 }; if (s.rival) { s.rival.deals ??= 0; s.rival.glut ??= 0; } if (s.flag) { s.flag.kind ??= 'place'; s.flag.ref ??= null; s.flag.price ??= null; } s.busy ??= null; s.wish ??= null; s.week ??= [noWeek()]; s.stats.deals ??= 0; if (s.flag) s.flag.deal ??= false;

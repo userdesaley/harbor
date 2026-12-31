@@ -15,6 +15,7 @@ Who lives in the harbor, how their stories are told, and how their pictures and 
 ```js
 { after: 2,                                   // days since the chapter before
   when: sim => chapter(sim, 'rosa') > 4,      // more conditions, if any
+  leaves: ['singing', 'What the narrator says about it'],   // a thing for the collection that stays, if any
   title: 'The Duchess',
   hook: 'The lantern from the wreck ...',     // one sentence on the card, before anybody speaks
   lines: [tomas('She was never a fish. ...'), told('The narrator.'), letter('Text.', 'Who wrote it')],
@@ -23,7 +24,9 @@ Who lives in the harbor, how their stories are told, and how their pictures and 
 
 `lines` and `options` may be functions of the game, so people can remember earlier answers. A chapter needs two or three answers, and none of them may be a trap: the note under each says what it brings. The reply can be one text or several lines.
 
-On the screen the card shows only the hook. "Hear them out" opens the conversation (`ui.hear`), which stops the clock and shows one line after the other with the portrait of the speaker. "Put it off" on the card and "Another day" in the talk do it at no cost (`sim.postpone`), and `sim.call` brings them back at once.
+`js/leads.js` holds one line for every chapter: what a skipper says beforehand. `say` is a rumor, `ride` means that the person is on board. Any skipper may say it, after any trip, so it must not say where the boat has been or whether the skipper is a man or a woman. The rules are in `sim.js`, under `_stories`.
+
+On the screen the card shows only the hook, or the word of the skipper who brought the person. "Meet ..." leads to the quay, and a press on the person opens the conversation (`ui.hear`), which stops the clock and shows one line after the other with the portrait of the speaker. Who calls or writes (`far`) is heard from the card itself. "Put it off" on the card and "Another day" in the talk do it at no cost (`sim.postpone`), and `sim.call` brings them back at once.
 
 ### Writing for them
 
@@ -56,6 +59,14 @@ To make or change one:
 - `js/folk.js` lets up to sixty people walk, sit, talk and fish. One draw call each for the men, the women and the children: the shader bends hips, knees, shoulders and elbows and picks clothes, hats and hair.
 - `js/ships.js` uses the same figures for the people on board.
 - If the file cannot be loaded, the harbor is empty but the game runs.
+
+### The residents on the quay
+
+`models/cast/` holds one figure for each resident, about 125 KB each: `<name>.bin` is the shape (4,900 triangles), `<name>.webp` the picture on it. They have the same faces, hair, hats and clothes as the portraits, because they are made from the same description.
+
+`python3 tools/people/figures.py [names ...]` makes them, about two minutes each; it also needs `scikit-image`. It builds the person from head to foot in full detail, with arms that hang, takes pictures of each part from four sides in even light, wraps a light shell around it and lays the pictures on the shell. What a portrait does not show (trousers, boots, skirts, what somebody carries) is described at the end of the file.
+
+`js/residents.js` fetches a figure when somebody is first expected. She walks in from the town or along the dock of her boat, waves, looks at whoever comes close, talks with her hands, and walks off when the story is told. If a file cannot be loaded nobody stands there, and the card opens the story itself.
 
 ## Where they come from
 

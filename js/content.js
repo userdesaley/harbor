@@ -209,8 +209,8 @@ export const HELP_PAGES = [
   ]],
   ['The town', [
     ['people',  'Friends', 'People have stories. Hear them now or put them off. After four chapters somebody is a friend, and a friend helps the harbor for good.'],
-    ['trail',   'What your skippers notice', 'Now and then a skipper comes across something out there. Send a boat to the same place on one of the next days, and you hear how it goes on. Nothing is lost if you do not.'],
-    ['finds',   'The collection', 'Rare sights, things from the nets and things from the way go into your collection. A complete set brings a prize.'],
+    ['lead',    'What your skippers hear', 'When a boat comes home, her skipper sometimes has news of somebody. Some hours later, or the next morning, that person comes to your quay and tells you the rest. Some come with the boat.'],
+    ['finds',   'The collection', 'Rare sights, things from the nets and what people leave behind go into your collection. A complete set brings a prize.'],
     ['touch',   'The harbor answers', 'Press the water, the people or the church. It brings nothing. It is only nice.'],
     ['flag',    'Vivian', 'She comes for a place, a guest, a client or the price of fish. Send boats to meet her, make a deal, or let her have it.', 2],
     ['town',    'Wishes of the town', 'Every week you may choose one wish. The thanks helps the harbor for a week.', WEEK.tier],

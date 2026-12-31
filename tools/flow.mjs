@@ -16,7 +16,7 @@ function harbor(seed) {
   const show = n => { const g = real - last; if (all.first && !sim.learning()) all.gaps.push(g); all.first = true; last = real; all.kinds[n.what || n.kind || 'card'] = (all.kinds[n.what || n.kind || 'card'] || 0) + 1; all.by[Math.floor(sim.s.now / 60 % 24)]++; if (n.asked !== undefined) all.wait.push(real - n.asked); };
   const ui = {
     till: { take: noop, contract: noop, spoil: noop }, sim, app, teller: new Teller(), unseen: new Set(), home: new Map(), notices: [], queue: [], tale: null, small,
-    float: noop, openDrawer: noop, show: noop, showFind: noop, build: noop, weather: noop, openToday: noop, showRival: noop, refuse: noop, accepted: noop, stored: () => '', leads: () => true,
+    float: noop, openDrawer: noop, show: noop, showFind: noop, build: noop, weather: noop, openToday: noop, showRival: noop, refuse: noop, accepted: noop, stored: () => '', leads: () => true, moreOf: () => '',
     direct: () => acting || sim.learning(),
     notice(n) { const old = n.key && this.notices.find(o => o.key === n.key), life = n.life || (n.long ? 30 : n.act ? 12 : clamp(3 + (n.text || '').length * 0.06, 5, 12)); if (old) Object.assign(old, n, { left: life }); else this.notices.push({ ...n, left: life }); this.teller.told(); if (!acting) show(n); },
     tell(n, rank, ok) { if (!n.card && (this.direct() || n.key && this.notices.some(o => o.key === n.key))) return this.notice(n); this.teller.offer({ asked: real, ...n }, rank, ok); },

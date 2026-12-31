@@ -4,7 +4,7 @@ let tr = t => t;                                                        // the l
 const fail = (title, text) => window.harborFail ? window.harborFail(tr(title), tr(text), tr('Reload the page')) : (document.body.textContent = tr(title));
 const URL_HELP = 'http://localhost/AIgames/harbor/';
 const DEFAULTS = { quality: 'auto', master: 0.7, music: 0.5, ambience: 0.6, effects: 0.8, scale: 100, reduce: false, autoPause: true, invert: false, fastNights: true, talk: true, glide: true, full: true, held: 'any' };
-const SAVE_EVERY = 15;
+const SAVE_EVERY = 15, clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 
 function openStorage() {
   try { const s = window.localStorage, k = 'harbor-test'; s.setItem(k, '1'); s.removeItem(k); return s; } catch { return null; }
@@ -174,16 +174,15 @@ async function start() {
       this.ui.notices = this.ui.notices.filter(n => n.key !== 'sight');
       cam.stop(); cam.endFollow(); cam.idle = false; cam.saved = null; cam.glideTo({ x: P.x, y: P.y, z: P.z, dist: P.dist * cam.far, pitch: P.pitch, ...(P.yaw !== undefined && { yaw: P.yaw }) }, 2.2); this.ui.turn.back(18);
     },
-    // The same for what a skipper has come across (trails.js).
-    lookTrail() {
-      const P = world.trailPoint?.(); if (!P) return sim.s.trail ? this.ui.tellTrail() : this.ui.toast('There is nothing to see of it from here.'); this.ui.turn.begin(); this.select(null); this.ui.closeDrawer(false); if (sim.speed > 1 && !this.holds) sim.setSpeed(1);
-      cam.stop(); this.ui.turn.keep(); cam.endFollow(); cam.idle = false; cam.glideTo({ x: P.x, y: P.y, z: P.z, dist: P.dist * cam.far, pitch: P.pitch, yaw: P.yaw }, 2.6); this.ui.turn.back(16); this.from = null;
-    },
     // Close to somebody on the quay; when the story is over the view goes back, unless the player has moved it.
     lookFrom(P) {
       this.ui.turn.stop(); this.select(null); if (sim.speed > 1 && !this.holds) sim.setSpeed(1); this.stopFollow(); this.from = { view: { ...cam.goal }, home: cam.atHome, moves: cam.moves }; cam.stop(); cam.idle = false;
-      const low = this.ui.small && !this.ui.tall;                 // on a sideways phone the words take the lower half
-      cam.glideTo({ x: P.x, y: P.y + (low ? 0.35 : 0.8), z: P.z, dist: 6.5 * cam.far, pitch: 0.13, yaw: 0.3 }, 1.8);
+      this.frameOn(P, [cam.h * 0.2, cam.h * 0.8]);
+    },
+    // So close that whoever stands there fills the free stretch of the screen, from y0 to y1; where that is low, the feet are left out. talk: a little closer, and no mark over the head.
+    frameOn(P, [y0, y1], talk = false) {
+      const H = cam.h, over = talk ? 16 : 84, room = y1 - y0 - over, most = clamp(H * 0.23, 122, 215) * (talk ? 1 : 0.82), px = clamp(room / (P.tall + 0.2), most * 0.8, most), head = y0 + over + Math.max(0, room - (P.tall + 0.1) * px) / 2;      // px: pixels of a metre
+      cam.glideTo({ x: P.x, z: P.z, y: P.y + P.tall - (H / 2 - head) / px, dist: H / 2 / Math.tan(cam.camera.fov * Math.PI / 360) / px, pitch: 0.09, yaw: 0.3 }, 1.7);
     },
     lookBack() { const F = this.from; this.from = null; if (!F || F.moves !== cam.moves || this.selection) return; if (F.home) cam.home(); else cam.glideTo(F.view, 1.6); },
     visit(sel) { this.select(sel); this.focus(sel); },
