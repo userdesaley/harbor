@@ -67,7 +67,7 @@ export const SEND_LABEL = { bay: 'Send on bay tour', isle: 'Send to the lighthou
 export const WORK_TEXT = { bay: 'Touring', isle: 'Touring', shoal: 'Fishing', deep: 'Fishing', cove: 'On charter', gull: 'Unloading', coast: 'Off the map', ocean: 'Off the map', salvage: 'On salvage' };
 
 // The characters of the clients: a name on the card.
-export const ASK_NAMES = { rush: 'In a hurry', steady: 'A regular', friend: 'A friend', money: 'Pays more', guest: 'Brings a guest' };
+export const ASK_NAMES = { rush: 'In a hurry', steady: 'A regular', friend: 'A friend', money: 'Pays more', guest: 'Brings a guest', exam: 'Test of the town' };
 export const contractClient = sim => sim.pickOne(CLIENTS);
 export const contractTitle = (kind, route, need) => kind === 'trips' ? `Sail ${need} ${PLURAL[route]}` : `Land ${need} lots of fish`;
 
@@ -91,7 +91,7 @@ export const frontText = (type, level = 1) => type === 'workshop' ? `Boats here 
 // Goals: what is counted, and how to get it.
 export const GOALS = {
   earned: ['Earned in total', 'Everything your harbor has earned so far.'], boats: ['Boats owned', 'Buy them in the Build menu.'], jobs: ['Contracts done', 'Take them under Contracts.'],
-  lots: ['Lots of fish landed', 'Fishing boats bring them in.'], happy: ['Happy guests', 'Give guests the berth they wish for.'], big: ['Charters, crossings and freight', 'Trips by yachts, ferries and cargo ships.'],
+  built: ['Built and bought', 'Every boat, dock, building and refit counts, at the price of new.'], lots: ['Lots of fish landed', 'Fishing boats bring them in.'], happy: ['Happy guests', 'Give guests the berth they wish for.'], big: ['Charters, crossings and freight', 'Trips by yachts, ferries and cargo ships.'],
   turned: ['Vivian kept away', 'Turn her back with enough boats. A deal with her counts half.'],
 };
 

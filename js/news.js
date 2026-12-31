@@ -35,6 +35,13 @@ export function news(ui) {
     const c = sim.s.contracts.active.find(x => x.id === e.id); if (!c) return; const was = had.get(c.id) || 0, left = c.need - c.have; had.set(c.id, c.have);
     if (sim.learning() || was < c.need / 2 && c.have >= c.need / 2 || left <= c.have - was) ui.tell({ key: `job-${c.id}`, kind: 'good', text: `${c.title}: ${Math.floor(c.have)} of ${c.need} done.`, go: jobs }, 3);
   });
+  // The test of the town: that it is there, how it goes, and how it ended. The new stage has a window of its own.
+  on('exam', e => {
+    const see = () => ui.openDrawer('goals'), name = D.TIERS[Math.min(5, sim.s.tier + 1)].name;
+    if (e.state === 'open') return ui.tell({ key: 'exam', kind: 'good', icon: 'star', sound: 'success', who: 'The test of the town', text: `One goal is missing for ${name}. Pass a test, and you need no more.`, life: 20, act: ['See the test', see], go: see }, 1, () => !sim.whyNotExam());
+    if (e.state === 'part') return ui.tell({ key: 'exam', kind: 'good', text: `Half of the test is done. For the rest there are ${hrs(Math.max(0, e.left))}: ${e.title}.`, go: see }, 1);
+    if (e.state === 'failed') { app.play('failed'); ui.tell({ key: 'exam', kind: 'bad', long: true, text: `The time for the test is over. It costs nothing. The next one is easier, from ${sim.at(e.next)}.`, go: see }, 1); }
+  });
   on('built', e => {
     const name = e.kind === 'dock' ? D.DOCKS[e.id].label : e.kind === 'building' ? D.BUILDINGS[e.id]?.label : `${D.FINALE.label}, stage ${sim.s.finale.stage} of ${D.FINALE.stages}`;
     const sel = e.kind === 'dock' ? { kind: 'dock', id: e.id } : e.kind === 'building' ? { kind: 'plot', id: e.plot } : { kind: 'finale' };

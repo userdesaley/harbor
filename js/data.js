@@ -84,7 +84,7 @@ export const BUILDINGS = {
 export const FRONT = { m2: [0], m1: [1, 2], s3: [3], s1: [4], s2: [5], q1: [6], q2: [7], q3: [7] };
 // By level: what trips from the docks in front pay (restaurant: day trips and charters, terminal: crossings, warehouse: fish and freight, office: any trip a contract asks for), and the condition boats gain there every morning.
 export const HELP = { restaurant: [1.5, 1.75, 2], terminal: [2, 2.3, 2.6], warehouse: [1.5, 1.75, 2], office: [1.5, 1.75, 2], workshop: [40, 60, 80] };
-export const LEVEL_TIER = [0, 3, 4];                    // extra tier needed for level 1, 2, 3
+export const LEVEL_TIER = [0, 2, 4];                    // extra tier needed for level 1, 2, 3
 // How long the work takes is in `hours`, by level. The first fuel station belongs to the guide and is quick, and a move takes `move` minutes.
 // Every trip that comes home with pay brings material for the work that is nearest its end: so many minutes less. The harbor is never closed for it: an older level goes on working.
 export const BUILDING = { first: 45, move: 120, trip: 15 };
@@ -125,14 +125,17 @@ export const RIVAL = { boats: [0, 0, 2, 3, 4, 4], every: 4, first: 2, days: 3, m
 // What she may want: a place (its good trips), the fish market (fish pays only `fish` of its price as long as she stays), a guest (leaves, and you pay back the nights that are left) or a job (pays `half`). From stage muchTier on she brings `much` more boats when most is at stake. Turned back, a job pays `thanks` more and a guest speaks well of you, `name` reputation. least = not worth her while below this share of your best place.
 // A deal costs this share of what is at stake, and `step` more for every deal before it; each time you turn her back one of them is forgotten. It counts as `goal` of a time she was kept away.   // more = extra boats of a strong Vivian, draws = guests she takes from you every morning
 
-// To reach a tier you need some of its goals, see DIFFICULTY. With guests and Vivian you are fastest. Without one of them the others take a little longer, so that fishing, freight and contracts are a way up too. big = charters, crossings and freight runs, turned = Vivian turned back.
+// To reach a tier you need some of its goals, see DIFFICULTY. With guests and Vivian you are fastest. Without one of them the others take a little longer, so that fishing, freight and contracts are a way up too. big = charters, crossings and freight runs, turned = Vivian turned back, built = what the harbor owns, at the price of new.
 export const TIERS = [null,
   { name: 'Small Dock' },
   { name: 'Maritime Business', grant: 2500,   goals: { earned: 25000, boats: 3, jobs: 3, lots: 120 } },
-  { name: 'Marina',            grant: 15000,  goals: { earned: 150000, lots: 850, happy: 2, jobs: 12, turned: 1 } },
+  { name: 'Marina',            grant: 15000,  goals: { earned: 150000, built: 110000, lots: 850, happy: 2, jobs: 12, turned: 1 } },
   { name: 'Commercial Port',   grant: 60000,  goals: { earned: 650000, lots: 2300, happy: 7, jobs: 23, big: 30, turned: 2 } },
   { name: 'Maritime Empire',   grant: 200000, goals: { earned: 2700000, lots: 4800, happy: 16, jobs: 38, big: 140, turned: 4 } },
 ];
+// The test of the town, by the stage it opens: when only one goal is missing, two jobs at once can take its place. Cut to what your boats can do: `work` hours of trips one after the other (at night a second look at `night` hours), and the time for it is what they need times `slack`, at least `least` hours.
+// After every failed try the jobs shrink by `ease`, and the next try is possible after `wait` hours. With the share `best` of the time to spare the town gives `gift` on top.
+export const EXAM = { 3: { work: 12, night: 24, slack: 1.35, least: 8, ease: 0.8, wait: 12, best: 0.25, gift: 10000, rep: 3 } };
 // What boats hit out there: the chance for every trip by the level of the skipper, more on far trips and in bad weather; how much of the catch or the pay is lost, the wear, and the reputation it costs with passengers on board.
 export const HIT = { chance: [0, 0.12, 0.08, 0.05, 0.03, 0.01], far: 1.25, rough: 1.5, loss: [0.15, 0.35], wear: 6, rep: 0.3,
   leak: [0.1, 0.2], hull: 14, slow: 0.65, net: 1.5, wheel: { leak: 0.12, slow: 0.8 } };

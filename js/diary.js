@@ -42,7 +42,7 @@ export class Diary {
     on('contract', e => { if (e.state !== 'progress') this.add('contract', e.state, e.title, e.bold ? 'bold' : 'safe', Math.round(e.reward || 0)); });
     on('bought', e => this.add('bought', e.type || '')); on('sold', e => this.add('sold', e.type || '')); on('started', e => this.add('build', e.kind || '', String(e.type || e.id || ''))); on('tier', e => this.add('stage', e.tier));
     on('guide', () => this.add('guide', sim.s.guide.step, sim.s.guide.off ? 'over' : '')); on('step', e => this.add('beginning', String(e.id || '')));
-    on('hit', e => this.add('accident', Math.round(e.loss || 0))); on('trouble', () => this.add('breakdown')); on('card', e => this.add('card', e.card?.key || '', e.card?.title || '')); on('cardClosed', e => this.add('answered', String(e.key || e.id || '')));
+    on('exam', e => this.add('test', e.state)); on('hit', e => this.add('accident', Math.round(e.loss || 0))); on('trouble', () => this.add('breakdown')); on('card', e => this.add('card', e.card?.key || '', e.card?.title || '')); on('cardClosed', e => this.add('answered', String(e.key || e.id || '')));
     on('depart', e => { const b = sim.boat(e.id); if (b) this.tally[b.order.repeat ? 'repeat' : 'hand']++; });
     on('report', e => { this.sum('day', Math.round(e.net)); });
     document.addEventListener('pointerdown', e => this.press(e), true); document.addEventListener('keydown', e => { if (!e.repeat) this.press(e); }, true);

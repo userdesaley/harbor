@@ -80,9 +80,13 @@ You need **any 3** goals from the list to reach a stage. On Hard you need **any 
 |---|---|---|---|
 | 1 Small Dock | start | | |
 | 2 Maritime Business | $25,000 | 3 boats, 3 contracts, 120 lots of fish | $2,500 |
-| 3 Marina | $150,000 | 850 lots, 2 happy guests, 12 contracts, Vivian kept away once | $15,000 |
+| 3 Marina | $150,000 | $110,000 built and bought, 850 lots, 2 happy guests, 12 contracts, Vivian kept away once | $15,000 |
 | 4 Commercial Port | $650,000 | 2,300 lots, 7 happy guests, 23 contracts, 30 big trips, Vivian kept away twice | $60,000 |
 | 5 Maritime Empire | $2,700,000 | 4,800 lots, 16 happy guests, 38 contracts, 140 big trips, Vivian kept away 4 times | $200,000 |
+
+**Built and bought** counts what stands and lies in your harbor at the price of new: docks, buildings with their levels, boats and refits. What you sell or pull down counts no more.
+
+**The test of the town** (for the Marina): when only one goal is missing, the town offers two jobs at once, one for the motorboats and one for the fishing boats, cut to what your boats can do in about 12 hours. The time is a third more than they need. Done in time, the harbor moves up at once and the missing goal is not needed. With a quarter of the time to spare there are $10,000 more. A failed test costs nothing, the next one is a fifth smaller and possible 12 hours later. No test starts before a storm.
 
 Big trips are private charters, island crossings and freight runs.
 
@@ -194,7 +198,7 @@ Your boats and your guests share the same 26 berths. Moving a boat to another be
 
 ## 10. Buildings
 
-There are 8 plots and one of each building. A building helps the whole harbor a little and **the dock in front of it** a lot. Level 2 needs stage 3 and level 3 needs stage 4.
+There are 8 plots and one of each building. A building helps the whole harbor a little and **the dock in front of it** a lot. Level 2 needs stage 2 and level 3 needs stage 4.
 
 | Building | Stage | Price, levels 1 / 2 / 3 | Whole harbor | Dock in front |
 |---|---|---|---|---|
