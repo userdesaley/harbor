@@ -2,6 +2,7 @@
 // All chance comes from s.rng, so the same seed and the same calls give the same harbor.
 import { BERTHS, BERTH, PLOTS, DESTS, HULLS } from './layout.js';
 import * as N from './nav.js';
+import * as GL from './gale.js';
 import * as D from './data.js';
 import * as C from './content.js';
 import * as B0 from './begin.js';
@@ -15,7 +16,7 @@ const LEVEL_XP = [0, 0, 6, 15, 30, 50];                    // experience needed 
 const SIZE_NAME = { S: 'small', M: 'large', L: 'deep' };
 const PLACE = { bay: 'in Harbor Bay', isle: 'at Lighthouse Isle', shoal: 'on the Fisher Bank', deep: 'on the Deep Grounds', cove: 'at Palm Cay', gull: 'at Gull Island', coast: 'off the coast', ocean: 'on the open ocean', edge: 'at sea' };
 const FLAGGED = ['bay', 'isle', 'shoal', 'deep', 'cove', 'gull'];       // the places Vivian may want
-const BUSY_WHY = { turn: 'She is being prepared for the next trip.', fuel: 'She is refuelling.', repair: 'She is in repair.', refit: 'She is being refitted.' };
+const BUSY_WHY = { turn: 'She is being prepared for the next trip.', fuel: 'She is refuelling.', repair: 'She is in repair.', refit: 'She is being refitted.', storm: 'The storm has damaged her. She is out of work for now.' };
 const HELD = { storm: 'Waiting for the storm to pass', night: 'Waiting for morning, 06:00', empty: 'Waiting for new good trips', black: 'Waiting until Vivian leaves', guard: 'Stands guard at noon', room: 'Leaves room there for your guard', rest: 'Does not sail there, for Tomas' };
 const DRY = ['ask', 'other', 'half', 'wait'];                 // what a boat on Repeat does when the good trips of her place are used up: you are asked, another good trip, half pay, or she waits
 const RESCUE = ['ask', 'tow', 'limp'];                     // what happens when a boat breaks down: a card, a tug, or home at half speed
@@ -66,7 +67,7 @@ export class Sim {
       marks: [noMarks(), noMarks()],                       // the best and the worst thing of today and of yesterday
       ledger: { today: emptyLedger(1), days: [] }, stats: { trips: 0, lots: 0, visitors: 0, happy: 0, big: 0, turned: 0, deals: 0, incidents: 0, contracts: 0 },
       guide: { step: 0, off: false, fuel: false, repair: false, again: false }, service: { fuel: null, repair: null, sea: null }, tips: [], lentAt: null, lastEvent: 0, ended: false, log: [],
-      people: {}, album: {}, sets: [], told: {}, sight: null, show: null, lastTale: 0, lastSight: 0, lastRare: 0, lead: null, hands: null, past: null,
+      people: {}, album: {}, sets: [], told: {}, sight: null, show: null, lastTale: 0, lastSight: 0, lastRare: 0, lead: null, hands: null, past: null, gale: null, nextGale: null,
     };
     const b = this._makeBoat('motorboat', 's1.0', true); b.name = 'Sandpiper'; b.condition = 80; b.livery = 0; b.nav = { st: 'berth' };
     s.boats.push(b);
@@ -214,16 +215,16 @@ export class Sim {
   }
 
   /* ================= buildings and prices ================= */
-  building(type) { const P = this.s.plots; for (let i = 0; i < P.length; i++) if (P[i] && P[i].type === type) return { plot: i, level: P[i].level }; return null; }
-  level(type) { for (const p of this.s.plots) if (p && p.type === type) return p.level; return 0; }
+  building(type) { const P = this.s.plots; for (let i = 0; i < P.length; i++) if (P[i] && P[i].type === type) return { plot: i, level: P[i].level, hurt: P[i].hurt }; return null; }
+  level(type) { for (const p of this.s.plots) if (p && p.type === type) return p.hurt ? 0 : p.level; return 0; }          // nothing while it is broken
   _perk(type, field, none = 0) { const l = this.level(type); return l ? D.BUILDINGS[type][field][l - 1] : none; }
   contractSlots() { return D.JOBS.slots; }
   jobsTaken() { return this.s.contracts.active.filter(c => c.aim !== 'exam').length; }          // the test of the town takes no place
   // How many clients ask in the morning. One of them can be chosen.
   clients() { return this._perk('office', 'clients', D.PAIR.clients); }
   // A building helps the docks right in front of its plot.
-  front(type, dock) { const b = this.building(type); return !!b && b.level > 0 && has(D.FRONT, dock) && D.FRONT[dock].includes(b.plot); }
-  frontOf(dock) { return has(D.FRONT, dock) ? D.FRONT[dock].map(i => this.s.plots[i]).filter(p => p && p.level > 0).map(p => p.type) : []; }
+  front(type, dock) { const b = this.building(type); return !!b && b.level > 0 && !b.hurt && has(D.FRONT, dock) && D.FRONT[dock].includes(b.plot); }
+  frontOf(dock) { return has(D.FRONT, dock) ? D.FRONT[dock].map(i => this.s.plots[i]).filter(p => p && p.level > 0 && !p.hurt).map(p => p.type) : []; }
   _helps(type, route) { const R = D.ROUTES[route]; return type === 'warehouse' ? goods(R) : type === 'restaurant' ? !!R.pax && route !== 'gull' : type === 'terminal' ? route === 'gull' : type === 'office' && this._forJob(route); }
   // Does a contract ask for this trip?
   _forJob(route) { return this.s.contracts.active.some(c => c.kind === 'catch' ? !!D.ROUTES[route].lots : c.route === route); }
@@ -310,9 +311,9 @@ export class Sim {
   _minutes(b, routeId) { const r = D.ROUTES[routeId]; return this._leg(b, r.dest, 'out') + r.work / this._pace(b) + this._leg(b, r.dest, 'back'); }
   _fuelUse(b, routeId) { return D.ROUTES[routeId].fuel * (b.skipper.trait === 'thrifty' ? 0.8 : 1) * (b.skipper.flaw === 'thirsty' ? 1.15 : 1); }
   _wearUse(b, routeId, state) { return D.ROUTES[routeId].wear * C.WEATHER[state].wear * (b.refit === 'hull' ? 0.6 : 1) * (b.skipper.trait === 'mechanic' ? 0.75 : 1) * (b.skipper.flaw === 'roughhand' ? 1.2 : 1); }
-  _roughPay(route, state) { const R = D.ROUTES[route]; if (state === 'storm' && R.lots) return D.STORM.fish; return state !== 'rough' || !R.far ? 1 : R.lots ? D.ROUGH.fish : 1 - (1 - (R.pax ? D.ROUGH.pax : D.ROUGH.freight)) * (this.level('lighttower') ? D.BUILDINGS.lighttower.rough : 1); }
+  _roughPay(route, state) { const R = D.ROUTES[route]; if (state === 'storm' && R.lots) return this.stormFish(); return state !== 'rough' || !R.far ? 1 : R.lots ? D.ROUGH.fish : 1 - (1 - (R.pax ? D.ROUGH.pax : D.ROUGH.freight)) * (this.level('lighttower') ? D.BUILDINGS.lighttower.rough : 1); }
   // The buildings that make this trip pay more from her dock, and how much they add together.
-  _frontBy(berth, route) { return D.FRONT[BERTH[berth].dock].map(i => this.s.plots[i]).filter(p => p && p.level > 0 && this._helps(p.type, route)); }
+  _frontBy(berth, route) { return D.FRONT[BERTH[berth].dock].map(i => this.s.plots[i]).filter(p => p && p.level > 0 && !p.hurt && this._helps(p.type, route)); }
   _frontPay(b, route) { return this._frontBy(b.berth, route).reduce((f, p) => f + D.HELP[p.type][p.level - 1] - 1, 1); }
   _giftPay(route) { return 1 + D.GUESTS.pay * ((route === 'cove' ? this.gifts('charter') : 0) + (D.ROUTES[route].pax ? this.gifts('pax') : 0)); }
   // A busy place pays more for every trip that leaves while it is busy.
@@ -361,7 +362,10 @@ export class Sim {
   clean() { return this.serviceOn('sea') || !!this.helm?.clean; }
   hazards() { const s = this.s, H = s.hands, day = this.day(), clean = this.clean(), key = `${s.seed}|${day}|${H ? H.step : 9}|${clean}`; if (this._hz?.key !== key) this._hz = { key, list: clean || (H && H.step < 4) ? [] : hazards(s.seed, day, H ? 3 : 8, H ? 1 : 3) }; return this._hz.list; }
   _paxOpen() { const h = this.s.now / HOUR % 24; return h >= D.PAX_HOURS[0] && h < D.PAX_HOURS[1]; }
-  _immune(b) { return b.refit === 'hull' || b.skipper.trait === 'stormhand' || this.level('lighttower') > 0; }
+  _immune(b) { return b.refit === 'hull' || b.skipper.trait === 'stormhand' || this.level('lighttower') > 0 && !GL.on(this); }          // the Great Storm is too strong for the light
+  // What fish pays in a storm, and how many fishing boats are damaged in it.
+  stormFish() { return GL.on(this) ? D.GALE.fish : D.STORM.fish; }
+  _stormHurt() { return GL.on(this) ? D.GALE.hurt : D.STORM.hurt; }
   // Fishing boats work through a storm: paid in full, at their own risk.
   _braves(route) { return !!D.ROUTES[route].lots; }
   // When she would tie up again, with the usual wait at the entrance.
@@ -386,17 +390,17 @@ export class Sim {
     const net = [pay[0] - fuelCost - wearCost, pay[1] - fuelCost - wearCost], risk = this._risk(b, state), notes = [], pct = v => `${Math.round(v * 100)}%`;
     if (this._guards(b) && home > this._guardStart(b)) notes.push('She will not be back for the guard');
     if (this._crowds(b, routeId)) notes.push('She takes the place of your guard there');
-    if (brave && storm.sure) notes.push(`${storm.from <= s.now ? 'Storm' : `Storm at ${this.at(storm.from)}`}: one boat in three is damaged`); else if (storm) notes.push(storm.from <= this.s.now ? r.pax ? 'No passengers in a storm' : 'She sails into the storm' : storm.sure ? `The storm at ${this.at(storm.from)} catches her` : `A storm may come at ${this.at(storm.from)}`);
+    if (brave && storm.sure) notes.push(`${storm.from <= s.now ? 'Storm' : `Storm at ${this.at(storm.from)}`}: one boat in ${GL.on(this) ? 'two' : 'three'} is damaged`); else if (storm) notes.push(storm.from <= this.s.now ? r.pax ? 'No passengers in a storm' : 'She sails into the storm' : storm.sure ? `The storm at ${this.at(storm.from)} catches her` : `A storm may come at ${this.at(storm.from)}`);
     if (demand < 1) notes.push(s.black[routeId] ? 'Vivian is there: half pay' : 'No good trip left: half pay');
     if (this._jobWants(routeId, b)) notes.push('For your contract: full pay');
-    if (state === 'rough' && r.lots) notes.push('Rough sea: more breakdowns and damage'); if (this._roughPay(routeId, state) !== 1) notes.push(state === 'storm' ? `Fish in a storm: ${pct(D.STORM.fish)}` : `Rough sea: ${pct(this._roughPay(routeId, state))}`);
+    if (state === 'rough' && r.lots) notes.push('Rough sea: more breakdowns and damage'); if (this._roughPay(routeId, state) !== 1) notes.push(state === 'storm' ? `Fish in a storm: ${pct(this.stormFish())}` : `Rough sea: ${pct(this._roughPay(routeId, state))}`);
     if (this.resting(routeId)) notes.push('Tomas asked you not to sail there'); const thanks = s.mods.filter(m => m.key === 'thanks' && m.route === routeId).reduce((n, m) => n * m.value, 1); if (thanks > 1) notes.push(`+${pct(thanks - 1)} thanks from the town`);
     if (this.crowd(routeId) > 1 && bonus) notes.push(`+${pct(D.BUSY.pay - 1)} busy place`); if (bonus !== this.crowd(routeId)) notes.push(bonus ? `Promised: ${pct(bonus / this.crowd(routeId))}` : 'A free trip, as promised');
     for (const p of this._frontBy(b.berth, routeId)) notes.push(`+${pct(D.HELP[p.type][p.level - 1] - 1)} ${lower(D.BUILDINGS[p.type].label)} dock`);
     const gift = this._giftPay(routeId) * (r.lots ? this.fishPrice() / s.fish.price : 1); if (r.lots && this.glut()) notes.push(`Vivian sells cheap fish: ${pct(1 - D.RIVAL.fish)} less`); if (gift > 1) notes.push(`+${pct(gift - 1)} thanks to a guest`);
     const next = !storm && this.stormAhead(); if (next && next.from - home < 6 * HOUR && !this._immune(b)) notes.push(`Home at ${this.at(home)}, before the storm`);
     return { route: routeId, label: r.label, why: this.whyNotSend(boatId, routeId), minutes: Math.round(minutes), seconds: Math.round(minutes / N.MIN_PER_SEC), home, pay, bonus, fuelCost, wearCost, net, short: this.short(b, routeId),
-      perHour: Math.round(((net[0] + net[1]) / 2 - (brave && storm.sure ? D.STORM.hurt * ((D.STORM.hull[0] + D.STORM.hull[1]) / 2 * this._pointPrice(b) + (D.STORM.loss[0] + D.STORM.loss[1]) / 2 * (pay[0] + pay[1]) / 2) : 0)) / ((minutes + D.BOATS[b.type].turn) / HOUR)), demand, free, grow: this.grows(routeId), storm, risk, riskWord: risk < 0.05 ? 'Low' : risk < 0.15 ? 'Medium' : 'High', notes };
+      perHour: Math.round(((net[0] + net[1]) / 2 - (brave && storm.sure ? this._stormHurt() * ((D.STORM.hull[0] + D.STORM.hull[1]) / 2 * this._pointPrice(b) + (D.STORM.loss[0] + D.STORM.loss[1]) / 2 * (pay[0] + pay[1]) / 2) : 0)) / ((minutes + D.BOATS[b.type].turn) / HOUR)), demand, free, grow: this.grows(routeId), storm, risk, riskWord: risk < 0.05 ? 'Low' : risk < 0.15 ? 'Medium' : 'High', notes };
   }
   // In the order of the boat's routes, those she cannot sail now last.
   quotes(boatId) { const b = this.boat(boatId); return b ? D.BOATS[b.type].routes.map(r => this.quote(boatId, r)).sort((x, y) => (x.why ? 1 : 0) - (y.why ? 1 : 0)) : []; }
@@ -434,7 +438,7 @@ export class Sim {
         const k = b.busy, part = 1 - k.left / (k.total || 1);
         if (k.kind === 'fuel') return R('fuel', 'Refuelling', k.left, part);
         if (k.kind === 'repair') return k.waiting ? R('workshopwait', 'Waiting for the workshop') : R('repair', 'In repair', k.left, part);
-        return k.kind === 'refit' ? R('refit', 'Being refitted', k.left, part) : R('turn', 'Preparing', k.left, part);
+        return k.kind === 'refit' ? R('refit', 'Being refitted', k.left, part) : k.kind === 'storm' ? R('refit', 'Damaged by the storm', k.left, part) : R('turn', 'Preparing', k.left, part);
       }
       if (!this.s.hands && b.fuel < 1) return R('idle', 'Needs fuel'); if (!this.s.hands && b.condition < 15) return R('idle', 'Needs a repair');
       if (b.mine) return R('idle', this.steers(b) || this.s.hands ? 'No skipper' : 'Needs a skipper');
@@ -479,7 +483,7 @@ export class Sim {
     if (this._guards(b) && this._homeAt(b, r) + D.BOATS[b.type].turn > this._guardStart(b)) return 'guard';
     if (this._crowds(b, r)) return 'room'; if (this.resting(r)) return 'rest';
     const free = this.free(r, b); if (free < 1 && !this._jobWants(r, b)) return s.black[r] ? 'black' : 'empty';
-    return !this._immune(b) && this._stormFor(b, r, HOUR)?.sure ? 'storm' : '';
+    return !this._immune(b) && !(this.s.gale?.fish && GL.on(this) && this._braves(r)) && this._stormFor(b, r, HOUR)?.sure ? 'storm' : '';
   }
   // What keeps a boat with orders in port (a key of HELD), or '' when nothing does.
   held(b) {
@@ -524,8 +528,8 @@ export class Sim {
     const s = this.s, key = Math.floor(s.now); if (this._fc && this._fc.key === key && this._fc.first === s.weather[0] && this._fc.level === this.level('office')) return this._fc.list;
     const certain = this._certain(), until = Math.max(certain, s.now + this._perk('office', 'forecast') * HOUR), list = [];
     for (const b of s.weather) {
-      if (b.from >= until) break;
-      const sure = b.from < certain, state = sure ? b.state : b.guess;
+      if (b.from >= until && !(GL.on(this) && b.from <= s.gale.at)) break;
+      const sure = b.from < certain || GL.on(this) && b.from === s.gale.at, state = sure ? b.state : b.guess;
       list.push({ from: b.from, to: b.to, state, guess: b.guess, look: state === b.state ? b.look : state === 'calm' ? 'clear' : state === 'rough' ? 'rain' : state, sure });
     }
     this._fc = { key, first: s.weather[0], level: this.level('office'), list }; return list;
@@ -566,7 +570,7 @@ export class Sim {
   _caught(b) {
     const t = b.trip; if (t.caught || t.helps || this._immune(b)) return; t.caught = true;
     if (!t.guard && this._braves(t.route)) {
-      const part = ([x, y]) => x + this.rand() * (y - x); if (this.rand() >= D.STORM.hurt) return this._log(`${b.name} works through the storm.`);
+      const part = ([x, y]) => x + this.rand() * (y - x); if (this.rand() >= this._stormHurt()) return this._log(`${b.name} works through the storm.`);
       t.hurt = true; const hull = Math.round(part(D.STORM.hull)), loss = t.lots === null ? 0 : part(D.STORM.loss); this.wearBoat(b, hull); if (loss) t.lots *= 1 - loss; this._mark(-hull * this._pointPrice(b), `The storm damaged ${b.name}.`);
       return this.say(`The storm has damaged ${b.name}: condition -${hull}%.${loss ? ` ${Math.round(loss * 100)}% of her catch went over the side.` : ' She goes on fishing.'}`, 'bad', { boat: b.id });
     }
@@ -924,7 +928,7 @@ export class Sim {
     }
   }
   _timers(now) {
-    const s = this.s;
+    const s = this.s; GL.minute(this, now);
     if (s.sight && now >= s.sight.until) { s.sight = null; this.version++; }
     if (s.show !== null && now >= s.show && !s.sight) { s.show = null; this.show('fireworks'); }
     for (const c of [...s.cards]) if (now >= c.until && s.cards.includes(c)) this._close(c, c.fallback, true);
@@ -949,7 +953,7 @@ export class Sim {
   _hourly(now) {
     const s = this.s; if (s.hands) return B0.hourly(this, now);
     if (now % DAY === 20 * HOUR && !this.learning() && s.boats.length) this.emit('evening', { best: s.marks[0].best?.text || '', next: this.tomorrow()[0].text });
-    if (now % DAY === 9 * HOUR) for (const k of Object.keys(C.SETS)) this._setDone(k); this._serviceEnds(now); this._authority(now); this._checkTier(); this._examTold(); this._intros(now); this._randomEvent(now); this._life(now);
+    if (now % DAY === 9 * HOUR) for (const k of Object.keys(C.SETS)) this._setDone(k); this._serviceEnds(now); this._authority(now); GL.hourly(this, now); this._checkTier(); this._examTold(); this._intros(now); this._randomEvent(now); this._life(now);
   }
   _midnight(now) {
     const s = this.s; s.ledger.days.unshift(s.ledger.today); if (s.ledger.days.length > 7) s.ledger.days.length = 7;
@@ -1258,7 +1262,7 @@ export class Sim {
       const fresh = list.filter(k => s.album[k] === undefined); if (list.length) this.show(this.pickOne(fresh.length && this.rand() < 0.7 ? fresh : list));
     }
     if (h < 8 || h >= 20 || s.cards.filter(c => c.kind !== 'urgent').length > 1) return;
-    if (this._stories(now)) return;
+    if (GL.on(this)) return; if (this._stories(now)) return;
     // rare things, and moments with your own skippers
     if (now - s.lastRare > 40 * HOUR && !s.cards.some(c => c.key === 'rare' || c.key === 'moment') && this.rand() < 0.15) {
       const rested = k => s.told[k] === undefined || now - s.told[k] > 20 * DAY, crew = s.boats.filter(b => !b.lentUntil && !b.mine), b = crew.length ? this.pickOne(crew) : null;
@@ -1351,7 +1355,7 @@ export class Sim {
   _vivian(now) {
     const s = this.s; if (s.tier < 2 || s.rival?.gone) return;
     if (!s.rival) { s.rival = { strength: D.RIVAL.strength, next: now + D.RIVAL.first * DAY, gone: false, deals: 0, glut: 0 }; return; }
-    const R = s.rival; R.strength = clamp(R.strength + D.DIFFICULTY[s.difficulty].rival, 0, 100); if (s.flag || now < R.next) return;
+    const R = s.rival; R.strength = clamp(R.strength + D.DIFFICULTY[s.difficulty].rival, 0, 100); if (s.flag || now < R.next || GL.on(this)) return;                            // one big danger at a time
     const open = FLAGGED.filter(r => D.ROUTES[r].tier <= s.tier && !s.black[r] && !(s.busy && s.busy.route === r && s.busy.to > now) && s.boats.some(b => D.BOATS[b.type].routes.includes(r))); if (!open.length) return;
     const stakes = open.map(r => this._stake(r)), top = Math.max(...stakes.map(x => x.worth)), [big, small] = D.RIVAL.matters.map(k => k * top), spare = this.rand() < 0.5 ? 0 : 1, main = open.filter((r, i) => stakes[i].worth >= big), side = open.filter((r, i) => stakes[i].worth < big && stakes[i].worth >= small), route = this.pickOne(spare && side.length ? side : main);
     const plan = this._plan(open, route, now, top);
@@ -1497,7 +1501,7 @@ export class Sim {
   examOpen() { const s = this.s, g = !s.hands && D.EXAM[s.tier + 1] && this.goal(); return !!g && !s.exam?.passed && g.items.filter(i => i.done).length === g.need - 1; }
   whyNotExam() {
     const s = this.s; if (!this.examOpen()) return 'The town offers no test now.'; if (s.exam?.on) return 'The test is running.'; if (s.exam && s.now < s.exam.next) return `The town gives you another try from ${this.at(s.exam.next)}.`;
-    const w = this.stormAhead(); if (this.wx().state === 'storm' || w && w.from - s.now < 14 * HOUR) return 'A storm is on its way. The test waits until it is over.'; return s.boats.some(b => !b.mine && !b.lentUntil) ? '' : 'You need a boat with a skipper for this.';
+    const w = this.stormAhead(); if (GL.on(this) || this.wx().state === 'storm' || w && w.from - s.now < 14 * HOUR) return 'A storm is on its way. The test waits until it is over.'; return s.boats.some(b => !b.mine && !b.lentUntil) ? '' : 'You need a boat with a skipper for this.';
   }
   startExam() {
     if (this.whyNotExam()) return false; const s = this.s, P = this.examJobs(), E = D.EXAM[s.tier + 1]; if (!P) return false; s.exam = { tries: 0, told: true, passed: '', ...s.exam, on: true, next: s.now, from: s.now, due: s.now + P.hours * HOUR };
@@ -1575,7 +1579,7 @@ export class Sim {
   // Why she lies at the dock although you wait for her, in the beginning and during the guide: { kind, text, left, part, at } or null.
   readiness() {
     const s = this.s, b = s.boats[0], H = s.hands; if (!b || this.helm || b.nav.st !== 'berth' || (!H && (s.guide.off || s.guide.step >= C.GUIDE.length)) || H?.scene) return null; const k = b.busy;
-    if (k) return { kind: k.kind, left: k.left, part: 1 - k.left / (k.total || 1), at: k.waiting ? null : s.now + k.left, text: k.waiting ? 'Waiting for the workshop' : k.kind === 'turn' ? (H ? 'Tomas ties her up and cleans the deck' : 'The crew gets her ready for the next trip') : k.kind === 'fuel' ? 'The hose is on. She takes fuel' : k.kind === 'repair' ? 'She is being repaired' : 'She is being refitted' };
+    if (k) return { kind: k.kind, left: k.left, part: 1 - k.left / (k.total || 1), at: k.waiting ? null : s.now + k.left, text: k.waiting ? 'Waiting for the workshop' : k.kind === 'turn' ? (H ? 'Tomas ties her up and cleans the deck' : 'The crew gets her ready for the next trip') : k.kind === 'fuel' ? 'The hose is on. She takes fuel' : k.kind === 'repair' ? 'She is being repaired' : k.kind === 'storm' ? 'The storm has damaged her. She is out of work' : 'She is being refitted' };
     const night = H ? B0.night(this) : D.BOATS[b.type].routes.every(r => D.ROUTES[r].pax) && !this._paxOpen(); if (night) return { kind: 'night', left: null, part: null, at: (Math.floor(s.now / DAY) + (s.now % DAY >= 6 * HOUR ? 1 : 0)) * DAY + 6 * HOUR, text: H ? 'It is dark. Nobody sails now' : 'Passengers sleep now' };
     if (this.wx().state === 'storm') { const w = this.forecast().find(x => x.state === 'storm'); return { kind: 'storm', left: null, part: null, at: w ? w.to : null, text: 'She stays in port until the storm is over' }; }
     return null;
@@ -1603,6 +1607,18 @@ export class Sim {
 
   /* ---------- the page of the morning ---------- */
   // Everything there is to know at 06:00. weather covers 48 hours; state is null where nobody can tell yet.
+  /* the Great Storm, see gale.js */
+  gale() { return GL.view(this); }
+  galeOn() { return GL.on(this); }
+  whyNotProtect(key) { return GL.whyNotProtect(this, key); }
+  protect(key) { return GL.protect(this, key); }
+  whyNotHireTeam() { return GL.whyNotHire(this); }
+  hireTeam() { return GL.hire(this); }
+  whyNotGaleFish() { return GL.whyNotFish(this); }
+  galeFish(v) { return GL.setFish(this, v); }
+  galeSeen() { return GL.seen(this); }
+  whyNotMend(plot) { return GL.whyNotMend(this, plot); }
+  mend(plot) { return GL.mend(this, plot); }
   today() {
     const s = this.s, L = s.ledger.days[0], M = s.marks[1], end = s.now + 48 * HOUR, seen = this.forecast(), weather = seen.map(w => ({ from: Math.max(w.from, s.now), to: Math.min(w.to, end), state: w.state, look: w.look, sure: w.sure })).filter(w => w.from < w.to);
     const last = weather[weather.length - 1]; if (last.to < end) weather.push({ from: last.to, to: end, state: null, look: null, sure: false });
@@ -1807,12 +1823,12 @@ export class Sim {
     return (P[plot] ? 'This plot is taken.' : '') || this._needTier(B.tier) || this._needMoney(B.cost[0]);
   }
   build(type, plot) {
-    if (this.whyNotBuild(type, plot)) return false; const cost = D.BUILDINGS[type].cost[0], t = this.buildTime(type); this.s.plots[plot] = { type, level: 0, spent: cost, work: { to: 1, left: t, total: t, cost } };
+    if (this.whyNotBuild(type, plot)) return false; const cost = D.BUILDINGS[type].cost[0], t = this.buildTime(type); this.s.plots[plot] = { type, level: 0, spent: cost, hurt: 0, work: { to: 1, left: t, total: t, cost } };
     this.spend('purchases', cost, D.BUILDINGS[type].label, { plot }); this.emit('started', { kind: 'building', id: type, plot, level: 1 }); return this._done();
   }
   _plot(plot) { return Number.isInteger(plot) ? this.s.plots[plot] || null : null; }
   whyNotUpgrade(plot) {
-    const p = this._plot(plot); if (!p) return 'There is no building here.'; if (p.work) return 'Work is still going on here.'; const cost = D.BUILDINGS[p.type].cost[p.level];
+    const p = this._plot(plot); if (!p) return 'There is no building here.'; if (p.work) return 'Work is still going on here.'; if (p.hurt) return 'Repair it first.'; const cost = D.BUILDINGS[p.type].cost[p.level];
     if (cost === undefined) return 'This is the highest level.'; return this._needTier(D.LEVEL_TIER[p.level]) || this._needMoney(cost);
   }
   upgrade(plot) {
@@ -1820,7 +1836,7 @@ export class Sim {
     this.spend('purchases', cost, `${D.BUILDINGS[p.type].label}, level ${p.level + 1}`, { plot }); this.emit('started', { kind: 'building', id: p.type, plot, level: p.level + 1 }); return this._done();
   }
   whyNotMoveBuilding(plot, toPlot) {
-    const p = this._plot(plot); if (!p) return 'There is no building here.'; if (p.work) return 'Work is still going on here.'; if (!Number.isInteger(toPlot) || toPlot < 0 || toPlot >= this.s.plots.length) return 'Choose a plot.';
+    const p = this._plot(plot); if (!p) return 'There is no building here.'; if (p.work) return 'Work is still going on here.'; if (p.hurt) return 'Repair it first.'; if (!Number.isInteger(toPlot) || toPlot < 0 || toPlot >= this.s.plots.length) return 'Choose a plot.';
     return this.s.plots[toPlot] ? 'This plot is taken.' : this._needMoney(Math.round(p.spent * D.MOVE_COST));
   }
   moveBuilding(plot, toPlot) {
@@ -1954,7 +1970,7 @@ const NAV = v => !!v && typeof v === 'object' && (v.st === 'berth' || (one('out'
 const SKIPPER = obj({ id: id('k'), name: str(), level: irange(1, 5), xp: range(0, 1e9), trait: nul(key(C.TRAITS)), flaw: nul(key(C.FLAWS)) });
 const TROUBLE = obj({ state: one('waiting', 'hired', 'tug', 'limping'), until: nul(num), tug: nul(id('b')) });
 const TRIP = obj({ route: key(D.ROUTES), demand: range(0, 1), wx: nul(key(C.WEATHER)), pay: nul(num), lots: nul(num), workEnd: nul(num), recalled: bool, trouble: nul(TROUBLE), bonus: range(0, 100), helps: nul(id('b')), guard: bool, caught: bool });
-const BUSY = v => obj({ kind: one('turn', 'fuel', 'repair', 'refit'), left: range(-1, 1e5), total: range(0, 1e5), waiting: bool })(v) && (v.to === undefined || range(0, 1e5)(v.to)) && (v.kind !== 'refit' || key(C.REFITS)(v.refit));
+const BUSY = v => obj({ kind: one('turn', 'fuel', 'repair', 'refit', 'storm'), left: range(-1, 1e5), total: range(0, 1e5), waiting: bool })(v) && (v.to === undefined || range(0, 1e5)(v.to)) && (v.kind !== 'refit' || key(C.REFITS)(v.refit));
 const BOAT = obj({ id: id('b'), type: key(D.BOATS), name: str(40), livery: irange(0, 5), berth: key(BERTH), nav: NAV, condition: range(5, 100), fuel: range(0, 1e5), refit: nul(one('engine', 'hull', 'comfort')), big: bool, skipper: SKIPPER, trip: nul(TRIP), busy: nul(BUSY),
   then: nul(key(D.ROUTES)), order: obj({ route: nul(v => v === 'either' || key(D.ROUTES)(v)), repeat: bool, repairAt: range(0, 100) }), since: nul(num), earned: num, spent: num, trips: irange(0, 1e9), boughtAt: num, lentUntil: nul(num), mine: bool });
 const GIFT = v => has(C.GIFTS, v) || has(D.ROUTES, v);
@@ -1963,7 +1979,10 @@ const ASK = obj({ id: id('a'), type: key(HULLS), name: str(40), livery: irange(0
 const FLAG = obj({ kind: one('place', 'fish', 'guest', 'job'), ref: nul(str()), route: one(...FLAGGED), n: irange(1, 5), boats: arr(id('b'), 5), at: num, let: bool, deal: bool, price: nul(range(0, 1e9)), door: ASK });
 const noWeek = () => ({ fish: 0, tours: 0, salvage: 0, happy: 0 });
 const MARK = nul(obj({ v: num, text: str(300) })), MARKS = obj({ best: MARK, worst: MARK }), byRoute = f => map(key(D.ROUTES), f);
-const PLOT = obj({ type: key(D.BUILDINGS), level: irange(0, 3), spent: range(0, 1e9), work: nul(obj({ to: irange(1, 3), left: range(-1, 1e5), total: range(1, 1e5), cost: num })) });
+const PLOT = obj({ type: key(D.BUILDINGS), level: irange(0, 3), spent: range(0, 1e9), hurt: range(0, 1e9), work: nul(obj({ to: irange(1, 3), left: range(-1, 1e5), total: range(1, 1e5), cost: num })) });
+const THING = v => typeof v === 'string' && (v === 'lamp' || /^(boats|guests):/.test(v) && has(D.DOCKS, v.split(':')[1]) || /^house:/.test(v) && has(D.BUILDINGS, v.split(':')[1]));
+const GALE = v => obj({ at: num, to: num, base: range(1, 1e12), price: range(0, 1e12), list: arr(THING, 4, 3), picks: arr(THING, 4), hired: bool, fish: bool, sent: irange(0, 99), seen: bool, over: bool, out: nul(arr(obj({ key: THING, ok: bool, n: irange(0, 99), hours: range(0, 100), v: num, rep: range(0, 20), who: str(40) }), 4)) })(v)
+  && v.to > v.at && new Set(v.list).size === v.list.length && new Set(v.picks).size === v.picks.length && v.picks.every(k => v.list.includes(k)) && (!v.over || !!v.out);
 const BLOCK = obj({ from: int, to: int, state: key(C.WEATHER), guess: key(C.WEATHER), look: one('clear', 'cloudy', 'rain', 'storm', 'fog') });
 const CONTRACT = obj({ id: id('c'), kind: one('trips', 'catch'), client: str(), title: str(120), route: nul(key(D.ROUTES)), need: range(1, 1e6), have: range(0, 1e6), reward: range(0, 1e9), rep: range(0, 20), days: range(0, 100), expires: num, due: nul(num), aim: nul(one('rush', 'steady', 'friend', 'money', 'guest', 'exam')), round: irange(0, 2), bold: bool, fast: nul(range(0, 100)) });
 const CTX = { shoal: ['boat'], rescue: ['boat'], wreck: ['boat'], breakdown: ['boat'], mechanic: ['boats'], tale: ['who'], moment: ['boat', 'skipper', 'what'], rare: ['what'] };
@@ -1983,7 +2002,7 @@ const STATE = obj({
   tips: arr(str(20), 80), lentAt: nul(num), lastEvent: num, ended: bool, log: arr(obj({ t: num, text: str(300), kind: one('info', 'good', 'bad') }), 40),
   people: map(key(C.CAST), obj({ picks: arr(irange(0, 2), 5), next: num, later: bool, heard: bool })), album: map(key(C.FINDS), num), sets: arr(key(C.SETS), 4), told: map(k => k === 'net' || has(C.RARE, k) || has(C.MOMENTS, k), num),
   sight: nul(obj({ kind: key(C.SIGHTS), from: num, until: num, seen: bool })), show: nul(num), lastTale: num, lastSight: num, lastRare: num, lead: nul(v => obj({ who: key(C.CAST), step: irange(0, 4), told: num, by: nul(str(40)), from: num, due: num })(v) && !!C.leadOf(v.who, v.step)),
-  hands: nul(obj({ step: irange(0, 7), scene: nul(key(B0.SCENES)), line: irange(0, 9), picks: map(k => ['vivian', 'mia', 'nell'].includes(k), irange(0, 1)), trips: irange(0, 1e6), earned: num, due: num, late: bool, fueled: bool, mended: bool })), past: nul(obj({ vivian: irange(0, 1), mia: irange(0, 1), nell: irange(0, 1) })),
+  hands: nul(obj({ step: irange(0, 7), scene: nul(key(B0.SCENES)), line: irange(0, 9), picks: map(k => ['vivian', 'mia', 'nell'].includes(k), irange(0, 1)), trips: irange(0, 1e6), earned: num, due: num, late: bool, fueled: bool, mended: bool })), past: nul(obj({ vivian: irange(0, 1), mia: irange(0, 1), nell: irange(0, 1) })), gale: nul(GALE), nextGale: nul(num),
 });
 // Things that are each fine but do not fit together.
 function fits(s) {
@@ -2035,7 +2054,7 @@ function older(s) {
   if (!s.sea) toGoodTrips(s); delete s.strip; for (const v of s.visitors) v.wish ??= null; for (const a of [...s.asks, s.door, s.flag?.door]) if (a) a.left ??= 1;
   for (const c of [...s.contracts.active, ...s.contracts.offers]) { c.aim ??= null; c.round ??= 0; c.bold ??= false; c.fast ??= null; } s.contracts.row ??= 0; s.records ??= { trip: 0, day: 0, row: 0, from: Math.floor(s.now / DAY) + 3 }; if (s.rival) { s.rival.deals ??= 0; s.rival.glut ??= 0; } if (s.flag) { s.flag.kind ??= 'place'; s.flag.ref ??= null; s.flag.price ??= null; } s.busy ??= null; s.wish ??= null; s.week ??= [noWeek()]; s.stats.deals ??= 0; if (s.flag) s.flag.deal ??= false;
   if (s.guide && s.guide.again === undefined) { s.guide.again = false; if (s.guide.step >= AGAIN) s.guide.step++; }
-  if (s.weather && s.tier) tame(s); return s;
+  GL.older(s); if (s.weather && s.tier) tame(s); return s;
 }
 // A save from the rules with full-price quotas, rented berths and Blackwater's price wars.
 function toGoodTrips(s) {

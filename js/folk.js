@@ -86,6 +86,7 @@ export class Folk {
 
   // Gives everyone something to do near the open docks: a third of them on the docks, the rest on the promenade.
   assign(open) {
+    this.setCrew([]); this.walks = (this.walks || 0) + 1;
     const r = seeded(97), docks = DOCKS.filter(d => open.includes(d.id)), seats = this.seats.slice(), hub = i => docks.length ? docks[i % docks.length].x : 0;
     const walk = (w, ax, az, bx, bz, y) => { w.path = [ax, az, bx, bz]; w.len = Math.hypot(bx - ax, bz - az); w.y = y; w.act = 0; }, stand = (w, x, y, z, yaw, act) => Object.assign(w, { path: null, x, y, z, yaw, act });
     this.all.forEach((w, i) => {
@@ -102,12 +103,24 @@ export class Folk {
     });
   }
 
+  // The teams of the Great Storm: { x, y, z, yaw, act, path } each. They take the places of people who would only walk about, wear yellow, and stay whatever the weather is.
+  setCrew(list) {
+    const c = new THREE.Color(), free = this.all.filter(w => w.kind !== CHILD).slice(-list.length || PEOPLE); if (!this.crew && !list.length) return;
+    for (const w of this.crew || []) { const { was } = w; delete w.was; w.crew = false; Object.assign(w, was); w.size = 0; this.mesh[w.kind].setColorAt(w.at, c.copy(w.shirt)); this.dress(w, w.look); }
+    this.crew = list.length ? free : null; list.forEach((q, i) => {
+      const w = free[i], { x, y, z, yaw, act, path, len, d, sp, pier } = w; w.was = { x, y, z, yaw, act, path, len, d, sp, pier }; w.crew = true; w.size = 0; Object.assign(w, q, { pier: false, sp: 1.5, d: i * 7 }); if (q.path) w.len = Math.hypot(q.path[2] - q.path[0], q.path[3] - q.path[1]);
+      const m = this.mesh[w.kind], L = m.close.attributes.aLook.array; w.shirt = new THREE.Color(); m.getColorAt(w.at, w.shirt); w.look = [...L.slice(w.at * 4, w.at * 4 + 4)]; m.setColorAt(w.at, c.set('#eda312')); this.dress(w, [.02, .3, w.look[2], .1]);
+    });
+    for (const m of this.mesh) m.instanceColor.needsUpdate = true;
+  }
+  dress(w, look) { const a = this.mesh[w.kind].close.attributes.aLook; a.array.set(look, w.at * 4); a.needsUpdate = true; }
+
   // eye: where the camera is.
   update(dt, env, s, eye) {
     const o = this.o, share = s.hands ? EARLY[s.hands.step] : clamp(s.rep / 100, .12, 1), hurry = 1 + env.rain * .7;
     const want = Math.round(share * PEOPLE * [.4, .75, 1][this.q] * (.35 + .65 * (1 - env.night)) * (1 - .55 * env.rain) * (env.look === 'storm' ? .3 : 1)), n = this.mesh.map(() => 0), near = n.map(() => 1e9), broken = !!s.hands && s.hands.step < 6; if (!n.length) return; let c = 0;          // nobody walks on the old dock before its last planks are down
     for (let i = 0; i < PEOPLE; i++) {
-      const w = this.all[i], here = !(broken && w.pier) && c++ < want && (w.path || env.rain < .3); w.size = clamp(w.size + (here ? dt : -dt) * .8 + (dt === 0 && here ? 1 : 0)); if (broken && w.pier) w.size = 0; const m = this.mesh[w.kind], P = m.pose.array, k = w.at; if (w.size > 0) { n[w.kind] = k + 1; if (eye) near[w.kind] = Math.min(near[w.kind], Math.hypot(eye.x - w.x, eye.y - w.y, eye.z - w.z)); }
+      const w = this.all[i], here = w.crew || !(broken && w.pier) && c++ < want && (w.path || env.rain < .3); w.size = clamp(w.size + (here ? dt : -dt) * .8 + (dt === 0 && here ? 1 : 0)); if (broken && w.pier) w.size = 0; const m = this.mesh[w.kind], P = m.pose.array, k = w.at; if (w.size > 0) { n[w.kind] = k + 1; if (eye) near[w.kind] = Math.min(near[w.kind], Math.hypot(eye.x - w.x, eye.y - w.y, eye.z - w.z)); }
       let going = 0, foot = i; const hail = w.hail > 0; if (hail) { w.hail -= dt; if (w.path) w.yaw = Math.atan2(w.to[0] - w.x, w.to[1] - w.z); }
       if (w.path && !hail) {
         w.d += dt * w.sp * hurry; const [ax, az, bx, bz] = w.path, u = w.d % (w.len * 2), back = u > w.len, at = back ? 2 * w.len - u : u, end = Math.min(at, w.len - at), round = (1 - smooth(0, .5, end)) * (at < w.len / 2 === back ? 1 : -1);          // she turns round on the last half metre

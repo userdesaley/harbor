@@ -13,6 +13,7 @@ import { Buoys } from './buoys.js';
 import { Small } from './small.js';
 import { Residents } from './residents.js';
 import { Sights } from './sights.js';
+import { Tempest } from './tempest.js';
 
 const pause = () => new Promise(r => setTimeout(r, 0));
 
@@ -30,7 +31,7 @@ export class World {
     await step(.6, 'Laying the quay'); T.build3(); T.finishQuay();
     await step(.75, 'Filling the bay'); this.water = new Water(this.scene, shoreMap());
     await step(.88, 'Opening the harbor'); this.buildings = new Buildings(this.scene); this.buildings.dockModel = (k, d, look) => T.dock(k, d, look);
-    this.life = new Life(this.scene, T.beamAt, this.water.ripU, T.seats); this.sights = new Sights(this.scene); this.small = new Small(this.scene); this.residents = new Residents(this.scene); this.buoys = new Buoys(this.scene, this.life.lu); this.sights.onBoom = () => this.onBoom?.(); this.ready = true; this.setQuality(this.q); this.setReducedMotion(this.sky.reduced);
+    this.life = new Life(this.scene, T.beamAt, this.water.ripU, T.seats); this.sights = new Sights(this.scene); this.small = new Small(this.scene); this.tempest = new Tempest(this.scene); this.tempest.onCrash = (...a) => this.onCrash?.(...a); this.residents = new Residents(this.scene); this.buoys = new Buoys(this.scene, this.life.lu); this.sights.onBoom = () => this.onBoom?.(); this.ready = true; this.setQuality(this.q); this.setReducedMotion(this.sky.reduced);
     this.setPlacement(this.place); this.setSelected(this.sel);
     await step(1, 'Ready');
   }
@@ -40,12 +41,12 @@ export class World {
     const wx = sim.wx(), F = this.frame % 30 === 0 || jump ? (this.ahead = sim.forecast()) : this.ahead; let next = null, near = 0;
     if (F) for (let i = 0; i < F.length; i++) if (F[i].from > now) { const left = F[i].from - now; if (left < 180) { next = F[i].look; near = 1 - left / 180; } break; }
     this.sky.update(dt, now, wx ? wx.look : 'clear', next, near, jump, camera, target); this.lastNow = now; this.lastSim = sim;
-    if (!this.ready) return;
+    if (!this.ready) return; this.tempest.swell(s, this.env, this.sky);
     this.terrain.cull(target, this.sky.half);
     this.water.update(dt, this.env, this.sky.sun, target, this.sky.cur[5]);
     if (jump || this.version !== sim.version || this.frame % 12 === 0) { this.version = sim.version; this.sync(sim); }
     this.frame++;
-    this.buildings.update(this.env); this.life.update(dt, this.env, sim, camera, this.renderer); this.sights.update(dt, this.env, sim); this.small.update(dt, this.env, this.spray); this.residents.update(dt, this.env, camera.position); this.buoys.update(dt, sim, this.env, camera);
+    this.buildings.update(this.env); this.life.update(dt, this.env, sim, camera, this.renderer); this.sights.update(dt, this.env, sim); this.small.update(dt, this.env, this.spray); this.tempest.update(dt, this.env, sim, this.renderer, target); this.residents.update(dt, this.env, camera.position); this.buoys.update(dt, sim, this.env, camera);
     this.water.reflect(dt, this.renderer, camera, this.env, this.sky.sun);
   }
   // Redraws only what differs from the last look.
@@ -53,12 +54,13 @@ export class World {
     const s = sim.s, T = this.terrain, B = this.buildings, docks = T.setDocks(s.docks, s.dockWork, s.closed, s.hands ? s.hands.step : s.past ? 8 : -1), sites = B.sync(s);
     let free = ''; if (s.asks.length && !s.tomas) for (const z of ['S', 'M', 'L']) if (s.asks.some(a => a.size === z && (a.door || s.picks > 0))) free += sim.freeBerths(z).join() + ',';      // a sign on every berth that one of today's guests could have
     if (docks) { this.open.clear(); for (const d of s.docks) if (!s.closed.includes(d)) this.open.add(d); }
+    const X = this.tempest, folk = this.life.folk; if (folk.walks !== this.walks) { this.walks = folk.walks; X.key = ''; } const storm = X.sync(s, folk);
     const dark = !!s.hands && s.hands.step < 5;                                    // no lamp burns on the quay before yours
-    if (docks || sites || free !== this.openKey || dark !== this.dark) {
+    if (docks || sites || storm || free !== this.openKey || dark !== this.dark) {
       this.dark = dark; this.openKey = free; this.welcome.length = 0; const boards = [];
       for (const id of free.split(',')) { const b = BERTH[id]; if (!b) continue; const x = b.x + b.side * (b.w / 2 - .35), z = b.size === 'L' ? 14 : b.z - 1.4; this.welcome.push({ x, y: PIER_Y + 2.6, z, color: '#49b384', size: 1.5 }); for (const f of [1, -1]) boards.push({ x, y: PIER_Y + 1.35, z: z + f * .06, yaw: f > 0 ? 0 : Math.PI, w: 1.5, text: 'WELCOME' }); }
       const t = s.plots.findIndex(p => p && p.type === 'lighttower' && p.level); this.life.towerAt = t < 0 ? null : new THREE.Vector3(PLOTS[t].x + 2, QUAY.y + 27, PLOTS[t].z - 5);
-      this.life.setLamps(dark ? [] : T.lamps, T.dockLamps, dark ? [] : B.lamps); this.life.setFlags([...T.flags, ...T.dockFlags, ...B.flags], this.welcome); B.boards.set([...T.signs, ...T.dockSigns, ...B.signs, ...boards]); if (docks || sites) T.plants.set([...T.quayPlants, ...T.dockPlants, ...B.plants]);
+      this.life.setLamps(X.lamps, dark || X.dark ? [] : T.lamps, T.dockLamps, dark ? [] : B.lamps); this.life.setFlags([...T.flags, ...T.dockFlags, ...B.flags], this.welcome); B.boards.set([...T.signs, ...T.dockSigns, ...B.signs, ...boards]); if (docks || sites) T.plants.set([...T.quayPlants, ...T.dockPlants, ...B.plants]);
       if (docks || sites) { this.setSelected(this.sel); if (this.place) this.setPlacement(this.place); }
     }
   }
@@ -104,8 +106,8 @@ export class World {
   setPlacement(p) { this.place = p; if (this.ready) this.buildings.setPlacement(p, p ? (p.mode === 'building' && p.hover !== null && p.hover !== undefined ? this.fronts(p.type, p.hover) : []) : this.frontsOf(this.sel)); }
   setSelected(sel) { this.sel = sel; if (this.ready) this.buildings.setSelected(sel, this.frontsOf(sel)); }
   // mirror: whether the sea reflects the harbor; it costs the most and is the first thing to go
-  setQuality(q, mirror = this.mirror) { this.q = q; this.mirror = mirror; this.sky.setQuality(q); if (this.ready) { this.water.setQuality(q, mirror); this.terrain.setQuality(q); this.life.setQuality(q); this.residents.setQuality(q); this.buoys.setQuality(q); } }
-  setReducedMotion(on) { this.sky.setReducedMotion(on); if (this.ready) { this.life.setReducedMotion(on); this.sights.setReducedMotion(on); this.buoys.setReducedMotion(on); } }
+  setQuality(q, mirror = this.mirror) { this.q = q; this.mirror = mirror; this.sky.setQuality(q); if (this.ready) { this.water.setQuality(q, mirror); this.terrain.setQuality(q); this.life.setQuality(q); this.residents.setQuality(q); this.buoys.setQuality(q); this.tempest.setQuality(q); } }
+  setReducedMotion(on) { this.sky.setReducedMotion(on); if (this.ready) { this.life.setReducedMotion(on); this.sights.setReducedMotion(on); this.buoys.setReducedMotion(on); this.tempest.setReducedMotion(on); } }
   /* small things that happen by themselves: people wave, somebody can be heard, a fish jumps */
   wave(x, z, reach) { return this.ready ? this.life.folk.wave(x, z, reach) : 0; }
   around(x, z, reach) { return this.ready ? this.life.folk.around(x, z, reach) : []; }

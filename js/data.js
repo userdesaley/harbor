@@ -60,6 +60,13 @@ export const SKY = { rough: 3, storm: 4 };
 export const STORM = { pay: 0.25, wear: 40,             // a boat caught at sea by a storm
   // Fishing boats work through it. Few others go out, so fish pays more, but one boat in three is damaged: condition she loses, and the share of a catch on board that goes over the side.
   fish: 1.3, hurt: 1 / 3, hull: [15, 30], loss: [0.2, 0.5] };
+// The Great Storm. From which stage on, days until the first one and between two, the hour it comes, how long it stays and when it is worst (hours).
+// The harm is a share of what the harbor earns in a day: boats 20%, guests 14%, building 10%. Together never more than half a day.
+export const GALE = { tier: 4, first: 3, every: 8, hour: 18, long: 12, hit: 5, rest: 2, base: 15000,
+  teams: 2, most: 3, hire: 0.08, least: 3000,          // teams you have, the most there are, and the price of one more
+  boats: 0.2, wear: 25, out: [12, 36],                 // boats: condition they lose, hours out of work
+  guests: 0.14, rep: { guest: 1, most: 4, lamp: 3 }, house: 0.1, part: 0.3, lamp: 0.12,
+  fish: 2, hurt: 0.5 };                                // fishing in it: pay, and the share of boats that is damaged
 export const FISH = { base: 90, min: 0.7, max: 1.3, drift: 0.12 };
 
 export const DOCKS = {                                  // ids match layout.js

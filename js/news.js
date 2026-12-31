@@ -4,7 +4,7 @@
 import * as D from './data.js';
 import * as C from './content.js';
 import { usd } from './sim.js';
-import { at, clamp, hrs, pct, plus } from './dom.js';
+import { at, clamp, hrs, many, pct, plus } from './dom.js';
 
 export function news(ui) {
   const { sim, app } = ui, on = (name, fn) => sim.on(name, fn), had = new Map(), coming = () => !!sim.s.flag && !sim.s.flag.let;
@@ -44,6 +44,7 @@ export function news(ui) {
     if (e.state === 'failed') { app.play('failed'); ui.tell({ key: 'exam', kind: 'bad', long: true, text: `The time for the test is over. It costs nothing. The next one is easier, from ${sim.at(e.next)}.`, go: see }, 1); }
   });
   on('built', e => {
+    if (e.kind === 'mended') return;                        // you have just pressed the button yourself
     const name = e.kind === 'dock' ? D.DOCKS[e.id].label : e.kind === 'building' ? D.BUILDINGS[e.id]?.label : `${D.FINALE.label}, stage ${sim.s.finale.stage} of ${D.FINALE.stages}`;
     const sel = e.kind === 'dock' ? { kind: 'dock', id: e.id } : e.kind === 'building' ? { kind: 'plot', id: e.plot } : { kind: 'finale' };
     ui.tell({ kind: 'good', text: `${name || 'The work'} is ready${e.kind === 'building' && e.level > 1 ? `, level ${e.level}` : ''}.`, go: () => app.visit(sel) }, 2);
@@ -53,7 +54,10 @@ export function news(ui) {
   /* ---------- what the rules say in words ---------- */
   on('notice', e => ui.tell({ text: e.text, kind: e.kind, at: e.at, ...(e.at?.page && { act: ['Open Contracts', () => ui.show(e.at.page)], go: () => ui.show(e.at.page) }) }, e.kind === 'bad' ? 1 : e.kind === 'good' ? 2 : 3));
   on('tip', e => ui.tell({ text: e.text, kind: 'tip', key: `tip-${e.key}`, go: () => ui.show(e.key) }, 3));
+  // The Great Storm has a page of its own, so the ordinary storm messages keep quiet.
+  on('gale', e => { if (app.guided) app.endSkip(); if (e.state === 'over') { ui.unsay('storm'); return; } if (e.state === 'here') ui.notice({ key: 'storm', kind: 'bad', icon: 'storm', text: `The Great Storm is here.${e.tomas > 0 ? ' Tomas chose for the free teams.' : ''}`, act: ['See your teams', () => ui.showGale()], go: () => ui.showGale() }); });
   on('weather', e => {
+    if (sim.galeOn()) { const g = sim.gale(); if (e.soon) { if (app.guided) app.endSkip(); ui.notice({ key: 'storm', kind: 'bad', icon: 'storm', text: `The Great Storm comes at ${at(g.at)}.${g.free ? ` You can still save ${many(g.free, 'more thing')}.` : ''}`, act: sim._shy().length ? ['Recall the boats', () => sim.recallShy()] : ['See your teams', () => ui.showGale()], go: () => ui.showGale() }); } return; }
     if (e.soon && app.guided) app.endSkip();
     if (e.soon) ui.notice({ key: 'storm', kind: 'bad', text: `A storm comes at ${at(sim.stormAhead()?.from ?? sim.s.now + 180)}. ${sim._shy().length ? `A boat it catches at sea keeps ${pct(D.STORM.pay)} of her pay. Fishing boats` : 'Fishing boats'} go on working, at a risk.`, act: sim._shy().length ? ['Recall the others', () => sim.recallShy()] : undefined, go: () => ui.weather() });
     else if (e.state === 'storm') ui.notice({ key: 'storm', kind: 'bad', text: 'The storm is here. Passenger boats stay in port. Fishing boats may go out, at a risk.', act: null, go: () => ui.weather() });

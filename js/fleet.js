@@ -108,7 +108,7 @@ export class Fleet {
       if (!v) { v = this.view(m); fresh = jump || this.offshore.spots.has(m.id) && !m.off ? 2 : 1; } else if (jump) fresh = 2;
       v.stamp = stamp; this.place(v, m, now, gdt, dt, fresh);
       const r = v.raw, p = v.pose, H = v.H, ship = this.ships[v.type]; p.st = r.st; p.v = r.v; p.vis = r.vis; if (!r.vis) continue;
-      const x = p.x = r.x + v.ox, z = p.z = r.z + v.oz, h = p.h = wrap(r.h + v.oh), sx = Math.sin(h), sz = Math.cos(h), t = env.time, amp = env.amp, speed = Math.abs(r.v), rel = Math.min(1, speed / H.vs), trouble = m.trip?.trouble || null;
+      const x = p.x = r.x + v.ox, z = p.z = r.z + v.oz, h = p.h = wrap(r.h + v.oh), sx = Math.sin(h), sz = Math.cos(h), t = env.time, amp = env.amp, speed = Math.abs(r.v), rel = Math.min(1, speed / H.vs), trouble = m.trip?.trouble || null, hurt = m.busy?.kind === 'storm' ? 1 : 0;      // hurt: the Great Storm has filled her with water
 
       // Ride the waves: the mean of four samples lifts, their slope tilts with the inertia of the hull.
       const fl = H.len * 0.38, fb = H.beam * 0.45, sh = shelter(x, z);
@@ -117,8 +117,8 @@ export class Fleet {
       const small = H.len < 26, heel = v.turn * rel * (H.size === 'S' ? -0.16 : v.type === 'yacht' ? -0.05 : 0.035) - (v.hoist * 0.13) + (trouble ? 0.05 : 0);
       v.pitch += (Math.atan2(aft - bow, 2 * fl) - (small ? rel * rel * (v.type === 'motorboat' ? 0.075 : 0.022) : 0) - v.pitch) * ease;
       v.roll += (Math.atan2(port - star, 2 * fb) * (small ? 0.85 : 0.6) + heel - v.roll) * ease; v.first = false;
-      p.y = (bow + aft + port + star) / 4 - (m.mine ? full * 0.42 : 0) + Math.sin(t * 0.9 + v.seed % 7) * 0.02;
-      E.set(v.pitch * calm + (m.mine ? full * 0.05 : 0), h, v.roll * calm + (m.mine ? full * 0.13 : 0) + Math.sin(t * 1.1 + v.seed % 11) * 0.008 * calm); Q.setFromEuler(E); M.compose(P.set(x, p.y, z), Q, ONE);
+      p.y = (bow + aft + port + star) / 4 - (m.mine ? full * 0.42 : 0) - hurt * H.beam * 0.05 + Math.sin(t * 0.9 + v.seed % 7) * 0.02;
+      E.set(v.pitch * calm + (m.mine ? full * 0.05 : 0), h, v.roll * calm + (m.mine ? full * 0.13 : 0) + hurt * 0.11 + Math.sin(t * 1.1 + v.seed % 11) * 0.008 * calm); Q.setFromEuler(E); M.compose(P.set(x, p.y, z), Q, ONE);
 
       const fade = r.fade * v.appear, idle = r.st === 'berth' && !m.busy && !m.trip, dist = Math.hypot(x - cx, p.y - cy, z - cz); p.vis = fade > 0.03;
       let lights = idle ? 0.45 : 1; if (trouble && trouble.state !== 'limping') lights = Math.sin(t * 7 + v.seed) > -0.4 ? 0.7 : 0.15;

@@ -117,6 +117,18 @@ export class HarborAudio {
   }
   clink(pan) { const f = 1500 + Math.random() * 1400; this.shot(0.5, 0.05, pan, this.ambience, (g, t) => [0, 0.13 + Math.random() * 0.1].flatMap(d => [this.osc('sine', f, t + d, this.env(g, t + d, 0.5, 0.002, 0.25)), this.osc('sine', f * 2.41, t + d, this.env(g, t + d, 0.25, 0.002, 0.12))])); }
   thunder() { this.shot(4.2, 0.55, Math.random() - 0.5, this.ambience, (g, t) => { const e = this.ctx.createGain(); e.gain.setValueAtTime(0, t); e.gain.linearRampToValueAtTime(0.9, t + 0.25); e.gain.linearRampToValueAtTime(0.4, t + 0.8); e.gain.linearRampToValueAtTime(0.7, t + 1.2); e.gain.exponentialRampToValueAtTime(0.001, t + 4); e.connect(g); const s = this.hiss(t, e, 'lowpass', 220); s.filter.frequency.exponentialRampToValueAtTime(60, t + 3.5); return [s]; }); }
+  // A big wave breaks at x, z: a blow deep down, and the water that falls back. size: about 0.3 to 1.8.
+  crash(x, z, size = 1) {
+    if (!this.ctx) return; const T = this.ctx.currentTime; if (T - (this.last.crash ?? -9) < 0.45 && size < 1.2) return; this.last.crash = T; this.place(x, z);
+    this.shot(2.8, Math.min(0.6, 0.42 * size * (0.22 + this.near)), this.side, this.ambience, (g, t) => {
+      const o = this.osc('sine', 72, t, this.env(g, t, 0.8, 0.02, 0.7)); o.frequency.exponentialRampToValueAtTime(30, t + 0.6); const a = this.hiss(t, this.env(g, t, 0.9, 0.05, 1.5), 'lowpass', 900), b = this.hiss(t + 0.12, this.env(g, t + 0.12, 0.4, 0.3, 2.5), 'highpass', 1500);
+      a.filter.frequency.exponentialRampToValueAtTime(160, t + 1.4); return [o, a, b];
+    });
+  }
+  // Ropes and planks under load.
+  creak(pan) {
+    this.shot(1.2, 0.05, pan, this.ambience, (g, t) => { const f = 70 + Math.random() * 50, b = this.ctx.createBiquadFilter(); b.type = 'bandpass'; b.frequency.value = 620 + Math.random() * 300; b.Q.value = 5; b.connect(this.env(g, t, 0.9, 0.3, 1.1)); const o = this.osc('sawtooth', f, t, b); o.frequency.linearRampToValueAtTime(f * 1.5, t + 0.5); o.frequency.linearRampToValueAtTime(f * 0.9, t + 1.1); return [o]; });
+  }
   foghorn() { this.shot(3.6, 0.3, 0.25, this.ambience, (g, t) => { const lp = this.ctx.createBiquadFilter(), e = this.ctx.createGain(); lp.type = 'lowpass'; lp.frequency.value = 330; e.gain.setValueAtTime(0, t); e.gain.linearRampToValueAtTime(0.7, t + 0.3); e.gain.setValueAtTime(0.7, t + 2.2); e.gain.linearRampToValueAtTime(0, t + 3.4); lp.connect(e).connect(g); const o = this.osc('sawtooth', 82.4, t, lp); o.frequency.setValueAtTime(82.4, t + 2); o.frequency.linearRampToValueAtTime(73.4, t + 2.5); return [o, this.osc('square', 41.2, t, lp)]; }); }
 
   // still: the clock of the game stands for a talk, a page or a pause.
@@ -136,10 +148,10 @@ export class HarborAudio {
   // n notes of the chord of this moment, from a pitch upwards.
   tones(from, n) { try { const L = this.music?.tones(from, n); if (L?.length === n) return L; } catch { /* the home chord then */ } return tones([7, 11, 2], from, n); }
   background(env, T) {
-    const wind = clamp01(env.wind), rain = clamp01(env.rain), near = Math.max(0.35, 1 - Math.max(0, this.ear.y - 20) / 260), t = env.time, sea = Math.min(1.6, env.amp), gust = 0.75 + 0.25 * Math.sin(t * 0.37) * Math.sin(t * 0.83 + 1);
+    const gale = clamp01(env.gale), howl = 0.5 + 0.5 * Math.sin(env.time * 0.29) * Math.sin(env.time * 0.71 + 2), wind = clamp01(env.wind), rain = clamp01(env.rain), near = Math.max(0.35, 1 - Math.max(0, this.ear.y - 20) / 260), t = env.time, sea = Math.min(1.6, env.amp), gust = 0.75 + 0.25 * Math.sin(t * 0.37) * Math.sin(t * 0.83 + 1);
     set(this.waves.g, (0.16 + sea * 0.2) * near * (0.72 + 0.28 * Math.sin(t * 0.55) * Math.sin(t * 0.21 + 2)), T, 0.5); set(this.waves.f, 320 + sea * 260 + 90 * Math.sin(t * 0.5), T, 0.5);
-    set(this.wind.g, wind * wind * 0.5 * gust + 0.015, T, 0.6); set(this.wind.f, 260 + wind * 420 * gust, T, 0.6);
-    set(this.rain.g, rain * 0.16, T, 1); set(this.rig.g, clamp01(env.night) * wind * 0.09 * gust * near + Math.max(0, wind - 0.7) * 0.1 * gust, T, 0.8); set(this.rig.f, 1150 + 500 * wind * gust, T, 0.8);
+    set(this.wind.g, wind * wind * 0.5 * gust + 0.015 + gale * 0.22 * howl, T, 0.6); set(this.wind.f, 260 + wind * 420 * gust + gale * 260 * howl, T, 0.6);
+    set(this.rain.g, rain * 0.16, T, 1); set(this.rig.g, clamp01(env.night) * wind * 0.09 * gust * near + Math.max(0, wind - 0.7) * 0.1 * gust + gale * 0.16 * howl, T, 0.8); set(this.rig.f, (1150 + 500 * wind * gust) * (1 - gale * 0.5) + gale * 220 * howl, T, 0.8);      // in the Great Storm it howls deep
   }
   place(x, z) { const e = this.ear, dx = x - e.x, dz = z - e.z, d = Math.hypot(dx, dz, e.y); this.near = 1 / (1 + (d / 55) ** 2 * 0.6); this.side = Math.max(-0.8, Math.min(0.8, (dx * e.rx + dz * e.rz) / (d + 20))); return d; }
   // The three nearest running engines. A vessel keeps its sound channel; a channel falls silent before it changes hands.
@@ -164,6 +176,7 @@ export class HarborAudio {
     const t = this.clock;
     if (t > this.nextGull) { this.nextGull = t + 4 + Math.random() * 11; if (env.night < 0.25 && env.rain < 0.3 && this.ear.y < 220) this.gull(Math.random() * 1.6 - 0.8, 0.5 + Math.random() * 0.6); }
     if (t > this.nextClink) { this.nextClink = t + (env.night > 0.4 ? 1.5 : 6) + Math.random() * (6 - 4 * clamp01(env.wind)); if (this.ear.y < 150 && this.ear.tz < 130) this.clink(Math.random() * 1.4 - 0.7); }
+    if (env.gale > 0.3 && t > (this.nextCreak ?? 0)) { this.nextCreak = t + 1.5 + Math.random() * 5; if (this.ear.y < 150) this.creak(Math.random() * 1.4 - 0.7); }
     if (env.lightning > 0.5 && this.flash <= 0.5) this.nextThunder = Math.min(this.nextThunder, t + 0.7 + Math.random() * 1.8);
     this.flash = env.lightning || 0;
     if (env.look !== 'storm') this.nextThunder = t + 9; else if (t > this.nextThunder) { this.nextThunder = t + 14 + Math.random() * 14; this.thunder(); }

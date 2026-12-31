@@ -20,6 +20,8 @@ Three.js and plain ES modules. There is no build step: change a file, reload the
 | `js/residents.js`, `models/cast/` | The residents who wait on the quay with a story, each a figure of her own |
 | `js/news.js`, `js/teller.js` | Turns events into messages, and lets one come after the other |
 | `js/turn.js` | The line at the bottom: one boat after the other, and the way of the view |
+| `js/gale.js`, `js/galepage.js`, `tools/gale.mjs` | The Great Storm: its rules, and the page before it and after it |
+| `js/tempest.js` | How the Great Storm looks: the waves, the teams, the old lamp and a broken building. It changes no rule |
 | `js/diary.js`, `tools/diary.mjs` | The diary of a player, and what can be read in it |
 | `look.css` | How the pages look: boards, rope, chart paper, planks |
 | `js/till.js` | The money on its way from a boat to the sum at the top |
@@ -51,6 +53,7 @@ node tools/bots.mjs check          # rules, saves, refused actions, traffic
 node tools/bots.mjs 60 1,2,3 all   # days, seeds, styles: the day each tier is reached
 node tools/flow.mjs                # the pace: how evenly the harbor speaks, and how long it is silent
 node tools/pairs.mjs               # what one building, boat or choice is worth
+node tools/gale.mjs                # the Great Storm: when it comes, what it takes, and every choice
 node tools/stories.mjs             # every story with every answer
 node tools/begin.mjs               # the whole beginning with every answer
 node tools/traffic.mjs             # no hulls may overlap; needed after changes to layout.js or nav.js

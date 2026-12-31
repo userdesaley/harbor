@@ -116,7 +116,7 @@ async function start() {
     // Nights with nothing to decide run at 4x from 22:00 to 05:30: no boat waits for you, and nothing urgent is open. A touch or a new card slows the clock down for a while.
     // night = the speed to go back to, rest = the seconds since the last touch.
     nightly(dt = 0.05) {
-      const h = sim.s.now / 60 % 24, dark = h >= 22 || h < 5.5; this.rest += dt;
+      const h = sim.s.now / 60 % 24, dark = (h >= 22 || h < 5.5) && !(sim.galeOn() && h >= 22); this.rest += dt;      // nobody should miss the worst hours of the Great Storm
       const free = dark && settings.fastNights && this.playing && !sim.s.hands && !this.holds && !this.skipping && !this.placement && !this.photo && !this.following && !this.riding && this.rest > 12 && !ui.drawer && !ui.scene() && !sim.learning()
         && !sim.s.cards.some(c => c.kind === 'urgent') && !sim.waiting().length;
       if (this.night ? !free : free && sim.speed && sim.speed < 4) { if (this.night) this.endNight(); else { this.night = sim.speed; sim.setSpeed(4); ui.dirty = true; } }
@@ -366,7 +366,7 @@ async function start() {
     app.endNight(); app.rest = Math.min(app.rest, -8); if (card.kind === 'urgent') app.phone?.buzz(40); if (card.kind !== 'urgent' || !settings.autoPause || !sim.speed) return;
     const v = sim.speed; sim.setSpeed(0); app.autoSpeed = v; ui.dirty = true;
   });
-  world.onBoom = () => app.play('boom'); world.spray = (...a) => fleet.fx?.spray(...a); if (world.small) world.small.onSplash = () => app.play('plop');
+  world.onBoom = () => app.play('boom'); world.onCrash = (x, z, size) => audio.crash(x, z, size); world.spray = (...a) => fleet.fx?.spray(...a); if (world.small) world.small.onSplash = () => app.play('plop');
   // People on the quay wave when a boat with passengers comes or goes.
   const wave = e => { const m = sim.mover(e.id), p = m && sim.speed < 4 && fleet.pose(e.id); if (p?.vis && (e.own === false || m.trip && data.ROUTES[m.trip.route]?.pax || !m.trip)) world.wave?.(p.x, p.z); }; sim.on('depart', wave); sim.on('arrive', wave);
   sim.on('cardClosed', () => {

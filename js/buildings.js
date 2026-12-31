@@ -1,5 +1,6 @@
 // The eight plots, the Grand Harbor site, scaffolding, name boards, and the placement overlay with its ghost.
 import * as THREE from 'three';
+import { wreck } from './tempest.js';
 import { BERTH, BERTHS, DESTS, DOCKS, HULLS, ISLANDS, PIER_Y, PLOTS, PLOT_SIZE, QUAY, VERRAN } from './layout.js';
 import { BUILDINGS, FINALE } from './data.js';
 import { MIRRORED } from './gfx.js';
@@ -213,7 +214,7 @@ export class Buildings {
     let changed = false;
     for (const p of PLOTS) {
       const q = s.plots[p.id], S0 = this.sites[p.id]; let key = 'empty';
-      if (q) { const cap = BUILDINGS[q.type]?.lots?.[Math.max(0, q.level - 1)] || 1, fill = q.type === 'warehouse' && q.level ? Math.ceil(clamp(s.fish.stock / cap) * 6) : 0; key = `${q.type}:${q.level}:${q.work ? 'w' + q.work.to + (q.work.move ? 'm' : '') : ''}:${fill}`; if (key !== S0.key) this.rebuild(p, S0, q, fill); }
+      if (q) { const cap = BUILDINGS[q.type]?.lots?.[Math.max(0, q.level - 1)] || 1, fill = q.type === 'warehouse' && q.level ? Math.ceil(clamp(s.fish.stock / cap) * 6) : 0; key = `${q.type}:${q.level}:${q.work ? 'w' + q.work.to + (q.work.move ? 'm' : '') : ''}:${fill}:${q.hurt ? 'x' : ''}`; if (key !== S0.key) this.rebuild(p, S0, q, fill); }
       else if (key !== S0.key) { const k = new Kit(); emptyPlot(k, p.id); this.finish(S0, k, false); this.show(S0, 'scaf', null); }
       if (key !== S0.key) { S0.key = key; changed = true; }
       if (q && q.work) { const part = clamp(1 - q.work.left / (q.work.total || 1)), fresh = !q.level || q.work.move, top = S0.top; S0.mat.userData.u.uRise.value = fresh ? .3 + part * top : 1e6; S0.scafMat.userData.u.uRise.value = fresh ? 3 + part * (top + 1) : 2.5 + part * (top + 2.5); }
@@ -233,6 +234,9 @@ export class Buildings {
       const c = new Kit(), top = Math.min(site.top, 24); scaffold(c, 30, 18, top + (fresh ? 0 : 2.5), -1, -4.5); siteClutter(c, 38, 29); const e = c.signs; for (const x of e) { x.x += site.x; x.y += Y; x.z += site.z; site.lists.signs.push(x); }
       if (site.top > 12 || level === 3) { siteCrane(c, 17, -11, 27, 24); }
       this.show(site, 'scaf', c.bake(), site.scafMat, site.x, site.z, true);
+    } else if (q.hurt) {                                                          // broken by the Great Storm: no light, and planks until it is repaired
+      if (!site.scafMat) site.scafMat = landMaterial({ rise: true }); site.scafMat.userData.u.uRise.value = 1e6; site.lists.lamps.length = 0;
+      const c = new Kit(); wreck(c, site.top); this.show(site, 'scaf', c.bake(), site.scafMat, site.x, site.z, true);
     } else this.show(site, 'scaf', null);
   }
   rebuildFinale(open, stage, building) {

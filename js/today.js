@@ -28,6 +28,8 @@ const list = rows => h('ul', { class: 't-news' }, rows.map((r, i) => h('li', { k
 function now(ui, T) {
   const { sim } = ui, s = sim.s, V = T.flag, out = [], add = (...r) => out.push(r), due = t => dayOf(t) > T.day ? 'tomorrow' : 'today', black = [...new Set(T.sea.filter(r => r.black).map(r => r.place))], free = T.sea.reduce((n, r) => n + (r.black ? 0 : r.free), 0);
   if (V) add(pic('flag'), V.deal ? `You made a deal with Vivian. She keeps away for ${DEAL.days} days.` : V.have >= V.n ? `Your boats meet Vivian at ${V.place}, ${due(V.at)} at noon.` : V.kind === 'place' ? `Vivian comes to ${V.place} ${due(V.at)} at noon.` : [`Vivian comes ${due(V.at)} at noon.`, ' ', V.wants]);
+  const gale = sim.gale(); if (gale && !gale.over) add(icon('storm'), gale.open ? `The Great Storm comes ${due(gale.at)} at ${at(gale.at)}. ${gale.free ? `You can still save ${many(gale.free, 'more thing')}.` : 'You have chosen what to save.'}` : 'The Great Storm is here.');
+  for (const p of s.plots) if (p?.hurt) add(icon('warn'), `${D.BUILDINGS[p.type].label}: broken by the storm. It does not help you until you repair it.`);
   if (black.length) add(pic('flag'), `Vivian is at ${listed(black)}: half pay.`);
   for (const j of T.jobs) add(icon('contracts'), `${j.title}: ${Math.ceil(j.need - j.have)} to go, due ${due(j.due)} at ${at(j.due)}.`);
   if (s.tier > 1) {
@@ -89,7 +91,7 @@ function meaning(sim, T, list) {
   const span = w => w.from <= now ? `until ${clock(w.to)}` : day(w.from) === 1 && w.from % DAY === 0 && w.to - w.from >= DAY ? 'all day tomorrow' : day(w.from) === 1 && day(w.to) === 1 && w.from % DAY ? `tomorrow from ${at(w.from)} to ${at(w.to)}` : `from ${clock(w.from)} to ${clock(w.to)}`;
   const pay = r => sim._roughPay(r.route, 'rough'), own = r => D.ROUTES[r.route].lots || T.sea.some(q => q !== r && q.place === r.place), pays = [...new Set(T.sea.map(pay))].filter(k => k !== 1).sort((a, b) => a - b);
   const rough = pays.flatMap(k => { const l = T.sea.filter(r => pay(r) === k), far = l.filter(r => !own(r)).map(r => r.place), jobs = l.filter(own).map(r => lower(r.label)); return [far.length && `trips to ${listed(far)} pay ${pct(k)}`, jobs.length && `${listed(jobs)} ${jobs.length > 1 ? 'pay' : 'pays'} ${pct(k)}`]; }).filter(Boolean);
-  const out = [S && `Storm ${span(S)}: ${light ? 'passenger boats stay in port. The harbor light brings the others home safely.' : `passenger boats and boats on Repeat wait in port. Fishing boats may work: fish pays ${pct(D.STORM.fish)}, but one boat in three comes home damaged.`}`,
+  const out = [S && `Storm ${span(S)}: ${sim.galeOn() ? `passenger boats and boats on Repeat wait in port. Fishing boats may work: fish pays ${pct(D.GALE.fish)}, but one boat in two comes home damaged.` : light ? 'passenger boats stay in port. The harbor light brings the others home safely.' : `passenger boats and boats on Repeat wait in port. Fishing boats may work: fish pays ${pct(D.STORM.fish)}, but one boat in three comes home damaged.`}`,
     R && `Rough sea ${span(R)}: ${rough.length ? listed(rough) : 'your trips pay as always'}.`, F && `Fog ${span(F)}: every trip takes longer.`].filter(Boolean);
   return out.length ? out.join(' ') : 'Calm all day: far trips pay in full, and nothing holds your boats back.';
 }

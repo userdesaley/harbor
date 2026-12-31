@@ -67,7 +67,7 @@ export class Bot {
   look() {
     if (this.o.until && this.sim.day() > this.o.until) this.o = { ...BASE };
     const { o, sim } = this, six = !o.dawn || !this.looked || sim.s.now % DAY === 6 * HOUR, dawn = !this.looked || sim.s.now % DAY === 6 * HOUR, may = part => o.slow?.includes(part) ? dawn : six || o.often?.includes(part); this.looked = true;
-    if (o.cards && may('cards')) this.cards(); if (may('contracts')) this.contracts(); if (o.town && may('town')) this.town(); if (may('vivian')) this.vivian(); if (may('guests')) this.guests(); if (may('guests')) this.arrange(); if (may('grow')) this.grow(); if (may('sail') || !sim.mayRepeat() || sim.s.boats.some(b => sim.needs(b))) this.sail(); if (o.chaos) this.chaos();
+    if (o.cards && may('cards')) this.cards(); if (may('contracts')) this.contracts(); if (o.town && may('town')) this.town(); if (may('vivian')) this.vivian(); this.gale(); if (may('guests')) this.guests(); if (may('guests')) this.arrange(); if (may('grow')) this.grow(); if (may('sail') || !sim.mayRepeat() || sim.s.boats.some(b => sim.needs(b))) this.sail(); if (o.chaos) this.chaos();
   }
   count(type) { return this.sim.s.boats.filter(b => b.type === type && !b.lentUntil).length; }
   able(b) { const { sim } = this, T = D.BOATS[b.type]; return T.needs && !sim.level(T.needs) ? [] : T.routes.filter(r => D.ROUTES[r].tier <= sim.s.tier && !(this.o.town !== 'idle' && sim.resting(r))); }
@@ -139,6 +139,14 @@ export class Bot {
     const calm = sim.whyNotDeal() ? -Infinity : f.worth - f.price + this.need('turned') * D.RIVAL.deal.goal - o.fear * Math.max(0, sim.netPerDay()), stand = have < f.n ? -Infinity : loss + this.need('turned') - f.cost, let_ = room ? f.door.fee + this.need('happy') : 0;
     if ((o.flag === 'deal' && !sim.whyNotDeal()) || (o.flag === 'judge' && calm > Math.max(stand, let_))) { sim.deal(); return; }
     if (have < f.n || (['judge', 'nodeal'].includes(o.flag) && loss + this.need('turned') < cost)) { sim.letGo(); return; } for (const b of crew) sim.guard(b.id);
+  }
+
+  // The Great Storm: the dearest things get the teams, a third team is hired when what it saves is worth more, and what is broken is repaired.
+  gale() {
+    const { sim, o } = this, g = sim.gale(); for (let i = 0; i < sim.s.plots.length; i++) if (!sim.whyNotMend(i)) sim.mend(i); if (!g?.open || o.gale === 'no') return;
+    if (o.chaos) { for (const x of g.things) if (this.rnd() < 0.3) sim.protect(x.key); if (this.rnd() < 0.1) sim.hireTeam(); sim.galeFish(this.rnd() < 0.5); return; }
+    const L = g.things.map(x => [x.key, x.gain || x.loss]).sort((a, b) => b[1] - a[1]); if (g.teams < 3 && L[2][1] > g.price * 1.3) sim.hireTeam(); const n = sim.gale().teams, pick = L.slice(0, n).map(x => x[0]);
+    for (const x of g.things) if (x.on && !pick.includes(x.key)) sim.protect(x.key); for (const k of pick) if (!sim.gale().things.find(x => x.key === k).on) sim.protect(k); if (o.wx) sim.galeFish(true);
   }
 
   // Boats that earn more in front of a restaurant, a terminal or a warehouse are moved there when a berth is free.
