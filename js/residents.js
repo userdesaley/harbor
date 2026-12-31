@@ -33,7 +33,7 @@ void pose(inout vec3 p, inout vec3 n){
 }`;
 
 function cloth(J, map) {
-  const m = landMaterial({}, { vertexColors: false, map, color: new THREE.Color(1.26, 1.26, 1.26), emissiveMap: map, emissive: new THREE.Color(.11, .11, .11) }), base = m.onBeforeCompile;
+  const m = landMaterial({}, { vertexColors: false, map, emissiveMap: map, emissive: new THREE.Color(.11, .11, .11) }), base = m.onBeforeCompile;
   m.onBeforeCompile = s => { base(s); Object.assign(s.uniforms, J); s.vertexShader = s.vertexShader.replace('attribute vec3 aMask;', `${POSE}\nattribute vec3 aMask;`).replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\nvec3 posed = position; pose(posed, objectNormal);').replace('#include <begin_vertex>', '#include <begin_vertex>\ntransformed = posed;'); s.fragmentShader = s.fragmentShader.replace('max(uWet, damp) > 0.01 &&', 'false &&'); };      // rain does not turn a coat into a mirror
   m.customProgramCacheKey = () => 'harbor-resident'; return m;
 }
@@ -66,14 +66,15 @@ class Figure {
     for (let i = W.length - 1; i > 0; i--) { const [ax, ay, az] = W[i - 1], [bx, by, bz] = W[i], l = Math.hypot(bx - ax, bz - az), k = (left - d) / l; if (d + l > left) { this.x = bx + (ax - bx) * k; this.y = by + (ay - by) * k; this.z = bz + (az - bz) * k; this.way = W.slice(i); return; } d += l; }
   }
   // mood: 'wave', 'talk' or '' (she just waits). eye: where the camera is. Everything glides from one posture into the next.
-  update(dt, mood, eye, { rain, night }) {
+  update(dt, mood, eye, { rain, night, shade = .3 }) {
     const A = this.aim, N = this.now, L = this.life; this.size = clamp(this.size + (this.here ? dt : -dt) * 2.2); this.mesh.visible = this.size > 0; if (!this.size) return; this.t += dt; const t = this.t;
     let walk = 0; if (this.way) {
       let left = dt * this.speed; while (left > 0 && this.way.length) { const [x, y, z] = this.way[0], dx = x - this.x, dz = z - this.z, d = Math.hypot(dx, dz); if (d > .02) this.face = Math.atan2(dx, dz); if (d <= left) { this.x = x; this.y = y; this.z = z; this.way.shift(); left -= d; } else { this.x += dx / d * left; this.z += dz / d * left; this.y += (y - this.y) * left / d; left = 0; } }
       walk = 1; this.foot += dt * this.speed * 4.2 / (this.tall / 1.75) / Math.sqrt(this.step); if (!this.way.length) { this.way = null; this.face = this.rest ?? this.yaw; }
     }
     const dx = eye.x - this.x, dy = eye.y - this.y - this.tall * .9, dz = eye.z - this.z, far = Math.hypot(dx, dz), near = 1 - smooth(26, 48, far), turn = a => Math.atan2(Math.sin(a), Math.cos(a)), to = turn(Math.atan2(dx, dz)), body = walk ? this.face : this.face + clamp(turn(to - this.face), -.9, .9) * .55 * near;
-    this.mesh.material.emissiveIntensity = 1 + 1.6 * night; this.yaw += turn(body - this.yaw) * (1 - Math.exp(-dt * (walk ? 7 : 2.6)));
+    const dim = Math.max(night, smooth(.35, .8, shade)); this.mesh.material.color.setScalar(.98 + .3 * dim); this.mesh.material.emissiveIntensity = .6 + .6 * dim + 1.4 * night;      // under clouds and at night a little lighter than the rest, so that one can read the face
+    this.yaw += turn(body - this.yaw) * (1 - Math.exp(-dt * (walk ? 7 : 2.6)));
     A.fill(0); const s = Math.sin, f = this.foot, arm = (k, swing, out, twist, bend, fan) => { A[k + SWING] = swing; A[k + OUT] = out; A[k + TWIST] = twist; A[k + BEND] = bend; A[k + FAN] = fan; };
     arm(0, .03 + .012 * s(t * .9), .05, 0, .20 + .02 * s(t * .7), 0); arm(RIGHT, .02 + .012 * s(t * .9 + .6), .05, 0, .17 + .02 * s(t * .8 + 2), 0);
     A[SHIFT] = .016 * s(t * .42); A[TILT] = -.02 * s(t * .42); A[TURN] = .03 * s(t * .31 + 1); A[LEAN] = .008 * s(t * 1.35);
