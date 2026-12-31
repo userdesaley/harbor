@@ -93,3 +93,9 @@ body:not(.small) .dlg-settings .set-body { padding: 1.6rem 2.4rem; margin: 0; ba
 /* somebody speaks: chart paper with a rope along the top, and a plate for the name */
 .s-body { background: var(--rope) repeat-x top, var(--chart), var(--paper); overflow: visible; } .s-body.letter { background: var(--rope) repeat-x top, #fbf6e6; } .s-text > b:first-child { display: inline-block; padding: 0.1rem 0.9rem; border-radius: 3px; background: var(--board); color: var(--cream); }
 #inspector { overflow-x: hidden; }
+/* Several answers under one message, and the mark over what a skipper has found */
+.n-acts { display: flex; flex-wrap: wrap; gap: 0.6rem; margin: 0 0.9rem 0.8rem; } .n-acts button { flex: 1 1 auto; justify-content: center; } .small .n-acts button { min-height: 4rem; } .card.dry .n-acts { margin: 0.6rem 0 0; } .card.dry { margin-bottom: 1rem; }
+#spot { position: fixed; left: 0; top: 0; z-index: 9; width: 4.8rem; height: 5.4rem; padding: 0; border: 0; background: none; box-shadow: none; display: grid; place-items: center; min-height: 0; } #spot[hidden] { display: none; }
+#spot i { width: 3.4rem; height: 3.4rem; border-radius: 50% 50% 50% 0; rotate: -45deg; background: #ffd24a; border: 2px solid #14303f; display: grid; place-items: center; line-height: 1; color: #14303f; }
+#spot i { font-size: 0; } #spot i::after { content: '!'; font-size: 2rem; font-weight: 800; font-style: normal; rotate: 45deg; } #spot.told i::after { content: '…'; } #spot.told i { background: #f3ecd8; }
+@media (prefers-reduced-motion: no-preference) { #spot:not(.told) i { animation: spot 1.4s ease-in-out infinite; } @keyframes spot { 50% { translate: 0 -5px; } } }

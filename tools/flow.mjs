@@ -12,10 +12,10 @@ const all = { gaps: [], wait: [], kinds: {}, life: 0, days: 0, real: 0, stale: 0
 
 function harbor(seed) {
   const bot = new Bot(style, seed), { sim } = bot, small = size === 'phone'; let real = 0, last = 0, acting = true;
-  const shown = [], noop = () => {}, app = new Proxy({ playing: true, guided: null }, { get: (o, k) => k in o ? o[k] : noop });
+  const shown = [], noop = () => {}, app = new Proxy({ playing: true, guided: null, phone: null }, { get: (o, k) => k in o ? o[k] : noop });
   const show = n => { const g = real - last; if (all.first && !sim.learning()) all.gaps.push(g); all.first = true; last = real; all.kinds[n.what || n.kind || 'card'] = (all.kinds[n.what || n.kind || 'card'] || 0) + 1; all.by[Math.floor(sim.s.now / 60 % 24)]++; if (n.asked !== undefined) all.wait.push(real - n.asked); };
   const ui = {
-    sim, app, teller: new Teller(), unseen: new Set(), home: new Map(), notices: [], queue: [], tale: null, small,
+    till: { take: noop, contract: noop, spoil: noop }, sim, app, teller: new Teller(), unseen: new Set(), home: new Map(), notices: [], queue: [], tale: null, small,
     float: noop, openDrawer: noop, show: noop, showFind: noop, build: noop, weather: noop, openToday: noop, showRival: noop, refuse: noop, accepted: noop, stored: () => '', leads: () => true,
     direct: () => acting || sim.learning(),
     notice(n) { const old = n.key && this.notices.find(o => o.key === n.key), life = n.life || (n.long ? 30 : n.act ? 12 : clamp(3 + (n.text || '').length * 0.06, 5, 12)); if (old) Object.assign(old, n, { left: life }); else this.notices.push({ ...n, left: life }); this.teller.told(); if (!acting) show(n); },

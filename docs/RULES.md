@@ -128,7 +128,7 @@ Big trips are private charters, island crossings and freight runs.
 - Each place holds a number of good trips, shown as yellow dots and as yellow buoys at sea. Each trip uses one.
 - When none is left, a trip pays **half**.
 - Every morning new ones come, up to twice the daily number. An emptied place gets 80% of the daily number back, and 10% more for every good trip that was left (rounded).
-- Boats on Repeat take every good trip and then wait for the morning. Nothing has to be set.
+- Boats on Repeat take every good trip. When the good trips of a place are used up, the first boat there asks once a day what to do: another trip at full pay, go on for half pay, or wait for 06:00. The answer holds for that place until the morning. In Fleet you can set one answer for good.
 - Trips that a contract asks for always pay in full.
 
 **Fish:** a lot sells for about $90. The price moves daily between $63 and $117. Without a warehouse, fish is sold at once.
@@ -335,7 +335,7 @@ Every 7 days, at 06:00, three people of the town have a wish. You choose one und
 - The answers in stories name only their price. What they bring is said afterwards.
 - A story can be put off until tomorrow or for 3 days without any cost, and heard earlier from the page of the locals.
 - Fishing finds, rare sights, things from the way and gifts from friends fill a collection of 35 items. Each complete set pays a prize.
-- **What skippers come across** (11 trails): from the first day after the guide on, a skipper who is back from a trip tells of something out there, at most one new thing every 26 hours and only at places your boats can reach. Send a boat to the same place on one of the next days and you hear the second part, then the third. The end brings 1 to 3 reputation, a thing for the collection and sometimes a little money or one more good trip. It never costs anything: after four days without a boat it goes quiet and can come back later. While it goes on, Look shows it, and it says on the trip that it goes on there.
+- **What skippers come across** (11 trails): from the first day after the guide on, a skipper who is back from a trip tells of something out there, at most one new thing every 26 hours and only at places your boats can reach. Send a boat to the same place on one of the next days and you hear the second part, then the third. The end brings 1 to 3 reputation, a thing for the collection and sometimes a little money or one more good trip. It never costs anything: after four days without a boat it goes quiet and can come back later. The skipper only points to it: Look goes there, a mark stands over it, and a press on the mark or the thing itself tells the story. It says on the trip that it goes on there.
 - **The evening**: at 20:00 a message names the best thing of the day and what tomorrow brings. From then until 06:00 the page of the day has the whole list.
 - Cards without an urgent mark can be ignored safely.
 

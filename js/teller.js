@@ -21,13 +21,13 @@ export class Teller {
   // Seconds since the last thing, when nothing waits.
   get quiet() { return this.wait.length ? 0 : this.since; }
   gap(rank) { const n = this.wait.length; return rank < 2 ? GAP.soon : n > 4 ? GAP.many : n > 2 ? GAP.some : GAP.one; }
-  // Called with the seconds that have passed. free: the harbor is in sight, the clock runs, and nobody talks or steers. calm: nothing is being read just now; news that matter do not wait for that.
+  // Called with the seconds that have passed. free: the harbor is in sight, the clock runs, and nobody talks or steers. calm: nothing is being read just now; news that matter do not wait for that, but a card would cover them.
   // Returns what is to be told now, or null.
   next(dt, free = true, calm = true) {
     if (!free) { this.since = Math.min(this.since, GAP.one - BREATH); return null; }
     this.since += dt; if (!this.wait.length) return null;
     this.wait = this.wait.filter(w => !w.ok || w.ok()); let i = 0; this.wait.forEach((w, k) => { if (w.rank < this.wait[i].rank) i = k; });
-    const w = this.wait[i]; if (!w || this.since < this.gap(w.rank) || !calm && w.rank > 1) return null;
-    this.wait.splice(i, 1); this.since = 0; return w.n;
+    const w = this.wait[i]; if (!w || this.since < this.gap(w.rank) || !calm && (w.rank > 1 || w.n.card)) return null;
+    this.wait.splice(i, 1); this.since = 0; if (w.ok) w.n.ok = w.ok; return w.n;
   }
 }

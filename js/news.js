@@ -7,7 +7,7 @@ import { usd } from './sim.js';
 import { at, clamp, hrs, pct, plus } from './dom.js';
 
 export function news(ui) {
-  const { sim, app } = ui, on = (name, fn) => sim.on(name, fn), had = new Map();
+  const { sim, app } = ui, on = (name, fn) => sim.on(name, fn), had = new Map(), coming = () => !!sim.s.flag && !sim.s.flag.let;
   on('reset', () => had.clear());
 
   /* ---------- boats, money and jobs ---------- */
@@ -43,7 +43,7 @@ export function news(ui) {
   on('report', e => { ui.unsay('evening'); if (e.text && !sim.learning() && ui.stored('harbor-today') !== 'open') ui.tell({ key: 'report', kind: e.net < 0 ? 'bad' : 'info', text: e.text, life: 10, go: () => ui.openToday() }, 0); });
 
   /* ---------- what the rules say in words ---------- */
-  on('notice', e => ui.tell({ text: e.text, kind: e.kind, at: e.at }, e.kind === 'bad' ? 1 : e.kind === 'good' ? 2 : 3));
+  on('notice', e => ui.tell({ text: e.text, kind: e.kind, at: e.at, ...(e.at?.page && { act: ['Open Contracts', () => ui.show(e.at.page)], go: () => ui.show(e.at.page) }) }, e.kind === 'bad' ? 1 : e.kind === 'good' ? 2 : 3));
   on('tip', e => ui.tell({ text: e.text, kind: 'tip', key: `tip-${e.key}`, go: () => ui.show(e.key) }, 3));
   on('weather', e => {
     if (e.soon && app.guided) app.endSkip();
@@ -57,15 +57,25 @@ export function news(ui) {
   on('word', e => {
     if (e.story && ui.tale) return ui.queue.push(...e.lines);
     const n = { key: `word-${e.intro || e.face || 'news'}`, kind: 'word', sound: e.face === 'vivian' ? 'radio' : 'word', face: e.face, who: e.name, text: e.text, gain: e.gain, life: e.intro ? clamp(8 + e.text.length * 0.07, 14, 28) : 16, intro: e.intro, act: ui.leads(e.intro) ? ['Show me', () => ui.show(e.intro)] : undefined, go: () => ui.show(e.intro) };
-    if (e.lines) ui.notice(n); else ui.tell(n, e.intro ? 2 : 3);
+    if (e.lines) ui.notice(n); else ui.tell(n, e.intro ? 2 : 3, e.intro === 'flag' || e.about === 'move' ? coming : null);                              // after a deal she no longer asks to be met
   });
   // Something a skipper has come across. While it goes on one can look at it, and the line under it says what tomorrow brings.
-  on('trail', e => { const look = () => app.lookTrail(); ui.tell({ key: 'trail', kind: 'word', sound: 'word', face: e.face, who: e.name || null, text: e.text, gain: e.end ? `${e.gain}. New: ${C.FINDS[e.id][1]}` : `Tomorrow: ${C.TRAILS[e.id].next[e.step]}`, life: 20, act: e.end ? ['Show me', () => ui.showFind(e.id)] : ['Look', look], go: e.end ? () => ui.showFind(e.id) : look }, 2, () => e.end || sim.s.trail?.id === e.id); });
+  // The skipper only points to it: the story is told out there, when the player presses what the mark stands over.
+  on('trail', e => {
+    const look = () => app.lookTrail(); if (!e.end) ui.untold = { key: `${e.id} ${e.step + 1}`, who: e.face, name: e.name || null };
+    ui.tell({ key: 'trail', kind: 'word', sound: 'word', face: e.face, who: e.name || null, ...(e.end ? { text: e.text, gain: `${e.gain}. New: ${C.FINDS[e.id][1]}` } : { text: 'There is something out there that you should see yourself.', gain: C.TRAILS[e.id].title }), life: 20, act: e.end ? ['Show me', () => ui.showFind(e.id)] : ['Look', look], go: e.end ? () => ui.showFind(e.id) : look }, 2, () => e.end || sim.s.trail?.id === e.id);
+  });
+  // Boats on Repeat find no good trip any more: what they do for the rest of the day is one press.
+  on('dry', e => {
+    const L = () => sim.dryBoats(e.route), n = L().length, b = sim.boat(e.boat), say = how => () => sim.answerDry(e.route, how), other = L().some(b => sim.dryTrip(b, 'other')), half = L().some(b => sim.dryTrip(b, 'half'));
+    ui.tell({ key: `dry-${e.route}`, kind: 'info', icon: 'repeat', sound: 'alert', who: `${sim.sea(e.route).place}: no trip at full pay left today`, text: n > 1 ? `${n} boats on Repeat wait. What shall they do?` : `${b.name} is on Repeat and waits. What shall she do?`, life: 26,
+      acts: [other && ['Another trip', say('other')], half && ['Half pay', say('half')], ['Wait for 06:00', say('wait')]].filter(Boolean), go: () => ui.openDrawer('fleet') }, 1, () => sim.dryAsks().includes(e.route));
+  });
   on('evening', e => ui.tell({ key: 'evening', kind: 'info', icon: 'night', who: 'Evening', text: `${e.best ? `${e.best} ` : ''}Tomorrow: ${e.next}`, life: 14, go: () => ui.openToday() }, 1, () => sim.s.now % 1440 >= 1200));
   on('call', e => { const Q = C.CALLS[e.route], see = () => ui.openDrawer('town'); ui.tell({ key: 'call', kind: 'word', sound: 'word', face: e.who, who: sim.faceName(e.who), text: Q.text, life: 20, act: ['See the request', see], go: see }, 2, () => sim.s.call?.route === e.route); });
   on('rival', e => {
     const n = ui.heard(e.text); if (['won', 'gone', 'deal'].includes(e.kind)) { const go = () => ui.build('projects'); if (n) n.go = go; else ui.tell({ kind: 'good', text: e.text, go }, 1); return; }          // the rules may have said it already
-    if (n) Object.assign(n, { key: e.kind === 'flag' ? 'flag' : undefined, go: () => ui.showRival(), act: e.kind === 'flag' ? ['Look at her', () => ui.showRival()] : undefined, left: 20, life: 20 });
+    if (n) Object.assign(n, { ok: e.kind === 'flag' ? coming : undefined, key: e.kind === 'flag' ? 'flag' : undefined, go: () => ui.showRival(), act: e.kind === 'flag' ? ['Look at her', () => ui.showRival()] : undefined, left: 20, life: 20 });
   });
 
   /* ---------- things to see, and cards ---------- */

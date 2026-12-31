@@ -17,6 +17,7 @@ const PLACE = { bay: 'in Harbor Bay', isle: 'at Lighthouse Isle', shoal: 'on the
 const FLAGGED = ['bay', 'isle', 'shoal', 'deep', 'cove', 'gull'];       // the places Vivian may want
 const BUSY_WHY = { turn: 'She is being prepared for the next trip.', fuel: 'She is refuelling.', repair: 'She is in repair.', refit: 'She is being refitted.' };
 const HELD = { storm: 'Waiting for the storm to pass', night: 'Waiting for morning, 06:00', empty: 'Waiting for new good trips', black: 'Waiting until Vivian leaves', guard: 'Stands guard at noon', room: 'Leaves room there for your guard', rest: 'Does not sail there, for Tomas' };
+const DRY = ['ask', 'other', 'half', 'wait'];                 // what a boat on Repeat does when the good trips of her place are used up: you are asked, another good trip, half pay, or she waits
 const RESCUE = ['ask', 'tow', 'limp'];                     // what happens when a boat breaks down: a card, a tug, or home at half speed
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const round10 = v => Math.round(v / 10) * 10;
@@ -59,7 +60,7 @@ export class Sim {
       sea: Object.fromEntries(Object.keys(D.ROUTES).map(r => [r, Math.round(D.ROUTES[r].grow * 1.5)])), black: {},                 // good trips waiting, places where Vivian sits and until when
       asks: [], picks: 0, tomas: false, door: null, flag: null,
       fish: { price: D.FISH.base, stock: 0, sellAbove: D.FISH.base },
-      contracts: { offers: [], active: [], done: 0, failed: 0, row: 0 }, records: { trip: 0, day: 0, row: 0, from: 3 }, cards: [], rescue: 'ask', call: null, lastCall: 0, crew: [], rival: null, busy: null, wish: null, week: [noWeek()],
+      contracts: { offers: [], active: [], done: 0, failed: 0, row: 0 }, records: { trip: 0, day: 0, row: 0, from: 3 }, cards: [], rescue: 'ask', dry: { rule: 'ask', day: 0, how: {} }, call: null, lastCall: 0, crew: [], rival: null, busy: null, wish: null, week: [noWeek()],
       invest: { gull: null, verran: null }, finale: { stage: 0, left: 0, contracts: 0 }, mods: [],
       tally: {},                                           // income per route, today first, at most 5 days (Vivian reads it)
       marks: [noMarks(), noMarks()],                       // the best and the worst thing of today and of yesterday
@@ -806,7 +807,7 @@ export class Sim {
   _serviceEnds(now) {
     for (const k of Object.keys(D.SERVICE.needs)) {
       const u = this.s.service[k]; if (u === null) continue; const T = C.SERVICES[k];
-      if (now >= u) { this.s.service[k] = null; this.say(`${T.label}: it has run out. ${T.over}`, 'bad'); } else if (u - now <= DAY && u - now > DAY - HOUR) this.say(`${T.label}: it runs out tomorrow. You can renew it under Contracts.`, 'info');
+      if (now >= u) { this.s.service[k] = null; this.say(`${T.label}: it has run out. ${T.over}`, 'bad', { page: 'service' }); } else if (u - now <= DAY && u - now > DAY - HOUR) this.say(`${T.label}: it runs out tomorrow. You can renew it under Contracts.`, 'info', { page: 'service' });
     }
   }
   _auto(b) {
@@ -815,7 +816,38 @@ export class Sim {
     const list = this._orderRoutes(b), route = list.find(r => !this._whyWait(b, r) && (fuel || b.fuel >= this._fuelUse(b, r))), tank = D.tankOf(b);
     if (fuel && (route ? b.fuel < this._fuelUse(b, route) : b.fuel < tank * 0.6) && !this.whyNotRefuel(b.id)) { this._startFuel(b); return; }   // a wait is used to fill up
     if (route && !this.short(b, route) && !this.whyNotSend(b.id, route)) this.startTrip(b, route);       // nobody leaves by herself without enough fuel
+    if (!route) this._dryDay(b);
   }
+  /* The good trips of her place are used up. The first boat that finds it so asks what to do there today, and the others follow the answer. */
+  // The place she waits for, or '' when something else keeps her or nothing does.
+  dryFor(b) { if (b.mine || b.trip || b.then || !this._idle(b) || !this._onDuty(b)) return ''; const L = this._orderRoutes(b); return L.every(r => this._whyWait(b, r) === 'empty') ? L[0] : ''; }
+  dryBoats(route) { return this.s.boats.filter(b => this.dryFor(b) === route); }
+  _dryHow(route) { const X = this.s.dry, d = Math.floor((this.s.now - 6 * HOUR) / DAY); return X.rule !== 'ask' ? X.rule : X.day === d ? X.how[route] || '' : ''; }
+  // Where she sails instead, or '': another of her trips at full pay, or the same one for half, as long as it brings something.
+  dryTrip(b, how) {
+    if (how === 'other') return this.openTrips(b).find(r => !this.resting(r)) || ''; const r = this.dryFor(b);
+    return how === 'half' && r && !this.whyNotPrepare(b.id, r) && !(!this._immune(b) && this._stormFor(b, r, HOUR)?.sure) && this.quote(b.id, r).net[0] + this.quote(b.id, r).net[1] > 0 ? r : '';
+  }
+  _dryDay(b) {
+    const r = this.dryFor(b); if (!r) return; const X = this.s.dry, how = this._dryHow(r);
+    if (!how) {
+      if (this.nextMorning() - this.s.now < 3 * HOUR || !this.dryTrip(b, 'other') && !this.dryTrip(b, 'half')) return;
+      const d = Math.floor((this.s.now - 6 * HOUR) / DAY); if (X.day !== d) { X.day = d; X.how = {}; } X.how[r] = 'ask'; this.emit('dry', { route: r, boat: b.id }); return;
+    }
+    const to = how === 'other' || how === 'half' ? this.dryTrip(b, how) : ''; if (!to) return;
+    if (this.short(b, to) || b.fuel < this._fuelUse(b, to)) { if (this.serviceOn('fuel') && !this.whyNotRefuel(b.id)) this._startFuel(b); return; }
+    if (!this.whyNotSend(b.id, to)) this.startTrip(b, to);
+  }
+  // The places where boats wait for an answer.
+  dryAsks() { return this.s.dry.rule !== 'ask' ? [] : Object.keys(D.ROUTES).filter(r => this._dryHow(r) === 'ask' && this.dryBoats(r).length > 0); }
+  whyNotAnswerDry(route, how) { return !has(D.ROUTES, route) || this._dryHow(route) !== 'ask' ? 'Nobody waits for an answer there.' : how !== 'ask' && DRY.includes(how) ? '' : 'Choose another trip, half pay, or wait.'; }
+  // Those who wait now are made ready as if you had pressed the button yourself; the others of today go by themselves.
+  answerDry(route, how) {
+    if (this.whyNotAnswerDry(route, how)) return false; const L = this.dryBoats(route); this.s.dry.how[route] = how;
+    for (const b of L) { const to = this.dryTrip(b, how); if (to) this.prepare(b.id, to); } return this._done();
+  }
+  whyNotSetDry(rule) { return DRY.includes(rule) ? '' : 'Choose ask, another trip, half pay or wait.'; }
+  setDry(rule) { if (this.whyNotSetDry(rule)) return false; this.s.dry.rule = rule; return this._done(); }
   // A service contract looks after every boat with a skipper that lies at the dock, whether she repeats her trips or not.
   _tend(b) {
     if (b.mine || this.s.hands || !this._idle(b)) return; const spare = this._guards(b) ? this._guardStart(b) - this.s.now : Infinity;
@@ -1283,7 +1315,7 @@ export class Sim {
   faceName(face) { return face.startsWith('k:') ? face.slice(2) : C.CAST[face]?.name || ''; }
   // Who speaks on a card: a name from the cast, 'k:' and the name of a skipper, or null.
   cardFace(card) { return card.key === 'tale' ? card.ctx.who : card.key === 'moment' ? (b => b ? `k:${b.skipper.name}` : null)(this.boat(card.ctx.boat)) : null; }
-  _taunt(kind) { const s = this.s; if (s.people.vivian?.picks.length && s.rival && !s.rival.gone && this.rand() < 0.7) this.emit('word', { face: 'vivian', name: C.CAST.vivian.name, text: this.pickOne(C.TAUNTS[kind]) }); }
+  _taunt(kind) { const s = this.s; if (s.people.vivian?.picks.length && s.rival && !s.rival.gone && this.rand() < 0.7) this.emit('word', { face: 'vivian', name: C.CAST.vivian.name, text: this.pickOne(C.TAUNTS[kind]), about: kind }); }
   show(kind) { const s = this.s, q = C.SIGHTS[kind]; s.lastSight = s.now; s.sight = { kind, from: s.now, until: s.now + q.minutes, seen: false }; this._log(q.text); this.emit('sight', { kind }); }
   showTonight() { const s = this.s, at = Math.floor(s.now / DAY) * DAY + 21 * HOUR + 10; s.show = at > s.now ? at : at + DAY; }
   whyNotLook() { return this.s.sight ? '' : 'It is gone.'; }
@@ -1897,7 +1929,7 @@ const STATE = obj({
   boats: arr(BOAT, 26), visitors: arr(VISITOR, 26), docks: arr(key(D.DOCKS), 8, 1), dockWork: map(key(D.DOCKS), obj({ left: range(-1, 1e4), total: range(1, 1e4) })), closed: arr(key(D.DOCKS), 7),
   sea: v => byRoute(irange(0, 1e4))(v) && Object.keys(D.ROUTES).every(r => has(v, r)), black: byRoute(num), asks: arr(ASK, 12), picks: irange(0, 12), tomas: bool, door: nul(ASK), flag: nul(FLAG), marks: arr(MARKS, 2, 2),
   plots: arr(nul(PLOT), PLOTS.length, PLOTS.length), weather: arr(BLOCK, 60, 1), fish: obj({ price: range(1, 1000), stock: range(0, 1e6), sellAbove: range(0, 1000) }),
-  contracts: obj({ offers: arr(CONTRACT, 12), active: arr(CONTRACT, 12), done: irange(0, 1e9), failed: irange(0, 1e9), row: irange(0, 1e9) }), records: obj({ trip: range(0, 1e12), day: range(0, 1e12), row: irange(0, 1e9), from: irange(0, 1e6) }), cards: arr(CARD, 60), rescue: one(...RESCUE), call: nul(obj({ route: key(C.CALLS), until: num })), lastCall: num, crew: arr(SKIPPER, 3),
+  contracts: obj({ offers: arr(CONTRACT, 12), active: arr(CONTRACT, 12), done: irange(0, 1e9), failed: irange(0, 1e9), row: irange(0, 1e9) }), records: obj({ trip: range(0, 1e12), day: range(0, 1e12), row: irange(0, 1e9), from: irange(0, 1e6) }), cards: arr(CARD, 60), rescue: one(...RESCUE), dry: obj({ rule: one(...DRY), day: irange(0, 1e6), how: map(key(D.ROUTES), one(...DRY)) }), call: nul(obj({ route: key(C.CALLS), until: num })), lastCall: num, crew: arr(SKIPPER, 3),
   busy: nul(obj({ route: key(D.ROUTES), from: num, to: num })), wish: nul(obj({ list: arr(obj({ kind: key(C.TOWN), need: irange(1, 1e6), last: nul(irange(0, 1e6)) }), 3), pick: nul(key(C.TOWN)), have: range(0, 1e6), until: num, done: bool, place: nul(key(D.ROUTES)), cash: num, broke: bool })), week: arr(obj({ fish: range(0, 1e6), tours: irange(0, 1e6), salvage: irange(0, 1e6), happy: irange(0, 1e6) }), 8, 1), rival: nul(obj({ strength: range(0, 100), next: num, gone: bool, deals: irange(0, 1000), glut: num })), invest: obj({ gull: nul(one('resort', 'fishery')), verran: nul(one('freight', 'cruise')) }), finale: obj({ stage: irange(0, 4), left: range(0, 1e4), contracts: irange(0, 1e9) }),
   mods: arr(obj({ key: one('fuelprice', 'pay', 'guest', 'perk', 'thanks', 'sea'), route: nul(key(D.ROUTES)), value: range(0, 100), until: nul(num), uses: nul(irange(0, 1000)) }), 60), tally: byRoute(arr(num, 5, 1)),
   ledger: obj({ today: LEDGER, days: arr(LEDGER, 7) }), stats: obj({ trips: irange(0, 1e9), lots: range(0, 1e12), visitors: irange(0, 1e9), happy: irange(0, 1e9), big: irange(0, 1e9), turned: irange(0, 1e9), deals: irange(0, 1e9), incidents: irange(0, 1e9), contracts: irange(0, 1e9) }), guide: obj({ step: irange(0, 9), off: bool, fuel: bool, repair: bool, again: bool }), service: obj({ fuel: nul(num), repair: nul(num), sea: nul(num) }),
@@ -1949,7 +1981,7 @@ function older(s) {
   }
   for (const k of [...s.boats.map(b => b.skipper), ...s.crew]) k.flaw ??= null;
   for (const k of [...s.boats.map(b => b.skipper), ...s.crew]) if (C.CLASH[k.trait]?.includes(k.flaw)) k.flaw = ['slow', 'dear'][(+k.id.slice(1) || 0) % 2];   // sides that turned out to contradict each other
-  s.rescue ??= 'ask'; s.call ??= null; s.lastCall ??= 0; if (!s.people) for (const m of s.mods) if (m.key === 'pay') m.until ??= s.now + 2 * DAY;
+  s.rescue ??= 'ask'; s.dry ??= { rule: 'ask', day: 0, how: {} }; s.call ??= null; s.lastCall ??= 0; if (!s.people) for (const m of s.mods) if (m.key === 'pay') m.until ??= s.now + 2 * DAY;
   s.people ??= {}; for (const p of Object.values(s.people)) p.later ??= false; s.album ??= {}; s.sets ??= []; s.told ??= {}; s.sight ??= null; s.show ??= null; s.lastTale ??= 0; s.lastSight ??= 0; s.lastRare ??= 0; s.trail ??= null; s.trails ??= {}; s.lastTrail ??= s.now - 18 * HOUR;
   for (const b of s.boats) { if (b.trip) b.trip.bonus ??= 1; b.mine ??= false; b.big ??= false; b.then ??= null; } s.hands ??= null; s.past ??= null;
   if (!s.sea) toGoodTrips(s); delete s.strip; for (const v of s.visitors) v.wish ??= null; for (const a of [...s.asks, s.door, s.flag?.door]) if (a) a.left ??= 1;

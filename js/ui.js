@@ -55,6 +55,7 @@ const KEYS = [['Space', 'pause'], ['1 2 3', 'speed'], ['Y', 'Today'], ['B F C G 
 // The list of requests has a tab for each kind. A name that leads straight to one of them can be opened like a drawer.
 const ASKS = [['clients', 'Clients'], ['guests', 'Guests'], ['services', 'Services'], ['town', 'Town'], ['log', 'Log']], ASK_TAB = { contracts: 'clients', clients: 'clients', guests: 'guests', services: 'services', town: 'town' };
 const FINGERS = [['One finger', 'moves the view'], ['Two fingers', 'zoom and turn the view'], ['Two fingers up or down', 'tilt the view'], ['A tap', 'chooses a boat, a berth or a building; water, people and the church answer'], ['Two taps', 'go there'], ['A long press on a place', 'sends the chosen boat there'], ['One finger, when you follow a boat', 'looks around her']];
+const DRY = { ask: ['Ask me', 'A message asks what the boats there do for the rest of the day.'], other: ['Another trip', 'They sail another trip at full pay, if they can.'], half: ['Half pay', 'They go on for half the pay.'], wait: ['Wait', 'They wait for 06:00.'] };
 const RESCUE = { ask: ['Ask me', 'A card stops the clock and asks what to do.'], tow: ['Send a tug', 'Your own tug goes when one is free, otherwise a hired one.'], limp: ['Limp home', 'She comes home at half speed and earns less.'] };
 // Four buttons for what is used all the time. The other pages are in the menu at the top; money, stars and weather also open theirs.
 const NAV = [['build', 'Build', 'B'], ['fleet', 'Fleet', 'F'], ['contracts', 'Contracts', 'C'], ['map', 'Map', 'M']], MENU = [['today', 'Today', 'Y'], ['locals', 'Locals', 'L'], ['money', 'Money', 'N'], ['note', 'Write a note', ''], ['settings', 'Settings', '']];
@@ -313,10 +314,10 @@ export class UI {
     const free = this.free(), told = this.teller.next(dt, free, !this.reading()); if (told) { if (told.card) this.deal(told.card); else this.notice(told); }
     if (!free || this.teller.wait.length) this.calm = Math.min(this.calm, 8); else if ((this.calm += dt) >= (app.following || app.riding ? 26 : HUSH)) this.quietMoment();
     if (this.small && this.openAlert && (this.openFor += dt) > CARD_OPEN && this.openFor < Infinity) { this.openAlert = ''; this.openFor = 0; this.dirty = true; }       // a card nobody answers folds into one line, and the harbor is in sight again
-    if (this.notices.length && !this.dialogs.length && !this.alertHover()) { let gone = false; for (const n of this.notices) if (!(n.intro && (n.hid || this.small && this.drawer)) && (n.left -= dt) <= 0) gone = true; if (gone) { this.notices = this.notices.filter(n => n.left > 0); this.dirty = true; } }
+    if (this.notices.length && !this.dialogs.length && !this.alertHover()) { let gone = false; for (const n of this.notices) if (n.ok && !n.ok()) { n.left = 0; gone = true; } else if (!(n.hid || this.small && this.drawer && (n.intro || n.face || n.act || n.acts || n.kind === 'bad')) && (n.left -= dt) <= 0) gone = true; if (gone) { this.notices = this.notices.filter(n => n.left > 0); this.dirty = true; } }
     const changed = this.seen !== this.sim.version || this.sim.speed > 0 || this.notices.length > 0;
     if (this.dirty || (this.clock >= 0.2 && changed) || this.clock >= 1) { this.clock = 0; this.seen = this.sim.version; this.dirty = false; this.render(); }
-    this.rest(dt); this.moveTags(dt); this.till.frame(dt); this.lead.frame(dt); this.turn.frame(dt);
+    this.rest(dt); this.moveTags(dt); this.moveSpot(); this.till.frame(dt); this.lead.frame(dt); this.turn.frame(dt);
   }
   // On a phone what is only looked at now and then goes away while the harbor is left alone, and comes back with the next touch or when it has changed: the stars, the way to the next stage and the button for the view.
   rest(dt) {
@@ -457,6 +458,17 @@ export class UI {
     const { app, sim } = this, c = sim.s.cards.find(c => c.id === id), lines = c ? C.linesOf(sim, c) : []; if (!lines.length || this.tale) return;
     lines.at(-1).ask = id; this.tale = { id, who: c.ctx.who, title: c.title, lines, at: 0, told: false }; this.closeDrawer(false); app.select(null); app.hold(); this.held = null; this.dirty = true;
   }
+  // What a skipper has pointed to: a mark stands over it, and a press on either tells the story there.
+  tellTrail() {
+    const { app, sim } = this, T = sim.s.trail; if (!T || this.tale) return; const X = C.TRAILS[T.id], k = T.step - 1, U = this.untold?.key === `${T.id} ${T.step}` ? this.untold : null; this.spotTold = `${T.id} ${T.step}`; this.closeDrawer(false); app.select(null);
+    this.tale = { id: null, who: U?.who || null, title: X.title, lines: [], at: 0, told: true }; this.queue.push({ who: U?.who || null, name: U?.name || X.title, text: X.tell[k], gain: `${T.from > sim.s.now ? 'Tomorrow' : 'It goes on like this'}: ${X.next[k]}` }); app.hold(); this.held = null; this.dirty = true; app.play('word');
+  }
+  moveSpot() {
+    const { app, sim } = this, el = this.$spot, T = sim.s.trail, P = T && app.playing && !app.photo && !app.placement && !this.scene() && !this.dialogs.length && !(this.small && this.drawer) && app.world.trailPoint?.(), C = app.camera.position, d = P ? Math.hypot(P.x - C.x, P.y - C.y, P.z - C.z) : 1e9, on = d < 150 && this.project({ x: P.x, y: P.y, z: P.z, top: 0 }, 0);
+    this.spot = null; if (el.hidden === on) el.hidden = !on; if (!on) return; const x = this.sx, y = this.sy; this.spot = { x, y, r: clamp(1400 / d, 24, 60) }; const up = this.project({ x: P.x, y: P.y, z: P.z, top: 0 }, 1.4) ? this.sy : y - 20, cls = this.spotTold === `${T.id} ${T.step}` ? 'told' : ''; if (el.className !== cls) el.className = cls;
+    el.style.transform = `translate(${x.toFixed(1)}px,${Math.min(up, y - 14).toFixed(1)}px) translate(-50%,-100%)`;
+  }
+  atSpot(x, y) { const S = this.spot; return !!S && Math.hypot(x - S.x, y - S.y) < S.r; }
   putOff(id, days) { const c = this.sim.s.cards.find(c => c.id === id); if (!c || !this.sim.postpone(id, days)) return; if (this.tale) this.hush(); this.app.play('click'); this.toast(`${this.sim.faceName(c.ctx.who)} comes back ${days === 1 ? 'tomorrow' : `in ${days} days`}.`); this.held = null; this.dirty = true; }
   hush() { if (!this.tale) return; this.tale = null; this.queue.length = 0; this.app.unhold(); this.held = null; this.dirty = true; }
   sceneNext(i = 0) {
@@ -600,7 +612,7 @@ export class UI {
     const go = n.go || (n.at && this.toSel(n.at) ? () => this.goAt(n.at) : null), I = { good: 'good', bad: 'warn', tip: 'info' }[n.kind] || 'info';
     return h('article', { class: `alert note ${n.kind || 'info'}`, key: n.id },
       h('button', { class: 'a-head', onclick: () => { this.drop(n); go?.(); } }, n.face ? portrait(n.face) : n.art ? h('i', { class: 'art', art: n.art }) : icon(n.icon || I), h('span', { class: 'n-text' }, n.who && h('b', null, n.who), n.face ? `\u201c${n.text}\u201d` : n.text, n.gain && h('small', { class: 'gain' }, n.gain))),
-      this.btn('', () => this.drop(n), { icon: 'close', cls: 'n-x', key: 'x', label: 'Close this message' }), n.act ? this.btn(n.act[0], () => { this.drop(n); n.act[1](); }, { cls: 'n-act' }) : null);
+      this.btn('', () => this.drop(n), { icon: 'close', cls: 'n-x', key: 'x', label: 'Close this message' }), n.acts ? h('div', { class: 'n-acts', key: 'acts' }, n.acts.map(([t, fn]) => this.btn(t, () => { this.drop(n); fn(); }, { key: t }))) : n.act ? this.btn(n.act[0], () => { this.drop(n); n.act[1](); }, { cls: 'n-act' }) : null);
   }
   drop(n) { this.notices = this.notices.filter(q => q !== n); this.dirty = true; }
 
@@ -927,6 +939,7 @@ export class UI {
     const empty = this.filter === 'all' ? sim.berths().filter(b => b.open && !b.boat) : [];
     const can = bulk.filter(([, , w]) => !w), sea = s.boats.filter(b => b.nav.st !== 'berth').length, meter = (key, t, v, low, text = `${Math.round(v * 100)}%`) => h('div', { class: `b-m${low ? ' low' : ''}`, key }, h('span', null, t), h('b', null, text), h('i', { class: 'track' }, h('i', { style: `width:${clamp(v * 100, 0, 100).toFixed(0)}%` })));
     return [h('div', { class: 'bulk', key: 'bulk' }, h('p', null, `${many(s.boats.length, 'boat')}, ${sea} at sea.`), can.map(([t, c, , fn]) => this.btn(`${t}${c ? ` ${usd(c)}` : ''}`, fn, { key: t, cls: 'small' }))),
+      sim.dryAsks().map(r => { const L = sim.dryBoats(r), can = [['other', 'Another trip'], ['half', 'Half pay']].filter(([k]) => L.some(b => sim.dryTrip(b, k))); return h('div', { class: 'card dry', key: `dry-${r}` }, h('b', null, `${sim.sea(r).place}: no trip at full pay left today`), h('p', null, L.map(b => b.name).join(', ')), h('div', { class: 'n-acts' }, [...can, ['wait', 'Wait for 06:00']].map(([k, t]) => this.btn(t, () => { if (sim.answerDry(r, k)) this.app.play('click'); }, { key: k })))); }),
       h('div', { class: 'boats', key: 'boats' }, list.map(b => {
         const T = D.BOATS[b.type], st = sim.status(b.id), held = sim.held(b), G = sim.gauge(b), able = T.routes.filter(r => D.ROUTES[r].tier <= s.tier), wait = this.waitText(b);
         // What can be done with her now. A button that could not be pressed is left out, except for trips, which say why.
@@ -943,6 +956,7 @@ export class UI {
       })),
       !list.length && h('p', { key: 'none' }, s.boats.length ? 'No boats here right now.' : 'You have no boats. Buy one under Build.'),
       empty.length > 0 && h('h3', { key: 'h' }, 'Other berths'), empty.length > 0 && h('div', { class: 'berths', key: 'berths' }, empty.map(q => { const v = q.visitor && sim.visitor(q.visitor); return this.btn([h('b', null, v ? v.name : 'Free now'), h('span', null, place(q.id)), v && h('small', null, v.nav.st === 'berth' ? v.gift ? C.giftText(v.gift) : 'Guest' : 'Guest, on the way')], () => app.visit(v ? { kind: 'visitor', id: v.id } : { kind: 'berth', id: q.id }), { key: q.id, cls: v ? 'b-guest' : 'b-free' }); })),
+      sim.mayRepeat() && h('div', { class: 'field b-rescue', key: 'dry' }, h('span', null, 'On Repeat, when full pay is used up'), this.switcher('On Repeat, when full pay is used up', Object.entries(DRY).map(([k, o]) => [k, o[0]]), s.dry.rule, k => sim.setDry(k), { titles: Object.fromEntries(Object.entries(DRY).map(([k, o]) => [k, o[1]])) })),
       h('div', { class: 'field b-rescue', key: 'rescue' }, h('span', null, 'After a breakdown'), this.switcher('After a breakdown', Object.entries(RESCUE).map(([k, o]) => [k, o[0]]), s.rescue, k => sim.setRescue(k), { titles: Object.fromEntries(Object.entries(RESCUE).map(([k, o]) => [k, o[1]])) }))];
   }
   // The trip a boat repeats by herself. A press opens the list of her trips inside her card.
@@ -1386,6 +1400,7 @@ export class UI {
   makeTags() {
     const box = $('tags'); this.tags = [];
     for (let i = 0; i < MAX_TAGS; i++) { const el = document.createElement('div'); el.hidden = true; el.append('', document.createElement('em')); box.append(el); this.tags.push({ el, id: null, text: '', sum: '', cls: '', on: false }); }
+    this.$spot = document.createElement('button'); this.$spot.id = 'spot'; this.$spot.hidden = true; this.$spot.type = 'button'; this.$spot.innerHTML = '<i>?</i>'; this.$spot.setAttribute('aria-label', tr('Hear what they have found')); this.$spot.onclick = () => this.tellTrail(); box.after(this.$spot);
     this.$talk = document.createElement('div'); this.$talk.className = 'talk'; this.$talk.hidden = true; box.append(this.$talk);
     for (let i = 0; i < FLOATS; i++) { const el = document.createElement('div'); el.className = 'float'; el.hidden = true; box.append(el); this.floats.push({ el, id: null, t: 0 }); }
   }

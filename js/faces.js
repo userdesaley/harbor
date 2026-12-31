@@ -7,9 +7,18 @@ const SKIPPERS = new Set(['Ada Finch', 'Tom Harrow', 'Mira Vane', 'Jonas Pike', 
   'Amos Teal', 'Yara Haddad', 'Finn Corrie', 'Dora Kemp', 'Luca Moretti', 'Wren Abbott', 'Isak Dahl', 'Maeve Doyle', 'Silas Rook', 'Tilda Frost', 'Ravi Menon', 'Bess Tolliver', 'Kai Nakoa', 'Olive Strand', 'Gil Fairway']);
 const file = who => who.startsWith('k:') ? SKIPPERS.has(who.slice(2)) ? who.slice(2).toLowerCase().replace(' ', '-') : 'hidden' : PEOPLE.has(who) ? who : 'hidden';
 // who: a name from the cast, 'k:' and a skipper's name, or '?' for somebody not met yet.
-export const face = who => `<img src="faces/${file(who)}.webp" alt="" decoding="async" draggable="false">`;
+// Once a picture is in memory it is there in the same moment as the message; before that it comes from its file.
+const kept = new Map();
+export const face = who => { const f = file(who); return `<img src="${kept.get(f) || `faces/${f}.webp`}" alt="" decoding="${kept.has(f) ? 'sync' : 'async'}" draggable="false">`; };
 // Fetched while nobody waits for them, so that a friend does not appear without a face.
-export const fetchFaces = () => { for (const who of PEOPLE) new Image().src = `faces/${who}.webp`; };
+let fetched = false;
+export const fetchFaces = async () => {
+  if (fetched) return; fetched = true;
+  for (const f of [...PEOPLE, 'hidden', ...[...SKIPPERS].map(n => file(`k:${n}`))]) try {
+    const r = await fetch(`faces/${f}.webp`); if (!r.ok) continue; const b = await r.blob(), url = await new Promise((ok, no) => { const R = new FileReader(); R.onload = () => ok(R.result); R.onerror = no; R.readAsDataURL(b); });
+    if (/^data:image\/webp;base64,[\w+/=]+$/.test(url)) kept.set(f, url);
+  } catch { /* the file is used */ }
+};
 
 /* ---------- pictures for the collection, 48 x 48 ---------- */
 const ART = {
