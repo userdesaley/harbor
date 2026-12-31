@@ -42,21 +42,21 @@ if (process.argv[1]?.endsWith('begin.mjs')) {
   const S1 = Math.PI, E1 = Math.PI / 2, sail = berthPose('s1.2', 'sailboat'), guest = { ...sail, len: 11, beam: 3.4 };
   if (at(-3.6, 45, S1, 5)) fail('a boat 15 cm beside the pier loses a heart'); if (at(-6.2, 31, S1, 4)) fail('a pier that is not there costs a heart'); if (at(-10, 27.5, E1, 3)) fail('a gentle touch at the own berth costs a heart');
   if (at(sail.x - 8, 41, S1, 5, false, [guest])) fail('a boat 1 m beside a guest loses a heart'); if (!at(-9, 45, E1, 5.5)) fail('a hard hit costs no heart'); if (!at(sail.x, 46, S1, 5.5, false, [guest])) fail('hitting a guest costs no heart');
-  for (let seed = 1; seed <= 24; seed++) {
+  for (let seed = 1; seed <= 30; seed++) {
     const store = { m: {}, getItem(k) { return this.m[k] ?? null; }, setItem(k, v) { this.m[k] = v; } }, sim = new Sim({ storage: store }), log = []; sim.newGame(['relaxed', 'standard'][seed % 2], seed, true); if (!sim.s.hands) { sim.newGame('standard', seed, true); }
     let guard = 0, lates = 0; const seen = []; sim.on('step', e => log.push(`${e.id}@${sim.day()}`)); sim.on('scene', e => { if (e.id === 'late') lates++; });
     const talk = () => { while (sim.sceneLine()) { const L = sim.sceneLine(), o = L.options ? Math.floor(seed / 2) % L.options.length : 0; if (sim.next(o) === false) return fail('scene stuck'); check(); } };
     const check = () => { const t = sim.exportText(), o = new Sim({ storage: null }), why = o.importText(t); if (why) fail(`seed ${seed} step ${sim.s.hands?.step}: save refused`); };
     talk();
-    while (sim.s.hands && guard++ < 400) {
+    while (sim.s.hands && guard++ < 900) {
       const H = sim.s.hands, st = B.STEPS[H.step]; if (H.scene) { talk(); continue; } check();
       if (sim.sail('nothing') || sim.whyNotBuyBoat('motorboat') === '' ) fail('something allowed too early');
-      if (st.do && !sim.whyNotWork()) { sim.work(); continue; }
-      if (B.night(sim)) { if (!sim.sleep()) fail('cannot sleep'); continue; }
-      const care = sim.s.boats[0].id, L = B.lesson(sim); if (L && !seen.includes(L)) seen.push(L); if (H.step === 3 && !H.fueled && !sim.whyNotSail('tour')) fail('sails without the first fuel');
-      if ((L === 'fuel' || sim.s.boats[0].fuel < 40) && !sim.whyNotRefuel(care)) { sim.refuel(care); continue; } if (L === 'repair' && !sim.whyNotRepair(care)) { sim.repair(care); continue; }
-      const jobs = ['mia', 'isle', 'fish', 'tour'].filter(j => !sim.whyNotSail(j)); 
-      if (jobs.length) { if (seed % 3 === 0 && guard % 2) { sim.advance(120); continue; } sim.sail(jobs[guard % jobs.length]); sim.advance(200); sim.land({ hearts: guard % 4, towed: seed % 5 === 0 && guard % 5 === 0 }); } else sim.advance(30);
+      // One kind of thing at a time: what open() names works, and everything else is refused.
+      const id = sim.s.boats[0].id, now = B.open(sim), L = B.lesson(sim), can = { fuel: !sim.whyNotRefuel(id), repair: !sim.whyNotRepair(id), do: !sim.whyNotWork(), sleep: !sim.whyNotSleep(), trip: Object.keys(B.JOBS).some(j => !sim.whyNotSail(j)) };
+      for (const k in can) if (can[k] !== (k === now)) fail(`seed ${seed} step ${H.step}: ${k} is ${can[k] ? 'open' : 'closed'} while the story asks for ${now || 'patience'}`); if (L && !seen.includes(L)) seen.push(L);
+      if (H.step === 4 && (now === 'sleep' || now === 'trip' || sim.s.money < 150)) fail(`seed ${seed}: the lamp has to wait, ${sim.s.money}`);
+      if (now === 'do') sim.work(); else if (now === 'fuel') sim.refuel(id); else if (now === 'repair') sim.repair(id); else if (now === 'sleep') sim.sleep();
+      else if (now === 'trip') { const jobs = ['mia', 'isle', 'fish', 'tour'].filter(j => !sim.whyNotSail(j)); if (seed % 3 === 0 && guard % 2) { sim.advance(120); continue; } sim.sail(jobs[guard % jobs.length]); sim.advance(200); sim.land({ hearts: guard % 4, towed: seed % 5 === 0 && guard % 5 === 0 || seed > 24 }); } else sim.advance(15);
       if (sim.s.money < 0) fail('no money left');
     }
     if (sim.s.hands) { fail(`seed ${seed} never finishes, step ${sim.s.hands.step}, money ${sim.s.money | 0}, wx ${sim.wx().state}`); continue; }

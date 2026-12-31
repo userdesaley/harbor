@@ -44,6 +44,7 @@ You start with $60, an $8,000 debt, reputation 10 and the boat Sandpiper at 35% 
 
 - Trips are a bay tour, fishing (stop in a ring until the net is full) and, later, a longer lighthouse trip. There are no hearts yet: Tomas only comments on a hit, and the pay stays the same. Being towed home halves the pay.
 - After Mia's trip the tank is almost empty: you refuel (the first tank is free). After the first $300 you repair. From then on you pay for what you fill in, as far as your money goes, and repairs cost 15% of the usual price. The panel shows what the boat waits for and when she can leave.
+- The story goes one way. At every moment only one kind of thing works: refuel, repair, the job of the step, a trip, or sleep. The job of a step comes as soon as it can be paid, and then no trip and no sleep is possible before it is done. A boat below 60% is repaired, and one with too little fuel is refuelled, before she sails again. After the first $300 the repair always leaves $150, so the lamp burns the same evening. You can sleep from 20:00.
 - Only a hard hit costs a heart. Sliding along something or touching your own dock gently does not.
 - If you miss the bank's date, you get three more days.
 - After Nell is hired, the town gives you $2,500, the remaining $7,000 of debt becomes a loan of $350 a day for 20 days, and steering ends for good. Nell has filled the tank.

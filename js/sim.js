@@ -247,7 +247,7 @@ export class Sim {
   _fuelFor(berth) { return this.front('fuel', BERTH[berth].dock) ? 0 : this._fuelPrice(); }
   _fuelPrice() { return D.FUEL_PRICE * (1 - this._perk('fuel', 'discount')) * this._factor('fuelprice'); }
   _pointPrice(b) { return D.BOATS[b.type].repair * (1 - this._perk('workshop', 'discount')) * (this.s.hands ? B0.CARE.price : 1); }
-  repairCost(boatId) { const b = this.boat(boatId); return b ? Math.round((100 - b.condition) * this._pointPrice(b)) : 0; }
+  repairCost(boatId) { const b = this.boat(boatId); if (!b) return 0; const cost = Math.round((100 - b.condition) * this._pointPrice(b)), H = this.s.hands; return H && H.step === 4 && !H.mended ? Math.min(cost, Math.max(0, Math.floor(this.s.money) - B0.CARE.lamp)) : cost; }
   resale(boatId) { const b = this.boat(boatId); return b ? round10(D.BOATS[b.type].price * D.BUILDINGS.boatyard.resale * (0.4 + 0.6 * b.condition / 100)) : 0; }
   _wageOf(type, k) { return Math.round((60 + 40 * k.level) * D.BOATS[type].wage * (k.flaw === 'dear' ? 1.2 : 1)); }
   _wage(b) { return b.mine ? 0 : this._wageOf(b.type, b.skipper); }
@@ -1571,7 +1571,7 @@ export class Sim {
   readiness() {
     const s = this.s, b = s.boats[0], H = s.hands; if (!b || this.helm || b.nav.st !== 'berth' || (!H && (s.guide.off || s.guide.step >= C.GUIDE.length)) || H?.scene) return null; const k = b.busy;
     if (k) return { kind: k.kind, left: k.left, part: 1 - k.left / (k.total || 1), at: k.waiting ? null : s.now + k.left, text: k.waiting ? 'Waiting for the workshop' : k.kind === 'turn' ? (H ? 'Tomas ties her up and cleans the deck' : 'The crew gets her ready for the next trip') : k.kind === 'fuel' ? 'The hose is on. She takes fuel' : k.kind === 'repair' ? 'She is being repaired' : 'She is being refitted' };
-    const night = H ? B0.night(this) && (s.now / HOUR % 24 >= 20 || s.now / HOUR % 24 < 6) : D.BOATS[b.type].routes.every(r => D.ROUTES[r].pax) && !this._paxOpen(); if (night) return { kind: 'night', left: null, part: null, at: (Math.floor(s.now / DAY) + (s.now % DAY >= 6 * HOUR ? 1 : 0)) * DAY + 6 * HOUR, text: H ? 'It is dark. Nobody sails now' : 'Passengers sleep now' };
+    const night = H ? B0.night(this) : D.BOATS[b.type].routes.every(r => D.ROUTES[r].pax) && !this._paxOpen(); if (night) return { kind: 'night', left: null, part: null, at: (Math.floor(s.now / DAY) + (s.now % DAY >= 6 * HOUR ? 1 : 0)) * DAY + 6 * HOUR, text: H ? 'It is dark. Nobody sails now' : 'Passengers sleep now' };
     if (this.wx().state === 'storm') { const w = this.forecast().find(x => x.state === 'storm'); return { kind: 'storm', left: null, part: null, at: w ? w.to : null, text: 'She stays in port until the storm is over' }; }
     return null;
   }
@@ -1706,9 +1706,11 @@ export class Sim {
   setRescue(mode) { if (this.whyNotSetRescue(mode)) return false; this.s.rescue = mode; return this._done(); }
   _whyNoCare(b) { return b?.mine && this.s.hands ? B0.whyNotCare(this) : this._whyBusy(b); }
   _cared(kind) { this.s.guide[kind] = true; if (this.s.hands) this.s.hands[kind === 'fuel' ? 'fueled' : 'mended'] = true; }
-  whyNotRefuel(boatId) { const b = this.boat(boatId), busy = this._whyNoCare(b); if (busy) return busy; if (b.fuel >= D.tankOf(b) - 0.5) return 'Her tank is full.'; if (this.s.hands) return this.s.hands.fueled && this.refuelCost(boatId) < 1 && b.fuel >= B0.CARE.least ? this._needMoney(1) : ''; return this._whyNoCredit(this.refuelCost(boatId)); }
+  whyNotRefuel(boatId) { return this._noFuel(this.boat(boatId)) || (this.s.hands ? B0.notYet(this, 'fuel') : ''); }
+  _noFuel(b) { const boatId = b?.id, busy = this._whyNoCare(b); if (busy) return busy; if (b.fuel >= D.tankOf(b) - 0.5) return 'Her tank is full.'; if (this.s.hands) return this.s.hands.fueled && this.refuelCost(boatId) < 1 && b.fuel >= B0.CARE.least ? this._needMoney(1) : ''; return this._whyNoCredit(this.refuelCost(boatId)); }
   refuel(boatId) { if (this.whyNotRefuel(boatId)) return false; this._startFuel(this.boat(boatId)); this._cared('fuel'); return this._done(); }
-  whyNotRepair(boatId) { const b = this.boat(boatId), busy = this._whyNoCare(b); if (busy) return busy; if (b.condition >= 99.5) return 'She is in perfect condition.'; if (this.s.hands) return this._needMoney(this.repairCost(boatId)); return this._whyNoCredit(this.repairCost(boatId)); }
+  whyNotRepair(boatId) { return this._noMend(this.boat(boatId)) || (this.s.hands ? B0.notYet(this, 'repair') : ''); }
+  _noMend(b) { const boatId = b?.id, busy = this._whyNoCare(b); if (busy) return busy; if (b.condition >= 99.5) return 'She is in perfect condition.'; if (this.s.hands) return this._needMoney(this.repairCost(boatId)); return this._whyNoCredit(this.repairCost(boatId)); }
   repair(boatId) { if (this.whyNotRepair(boatId)) return false; this._startRepair(this.boat(boatId)); this._cared('repair'); return this._done(); }
   _needService(kind, below) { return this.s.boats.filter(b => this._idle(b) && (kind === 'fuel' ? b.fuel < D.tankOf(b) * below / 100 - 0.5 : b.condition < Math.min(below, 99.5))); }
   whyNotServiceAll(kind, below = 100) {
@@ -1908,7 +1910,7 @@ export class Sim {
   sail(job) { if (this.whyNotSail(job)) return false; this.helm = { job, boat: this.s.boats[0].id }; this.emit('sail', { job }); return this._done(); }
   whyNotLand() { return this.helm ? '' : 'You are not at sea.'; }
   land(result) { if (this.whyNotLand()) return false; if (this.s.hands) B0.land(this, result || {}); else this._landOwn(result || {}); return this._done(); }
-  whyNotSleep() { return !this.s.hands ? 'The harbor never sleeps now.' : this.s.hands.scene ? 'Listen first.' : this.helm ? 'Not at the wheel.' : B0.night(this) ? '' : 'It is still day.'; }
+  whyNotSleep() { return !this.s.hands ? 'The harbor never sleeps now.' : this.s.hands.scene ? 'Listen first.' : this.helm ? 'Not at the wheel.' : B0.night(this) ? B0.notYet(this, 'sleep') : 'It is still day.'; }
   sleep() {
     if (this.whyNotSleep()) return false; const s = this.s, day = Math.floor(s.now / DAY) * DAY, to = s.now % DAY < 6 * HOUR ? day + 390 : day + DAY + 390;
     while (s.now < to && !s.hands.scene) this.advance(Math.min(30, to - s.now)); return this._done();

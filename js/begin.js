@@ -6,7 +6,7 @@ const DAY = 1440, HOUR = 60;
 export const START_HANDS = { money: 60, debt: 8000, rep: 10, days: 6.5, jar: 2500, boat: 35, parts: 20 };
 const NELL = 'Nell Quayle';
 // Fuel (litres) and wear of the trips you sail yourself, what is in the tank on the first day, and how cheap and quick Tomas repairs.
-export const CARE = { tank: 45, fuel: { mia: 35, tour: 25, fish: 25, isle: 40 }, wear: { mia: 3, tour: 3, fish: 4, isle: 6 }, price: 0.15, minutes: 45, least: 40 };   // least: with too little money Tomas still fills her up to here
+export const CARE = { tank: 45, fuel: { mia: 35, tour: 25, fish: 25, isle: 40 }, wear: { mia: 3, tour: 3, fish: 4, isle: 6 }, price: 0.15, minutes: 45, least: 40, lamp: 150 };   // least: with too little money Tomas still fills her up to here; lamp: the first repair always leaves this much, so the lamp can be repaired the same evening
 
 /* who: a name from the cast, 'k:' and a skipper's name, 'bank', 'radio', or null for the narrator. key: the answer is remembered.
    A save may stand in the middle of a scene, so a scene never gets shorter. */
@@ -75,7 +75,7 @@ export const STEPS = [
   { id: 'plank', goal: 'Repair the first plank of the dock.', do: 'Nail down a plank', cost: 40 },
   { id: 'mia',   goal: 'Take Mia out to see the lighthouse. You steer.', trip: 'mia' },
   { id: 'earn',  goal: 'Earn $300 with your own trips.', earn: 300 },
-  { id: 'lamp',  goal: 'Repair the lamp, so boats can find you.', do: 'Repair the lamp', cost: 150 },
+  { id: 'lamp',  goal: 'Repair the lamp, so boats can find you.', do: 'Repair the lamp', cost: CARE.lamp },
   { id: 'dock',  goal: 'Finish the dock.', do: 'Lay the last planks', cost: 350 },
   { id: 'bank',  goal: 'Pay the bank the first $1,000.', do: 'Pay the bank', cost: 1000 },
   { id: 'hire',  goal: 'Hire Nell as the skipper of Sandpiper.', do: 'Hire Nell', cost: 300 },
@@ -129,19 +129,26 @@ export function lesson(sim) {
   const H = sim.s.hands, b = sim.s.boats[0]; if (!H) return ''; if (H.step >= 3 && !H.fueled && b.fuel < 50) return 'fuel';
   return H.step >= 4 && !H.mended && b.condition < 90 ? 'repair' : '';
 }
-// What makes sense now: 'fuel', 'repair', 'do' (the job of this step), 'sleep', 'trip', or '' while she is not ready. Only that is blue on the screen, and nothing else points the way:
-// in the days of the ruined harbor the player finds out by herself.
+// The story goes one way: at every moment one kind of thing can be done, and nothing else. 'fuel', 'repair', 'do' (the job of this step), 'sleep', 'trip', or '' while there is only waiting.
+// That one is blue on the screen, and the reasons below refuse the rest. What cannot be paid yet gives way to trips, so there is always a way on.
 export function open(sim) {
-  const H = sim.s.hands, b = sim.s.boats[0]; if (!H || H.scene || sim.helm) return ''; const L = lesson(sim), fuel = !sim.whyNotRefuel(b.id), mend = !sim.whyNotRepair(b.id), trips = Object.keys(JOBS).filter(k => H.step >= JOBS[k].from && (JOBS[k].only === undefined || JOBS[k].only === H.step));
-  if (L === 'fuel' && fuel) return 'fuel'; if (L === 'repair' && mend) return 'repair'; if (STEPS[H.step].do && !whyNotStep(sim)) return 'do';
-  if (fuel && trips.some(k => b.fuel < CARE.fuel[k])) return 'fuel'; if (mend && b.condition < 60) return 'repair';
-  return night(sim) ? 'sleep' : trips.some(k => !sim.whyNotSail(k)) ? 'trip' : '';
+  const H = sim.s.hands, b = sim.s.boats[0]; if (!H || H.scene || sim.helm) return ''; const L = lesson(sim), T = STEPS[H.step], trips = Object.keys(JOBS).filter(k => offered(H, k)), dark = night(sim);
+  if (L && b.busy) return ''; if (L === 'fuel' && !sim._noFuel(b)) return 'fuel'; if (L === 'repair' && !sim._noMend(b)) return 'repair'; if (T.do && !sim._needMoney(T.cost)) return 'do';
+  if (!b.busy && trips.some(k => b.fuel < CARE.fuel[k]) && !sim._noFuel(b)) return 'fuel'; if (!b.busy && b.condition < 60 && H.step > 3 && !sim._noMend(b)) return 'repair';
+  return dark ? 'sleep' : trips.some(k => !noTrip(sim, k)) ? 'trip' : '';
+}
+const offered = (H, k) => H.step >= JOBS[k].from && (JOBS[k].only === undefined || JOBS[k].only === H.step);
+const FIRST = { pump: 'Pump Sandpiper dry first.', plank: 'Repair the plank first.', lamp: 'Repair the lamp first.', dock: 'Finish the dock first.', bank: 'Pay the bank first.', hire: 'Hire Nell first.' };
+// Why the story does not allow this now: something else comes first.
+export function notYet(sim, what) {
+  const now = open(sim); if (now === what) return '';
+  return now === 'fuel' ? 'Refuel her first.' : now === 'repair' ? 'Repair her first. Tomas insists.' : now === 'do' ? FIRST[STEPS[sim.s.hands.step].id] : now === 'sleep' ? 'It is too dark now. Sleep until morning.' : now === 'trip' ? what === 'sleep' ? 'It is still day.' : 'She is ready for the next trip. Take her out.' : 'She is not ready yet.';
 }
 // Why you cannot look after her now.
 export function whyNotCare(sim) { const H = sim.s.hands; return H.scene ? 'Listen first.' : sim.helm ? 'Come back to the dock first.' : H.step < 3 ? 'Not yet.' : sim.s.boats[0].busy ? 'She is not ready yet.' : ''; }
 export function whyNotStep(sim) {
   const H = sim.s.hands; if (!H) return 'That is behind you.'; const T = STEPS[H.step]; if (H.scene) return 'Listen first.'; if (sim.helm) return 'Come back to the dock first.';
-  return T.do ? sim._needMoney(T.cost) : 'You do this at sea.';
+  return T.do ? sim._needMoney(T.cost) || notYet(sim, 'do') : 'You do this at sea.';
 }
 export function doStep(sim) { const T = STEPS[sim.s.hands.step]; if (T.cost) sim.spend(T.id === 'hire' ? 'wages' : T.id === 'bank' ? 'interest' : 'purchases', T.cost, T.do); done(sim); }
 function done(sim) {
@@ -155,13 +162,13 @@ function done(sim) {
 }
 // The clock moves on to the time of day the scene speaks of. Nothing else happens meanwhile, because somebody is talking.
 function until(sim, minute, next = false) { const now = sim.s.now % DAY, left = minute - now + (next && now >= minute ? DAY : 0); if (left > 0) sim.advance(left); }
-export function whyNotSail(sim, job) {
+export const whyNotSail = (sim, job) => noTrip(sim, job) || notYet(sim, 'trip');
+function noTrip(sim, job) {
   const H = sim.s.hands, J = Object.hasOwn(JOBS, job) ? JOBS[job] : null; if (!H) return 'Your skippers do the sailing now.'; if (!J) return 'There is no such trip.';
-  if (H.scene) return 'Listen first.'; if (sim.helm) return 'You are already at sea.'; if (H.step < J.from || (J.only !== undefined && H.step !== J.only)) return 'Not yet.';
+  if (H.scene) return 'Listen first.'; if (sim.helm) return 'You are already at sea.'; if (!offered(H, job)) return 'Not yet.';
   const b = sim.s.boats[0]; if (b.busy) return 'She is not ready yet.'; if (sim.wx().state === 'storm') return 'Not in a storm. She is too small.';
   const h = sim.s.now / HOUR % 24; if (h < 6 || h >= 20) return 'It is too dark to sail. Sleep until morning.';
-  if (b.fuel < CARE.fuel[job]) return 'Not enough fuel. Refuel her first.'; if (b.condition < 15) return 'She is too worn to sail. Repair her first.';
-  return lesson(sim) === 'repair' && !sim.whyNotRepair(b.id) ? 'Repair her first. Tomas insists.' : '';
+  if (b.fuel < CARE.fuel[job]) return 'Not enough fuel. Refuel her first.'; if (b.condition < 15) return 'She is too worn to sail. Repair her first.'; return '';
 }
 // result: { hearts: 0..3, towed }. Pays for the trip and moves the story on. While somebody learns to steer a hit costs nothing: the hearts only choose the words at the dock.
 export function land(sim, { hearts = 0, towed = false }) {
@@ -174,7 +181,7 @@ export function land(sim, { hearts = 0, towed = false }) {
   sim._log(`You sailed ${b.name} yourself: ${JOBS[job].label.toLowerCase()}${pay ? `, $${pay}` : ''}.`, 'good'); sim.emit('landed', { job, pay, tip: Math.round(tip), hearts, towed });
   const T = STEPS[H.step]; if (T.trip === job || (T.earn && H.earned >= T.earn)) done(sim);
 }
-export const night = sim => { const h = sim.s.now / HOUR % 24; return h >= 19 || h < 6; };
+export const night = sim => { const h = sim.s.now / HOUR % 24; return h >= 20 || h < 6; };
 export function hourly(sim, now) {
   const H = sim.s.hands; if (H.step > 6 || now < H.due || H.scene || sim.helm) return;
   H.due = now + 3 * DAY; if (!H.late) { H.late = true; play(sim, 'late'); } else sim.say('The bank gives you three more days.', 'bad');
