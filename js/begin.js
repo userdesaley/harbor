@@ -129,6 +129,14 @@ export function lesson(sim) {
   const H = sim.s.hands, b = sim.s.boats[0]; if (!H) return ''; if (H.step >= 3 && !H.fueled && b.fuel < 50) return 'fuel';
   return H.step >= 4 && !H.mended && b.condition < 90 ? 'repair' : '';
 }
+// What makes sense now: 'fuel', 'repair', 'do' (the job of this step), 'sleep', 'trip', or '' while she is not ready. Only that is blue on the screen, and nothing else points the way:
+// in the days of the ruined harbor the player finds out by herself.
+export function open(sim) {
+  const H = sim.s.hands, b = sim.s.boats[0]; if (!H || H.scene || sim.helm) return ''; const L = lesson(sim), fuel = !sim.whyNotRefuel(b.id), mend = !sim.whyNotRepair(b.id), trips = Object.keys(JOBS).filter(k => H.step >= JOBS[k].from && (JOBS[k].only === undefined || JOBS[k].only === H.step));
+  if (L === 'fuel' && fuel) return 'fuel'; if (L === 'repair' && mend) return 'repair'; if (STEPS[H.step].do && !whyNotStep(sim)) return 'do';
+  if (fuel && trips.some(k => b.fuel < CARE.fuel[k])) return 'fuel'; if (mend && b.condition < 60) return 'repair';
+  return night(sim) ? 'sleep' : trips.some(k => !sim.whyNotSail(k)) ? 'trip' : '';
+}
 // Why you cannot look after her now.
 export function whyNotCare(sim) { const H = sim.s.hands; return H.scene ? 'Listen first.' : sim.helm ? 'Come back to the dock first.' : H.step < 3 ? 'Not yet.' : sim.s.boats[0].busy ? 'She is not ready yet.' : ''; }
 export function whyNotStep(sim) {

@@ -515,7 +515,7 @@ export class UI {
   }
   // Fuel and condition of the first boat, while you still look after her yourself.
   careView() {
-    const { sim, app } = this, b = sim.s.boats[0], G = sim.gauge(b), L = B0.lesson(sim), F = sim.whyNotRefuel(b.id), P = sim.whyNotRepair(b.id), T = D.BOATS[b.type], fc = sim.refuelCost(b.id), pc = sim.repairCost(b.id);
+    const { sim, app } = this, b = sim.s.boats[0], G = sim.gauge(b), L = B0.open(sim), F = sim.whyNotRefuel(b.id), P = sim.whyNotRepair(b.id), T = D.BOATS[b.type], fc = sim.refuelCost(b.id), pc = sim.repairCost(b.id);
     return h('div', { class: 'care', key: 'care' },
       this.meter('Fuel', `${Math.round(G.fuel)} of ${D.tankOf(b)} L`, G.fuel / D.tankOf(b), G.fuel < 25, this.btn(fc ? `Refuel ${usd(fc)}` : b.fuel < D.tankOf(b) - 0.5 ? 'Refuel for free' : 'Refuel', () => { if (sim.refuel(b.id)) app.play('build'); }, { cls: `small${L === 'fuel' ? ' main' : ''}`, why: F, key: 'rf' })),
       this.meter('Condition', `${Math.round(G.condition)}%`, G.condition / 100, G.condition < 60, this.btn(pc ? `Repair ${usd(pc)}` : 'Repair', () => { if (sim.repair(b.id)) app.play('build'); }, { cls: `small${L === 'repair' ? ' main' : ''}`, why: P, key: 'rp' })));
@@ -523,11 +523,11 @@ export class UI {
   stepView() {
     const { sim, app } = this, H = sim.s.hands, T = B0.STEPS[H.step], late = B0.night(sim), days = (H.due - sim.s.now) / 1440, sure = this.confirm === 'skiphands';
     if (sure) return h('div', { class: 'guide', key: 'sure' }, h('p', null, 'Skip the beginning? Nell sails for you at once, and you start with a small harbor and no debt.'), h('div', { class: 'row' }, this.btn('Skip it', () => { this.confirm = null; sim.skipHands(); }, { key: 'y', cls: 'main' }), this.btn('Keep playing', () => { this.confirm = null; }, { key: 'n' })));
-    const L = B0.lesson(sim), jobs = Object.entries(B0.JOBS).filter(([k, j]) => H.step >= j.from && (j.only === undefined || j.only === H.step));
+    const L = B0.lesson(sim), blue = B0.open(sim), jobs = Object.entries(B0.JOBS).filter(([k, j]) => H.step >= j.from && (j.only === undefined || j.only === H.step));
     return h('div', { class: 'guide steps', key: 'step' }, h('p', null, h('b', null, `Step ${H.step + 1} of ${B0.STEPS.length}. `), L === 'fuel' ? 'First refuel Sandpiper. Without fuel she goes nowhere.' : L === 'repair' ? 'First repair Sandpiper. A worn boat breaks down at sea.' : T.goal, !L && T.earn && h('span', { class: 'sub' }, ` You have ${usd(Math.min(T.earn, H.earned))}.`)),
       this.readyView(), H.step >= 3 && this.careView(),
-      h('div', { class: 'row' }, T.do && this.btn([T.do, T.cost > 0 && h('b', null, ` ${usd(T.cost)}`)], () => { sim.work(); app.play('build'); }, { key: 'do', cls: sim.whyNotWork() ? '' : 'main', why: sim.whyNotWork() }),
-        late ? this.btn('Sleep until morning', () => { sim.sleep(); }, { key: 'sleep', cls: 'main' }) : jobs.map(([k, j]) => this.btn([j.label, k !== 'mia' && h('b', null, ` about ${usd(B0.jobPay(H, k))}`)], () => app.wheel?.start(k), { key: k, cls: L || (T.do && !sim.whyNotWork()) ? '' : 'main', why: sim.whyNotSail(k), title: j.text }))),
+      h('div', { class: 'row' }, T.do && this.btn([T.do, T.cost > 0 && h('b', null, ` ${usd(T.cost)}`)], () => { sim.work(); app.play('build'); }, { key: 'do', cls: blue === 'do' ? 'main' : '', why: sim.whyNotWork() }),
+        late ? this.btn('Sleep until morning', () => { sim.sleep(); }, { key: 'sleep', cls: blue === 'sleep' ? 'main' : '' }) : jobs.map(([k, j]) => this.btn([j.label, k !== 'mia' && h('b', null, ` about ${usd(B0.jobPay(H, k))}`)], () => app.wheel?.start(k), { key: k, cls: blue === 'trip' && !sim.whyNotSail(k) ? 'main' : '', why: sim.whyNotSail(k), title: j.text }))),
       h('p', { class: 'sub foot' }, H.step < 7 && `The bank wants ${usd(1000)} ${days < 1 ? 'today' : `in ${Math.ceil(days)} days`}. `, h('button', { class: 'link', key: 'skip', onclick: () => { this.confirm = 'skiphands'; this.dirty = true; } }, 'Skip the beginning')));
   }
   wheelView() {

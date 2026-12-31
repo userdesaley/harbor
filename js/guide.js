@@ -1,9 +1,8 @@
 // Shows the way while somebody learns the game: a yellow ring around the thing to press now, with a few words, and a slow scroll to it when it lies further down.
 // While the boats are out and there is nothing to press, it has something to look at (LOOKS), and then the button that runs the clock until a boat is back.
-// It only looks at the page and at the rules. What the steps ask is in content.js (GUIDE) and begin.js (STEPS).
+// It only looks at the page and at the rules. What the steps ask is in content.js (GUIDE). In the days of the ruined harbor (begin.js) it marks nothing: there only what makes sense now is blue.
 import * as D from './data.js';
 import { GUIDE, LOOKS } from './content.js';
-import { JOBS, lesson, night } from './begin.js';
 import { tr } from './lang.js';
 import { usd } from './sim.js';
 
@@ -46,7 +45,7 @@ export class Guide {
   }
   find() {
     const { ui } = this, { sim, app } = ui, s = sim.s; this.calm = false; if (!app.playing || app.photo || ui.dialogs.length || ui.confirm || ui.renaming || app.skipping) return null;
-    if (s.hands) return this.first(); if (ui.scene() || app.wheel?.on) return null; if (this.asked) { const T = this.asked.at?.(this); if (free(T?.el)) return { id: `ask-${this.asked.id}`, say: '', ...T }; } if (!this.on) return null; if (ui.looking && ui.halted()) { const T = this.inBox('run'); return T && { id: 'run', ...T }; }
+    if (s.hands || ui.scene() || app.wheel?.on) return null; if (this.asked) { const T = this.asked.at?.(this); if (free(T?.el)) return { id: `ask-${this.asked.id}`, say: '', ...T }; } if (!this.on) return null; if (ui.looking && ui.halted()) { const T = this.inBox('run'); return T && { id: 'run', ...T }; }
     const urgent = s.cards.find(c => c.kind === 'urgent');
     if (this.steps) { const id = GUIDE[s.guide.step].id, T = urgent ? this.card(urgent) : app.placement ? this.place(app.placement, id) : this[id]?.(); if (T) return T; }
     if (urgent || app.placement || sim.whyNotAhead()) return null; this.calm = true;                       // nothing to press, and nothing to miss
@@ -89,17 +88,6 @@ export class Guide {
   inPanel(find) { const { ui } = this, el = !ui.drawer && ui.app.selection && find(ui.$inspector); return el ? this.panel({ el }) : null; }
   fold(p, id) { const el = byKey(p, `fold-${id}`); return el && [...el.querySelectorAll('.item button')].find(free) || el?.querySelector('.fold-b'); }
   inDrawer(name, key, what) { const { ui } = this; if (ui.drawer !== name) return null; const body = ui.$drawer.querySelector('.d-body'), card = key ? byKey(body, key) : [...body.querySelectorAll('.card:not(.have)')].find(c => free(c.querySelector('.c-end button'))), el = card && (what ? byKey(card, what) : card.querySelector('.c-end button')); return el ? { el, card } : null; }
-  // The beginning: the box at the top, and the lever on the first trip.
-  first() {
-    const { ui } = this, { sim, app } = ui, H = sim.s.hands, chip = ui.$chip, W = app.wheel;
-    if (W?.on) { const h = W.H; return H.trips === 0 && ui.finger && !W.T && h.phase === 'sail' && h.i === 0 && Math.abs(h.v) < 1 && !W.pads.go ? { el: ui.$wheel.querySelector('.lever.go'), id: 'lever', say: 'Push this up to sail' } : null; }
-    if (ui.scene() || chip.hidden) return null; const L = lesson(sim), care = chip.querySelectorAll('.care .meter button');
-    if (L === 'fuel' && free(care[0])) return { el: care[0], id: 'h-fuel', say: 'First fuel' }; if (L === 'repair' && free(care[1])) return { el: care[1], id: 'h-repair', say: 'Now repair her' };
-    const work = byKey(chip, 'do'), sleep = byKey(chip, 'sleep'); if (free(work)) return { el: work, id: `h-do${H.step}` }; 
-    const b = sim.s.boats[0], dry = b.fuel < 50 || Object.keys(JOBS).some(k => byKey(chip, k) && sim.whyNotSail(k).startsWith('Not enough fuel')); if (dry && free(care[0])) return { el: care[0], id: 'h-fuel2', say: 'Fill her tank' }; if (b.condition < 60 && free(care[1])) return { el: care[1], id: 'h-repair2', say: 'Repair her first' };
-    if (night(sim) && free(sleep)) return { el: sleep, id: 'h-sleep' };
-    const jobs = ['deep', 'isle', 'fish', 'tour', 'mia'].map(k => byKey(chip, k)).filter(free); return jobs.length ? { el: jobs[0], id: `h-trip${H.step}`, say: jobs.length > 1 ? 'This trip pays best' : '' } : null;
-  }
 
   /* ---------- the steps ---------- */
   send() { return this.sail(this.ui.sim.s.boats[0], true); }
