@@ -505,7 +505,7 @@ export class UI {
     const { sim, tale: t } = this, who = L.name || (L.who ? sim.faceName(L.who) : L.letter ? 'A letter' : L.title || ''), O = L.options, face = L.who || (L.letter ? L.face : t?.who), c = L.ask && sim.s.cards.find(c => c.id === L.ask);
     return h('div', { class: `s-body${L.letter ? ' letter' : L.who ? '' : ' told'}`, key: L.text }, face && portrait(face), h('div', { class: 's-text' }, who && h('b', null, who), h('p', null, L.text), L.gain && h('p', { class: 'gain' }, icon('good'), L.gain), L.hearts !== undefined && this.hearts(L.hearts),
       c ? h('div', { class: 'asks' }, sim.cardOptions(c).map((o, i) => { const why = sim.whyNotAnswer(c.id, i); return h('div', { key: `o${i}` }, this.btn([h('b', null, o.label, o.cost ? `, ${usd(o.cost)}` : ''), sim.note(c, o) && h('span', null, sim.note(c, o))], () => this.sceneNext(i), { why, cls: 'opt-b' }), this.why(why)); }), null)
-      : h('div', { class: 'row' }, O ? O.map((o, i) => this.btn([O.length > 1 && h('kbd', null, String(i + 1)), o[0]], () => this.sceneNext(i), { key: `o${i}`, cls: O.length === 1 ? 'main' : '' })) : this.btn('Go on', () => this.sceneNext(), { key: 'next', cls: 'main', title: 'Space' })), t && !t.told && this.btn('Another day', () => this.putOff(t.id, 1), { key: 'later', cls: 'later', title: 'They come back tomorrow' })));
+      : h('div', { class: 'row' }, O ? O.map((o, i) => this.btn(o[0], () => this.sceneNext(i), { key: `o${i}`, cls: O.length === 1 ? 'main' : '' })) : this.btn('Go on', () => this.sceneNext(), { key: 'next', cls: 'main', title: 'Space' })), t && !t.told && this.btn('Another day', () => this.putOff(t.id, 1), { key: 'later', cls: 'later', title: 'They come back tomorrow' })));
   }
   hearts(n) { return h('span', { class: 'hearts', role: 'img', 'aria-label': `${n} of 3 hearts` }, [0, 1, 2].map(i => h('i', { key: `h${i}`, class: i < n ? 'on' : '' }, '\u2665'))); }
   // What the boat waits for at the dock, with the time it ends.
@@ -551,7 +551,7 @@ export class UI {
     const { sim, app } = this, g = sim.s.guide, sheet = this.small && !!app.selection && (this.tall || this.narrow || !this.short);        // beside an open panel it has to be small
     if (!app.skipping && this.lead.calm && this.lead.look) return this.lookBox(this.lead.look, sheet);
     if (!app.skipping && !g.off && g.step < C.GUIDE.length) {
-      const G = C.GUIDE[g.step], go = this.lead.waits ? this.aheadGo() : this.guideGo(G.id), at = C.GUIDE.findIndex(x => x.id === 'contract');
+      const G = C.GUIDE[g.step], go = this.lead.waits ? this.aheadGo() : this.guideGo(), at = C.GUIDE.findIndex(x => x.id === 'contract');
       const line = !sheet && !(this.small && app.selection) && sim.lined() && this.turn.view(), box = h('div', { class: `guide${sheet ? ' line-only' : ''}`, key: 'guide' }, h('p', null, h('b', null, `Step ${g.step + 1} of ${C.GUIDE.length}. `), sim.guideText()), !sheet && this.readyView(), (go || !sheet) && h('div', { class: 'row' }, go && this.btn(go[0], go[1], { key: this.lead.waits ? 'ahead' : 'go', cls: `main${sheet ? ' small' : ''}`, why: go[2], title: go[3] }), !sheet && this.sure('skip', 'Skip guide', g.step <= at ? `Skip the guide? You lose the ${usd(C.GUIDE_BONUS)} you get for step ${at + 1}. You can read everything under Settings, Help.` : 'Skip the guide? You can read everything under Settings, Help.', 'Skip it', () => sim.skipGuide(), { cls: 'quiet', no: 'Keep the guide' })));
       return line ? h('div', { class: 'halts', key: 'taught' }, box, line) : box;                         // from the step that teaches it on, the line stands under the box
     }
@@ -594,12 +594,8 @@ export class UI {
     const out = s.boats.filter(b => b.nav.st !== 'berth').sort((a, b) => sim._readyAt(a) - sim._readyAt(b))[0], busy = s.boats.find(b => b.busy), left = this.lead.left(), text = out ? s.boats.length < 2 ? 'Skip until she is back' : `Skip until ${out.name} is in port` : sim.wx().state === 'storm' ? 'Skip until the storm is over' : busy ? `Skip until ${busy.name} is ready` : 'Skip ahead';
     return left < 30 ? null : [text, () => app.ahead(), sim.whyNotAhead(), title];
   }
-  guideGo(id) {
-    const { sim, app } = this, first = sim.boat(this.lead.want) || sim.s.boats[0]; if (this.lead.want) return [`Show ${first.name}`, () => { this.closeDrawer(false); app.visit({ kind: 'boat', id: first.id }); }];
-    if (id === 'send' || id === 'care') return first && (app.selection?.id !== first.id) ? [`Show ${first.name}`, () => { this.closeDrawer(false); app.visit({ kind: 'boat', id: first.id }); }] : null;
-    if (id === 'fuel') return ['Open Build', () => this.build('buildings')]; if (id === 'second') return sim.guideShort() > 0 && first ? app.selection?.id !== first.id && [`Show ${first.name}`, () => { this.closeDrawer(false); app.visit({ kind: 'boat', id: first.id }); }] : ['Open boats', () => this.build('boats')]; if (id === 'contract') return ['Open Contracts', () => this.openDrawer('contracts')];
-    return null;
-  }
+  // Only when she cannot be seen from here: the view goes to her, and there the guide marks the boat herself. Everything else is marked where it stands.
+  guideGo() { const { app } = this, b = this.sim.boat(this.lead.want); return b ? [`Show ${b.name}`, () => { this.closeDrawer(false); app.stopFollow(); app.select(null); app.focus({ kind: 'boat', id: b.id }); }] : null; }
 
   /* ---------- alerts ---------- */
   alertsView() {

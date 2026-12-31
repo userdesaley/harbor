@@ -13,7 +13,7 @@ Three.js and plain ES modules. There is no build step: change a file, reload the
 | `js/people.js` | How stories are dealt and answered; small moments, rare events, sights, the collection |
 | `js/faces.js`, `faces/` | Portraits, and the drawings of the collection |
 | `js/bodies.js`, `js/folk.js`, `models/people.bin` | The figures: people on the quay, on the docks and on board |
-| `js/guide.js` | The ring that shows what to press while somebody learns the game |
+| `js/guide.js` | The dark screen, the ring and the arrow that show what to press while somebody learns the game |
 | `js/offshore.js` | Guests outside the breakwater, and Vivian's yacht on her way; only where they are |
 | `js/sights.js` | Whale, balloon, fireworks and other sights in 3D |
 | `js/leads.js` | What the skippers say about somebody before that person comes: one line for every chapter |

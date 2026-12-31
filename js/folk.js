@@ -89,8 +89,9 @@ export class Folk {
     const r = seeded(97), docks = DOCKS.filter(d => open.includes(d.id)), seats = this.seats.slice(), hub = i => docks.length ? docks[i % docks.length].x : 0;
     const walk = (w, ax, az, bx, bz, y) => { w.path = [ax, az, bx, bz]; w.len = Math.hypot(bx - ax, bz - az); w.y = y; w.act = 0; }, stand = (w, x, y, z, yaw, act) => Object.assign(w, { path: null, x, y, z, yaw, act });
     this.all.forEach((w, i) => {
+      w.pier = false;
       const k = i % 12, before = this.all[i - 1];
-      if (i % 3 === 0 && docks.length) { const d = docks[(i / 3 | 0) % docks.length], x = d.x + (r() - .5) * (d.w - 2.2); return walk(w, x, 3.4 + r() * d.len * .3, x + (r() - .5) * .8, d.len - 4 - r() * d.len * .25, PIER_Y); }
+      if (i % 3 === 0 && docks.length) { const d = docks[(i / 3 | 0) % docks.length], x = d.x + (r() - .5) * (d.w - 2.2); w.pier = true; return walk(w, x, 3.4 + r() * d.len * .3, x + (r() - .5) * .8, d.len - 4 - r() * d.len * .25, PIER_Y); }
       if ((k === 1 || k === 8) && seats.length) { const near = seats.map(q => Math.abs(q.x - hub(i)) + r() * 90), j = near.indexOf(Math.min(...near)), [q] = seats.splice(j, 1), e = r() < .5 ? -.4 : .4; return stand(w, q.x + Math.cos(q.yaw) * e, q.y, q.z - Math.sin(q.yaw) * e, q.yaw, 3); }
       if (k === 7) return stand(w, FISHING[(i / 12 | 0) % 5], QUAY.y + .1, -.2, (r() - .5) * .5, 1);
       if (k === 4) { let x = clamp(hub(i >> 2) + (r() - .5) * 60, QUAY.x0 + 20, 180); if (Math.abs(x - 30) < 7) x += 14; return stand(w, x, QUAY.y + .05, -11.6 + r() * .8, r() * 6.3, 2); }
@@ -104,9 +105,9 @@ export class Folk {
   // eye: where the camera is.
   update(dt, env, s, eye) {
     const o = this.o, share = s.hands ? EARLY[s.hands.step] : clamp(s.rep / 100, .12, 1), hurry = 1 + env.rain * .7;
-    const want = Math.round(share * PEOPLE * [.4, .75, 1][this.q] * (.35 + .65 * (1 - env.night)) * (1 - .55 * env.rain) * (env.look === 'storm' ? .3 : 1)), n = this.mesh.map(() => 0), near = n.map(() => 1e9); if (!n.length) return;
+    const want = Math.round(share * PEOPLE * [.4, .75, 1][this.q] * (.35 + .65 * (1 - env.night)) * (1 - .55 * env.rain) * (env.look === 'storm' ? .3 : 1)), n = this.mesh.map(() => 0), near = n.map(() => 1e9), broken = !!s.hands && s.hands.step < 6; if (!n.length) return; let c = 0;          // nobody walks on the old dock before its last planks are down
     for (let i = 0; i < PEOPLE; i++) {
-      const w = this.all[i], here = i < want && (w.path || env.rain < .3); w.size = clamp(w.size + (here ? dt : -dt) * .8 + (dt === 0 && here ? 1 : 0)); const m = this.mesh[w.kind], P = m.pose.array, k = w.at; if (w.size > 0) { n[w.kind] = k + 1; if (eye) near[w.kind] = Math.min(near[w.kind], Math.hypot(eye.x - w.x, eye.y - w.y, eye.z - w.z)); }
+      const w = this.all[i], here = !(broken && w.pier) && c++ < want && (w.path || env.rain < .3); w.size = clamp(w.size + (here ? dt : -dt) * .8 + (dt === 0 && here ? 1 : 0)); if (broken && w.pier) w.size = 0; const m = this.mesh[w.kind], P = m.pose.array, k = w.at; if (w.size > 0) { n[w.kind] = k + 1; if (eye) near[w.kind] = Math.min(near[w.kind], Math.hypot(eye.x - w.x, eye.y - w.y, eye.z - w.z)); }
       let going = 0, foot = i; const hail = w.hail > 0; if (hail) { w.hail -= dt; if (w.path) w.yaw = Math.atan2(w.to[0] - w.x, w.to[1] - w.z); }
       if (w.path && !hail) {
         w.d += dt * w.sp * hurry; const [ax, az, bx, bz] = w.path, u = w.d % (w.len * 2), back = u > w.len, at = back ? 2 * w.len - u : u, end = Math.min(at, w.len - at), round = (1 - smooth(0, .5, end)) * (at < w.len / 2 === back ? 1 : -1);          // she turns round on the last half metre
