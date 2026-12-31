@@ -66,7 +66,7 @@ export class Input {
     for (const [a, b] of [[0, 0], ...RING]) { const p = app.world.pick(this.ray(x + a, y + b)); if (p) return p; } return null;
   }
   tap(x, y, t) {
-    const { app } = this; if (!app.placement && app.ui.atSpot(x, y)) return app.ui.tellTrail(); if (app.ui.small && app.ui.drawer && !app.placement) return app.ui.closeDrawer(false);           // the harbor beside a page: a tap leads back to it
+    const { app } = this; if (!app.placement && app.ui.atSpot(x, y)) return app.ui.tellSpot(); if (app.ui.small && app.ui.drawer && !app.placement) return app.ui.closeDrawer(false);           // the harbor beside a page: a tap leads back to it
     const T = this.tapped, twice = t - T.t < TWICE_MS && Math.hypot(x - T.x, y - T.y) < 34; Object.assign(T, { t: twice ? 0 : t, x, y }); if (!app.playing || app.wheel?.on) return;
     if (twice) return this.focus(x, y); const p = this.pickNear(x, y); if (app.placement) return app.placementClick(p);
     app.clickWorld(p, x, y, p ? null : this.ray(x, y)); if (p && app.selection) app.ui.unhide(p);
@@ -78,7 +78,7 @@ export class Input {
   }
   click(x, y) {
     const { app } = this; if (!app.playing || app.wheel?.on) return;              // at the wheel a click on the sea leaves the view where it is
-    if (!app.placement && app.ui.atSpot(x, y)) return app.ui.tellTrail(); const p = this.pick(x, y);
+    if (!app.placement && app.ui.atSpot(x, y)) return app.ui.tellSpot(); const p = this.pick(x, y);
     if (app.placement) app.placementClick(p, this.touch); else app.clickWorld(p, x, y, p ? null : this.ray(x, y));
   }
   order(x, y) {

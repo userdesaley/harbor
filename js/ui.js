@@ -462,19 +462,30 @@ export class UI {
     const { app, sim } = this, c = sim.s.cards.find(c => c.id === id), lines = c ? C.linesOf(sim, c) : []; if (!lines.length || this.tale) return;
     lines.at(-1).ask = id; this.tale = { id, who: c.ctx.who, title: c.title, lines, at: 0, told: false }; this.closeDrawer(false); app.select(null); app.hold(); this.held = null; this.dirty = true;
   }
+  // Somebody with a story waits on the quay. The card leads there, and a press on the person opens it. Who calls or writes is heard at once.
+  guestCard() { const c = this.dealt().find(c => c.key === 'tale'); return c && !C.scene(c).far && this.app.world.ready ? c : null; }
+  meet(id) {
+    const { app } = this, c = this.guestCard(); if (c?.id !== id) return this.hear(id); app.world.meet(c.ctx.who, false); const P = app.world.meetPoint(); if (!P) return this.hear(id);
+    this.openAlert = ''; this.closeDrawer(false); app.lookFrom(P);
+  }
+  meetText(who) { return who === 'marta' ? 'Meet the man from the bank' : `Meet ${this.sim.faceName(who)}`; }
+  tellSpot() { const c = this.spotOf === 'guest' && this.guestCard(); if (c) { this.app.play('click'); this.hear(c.id); } else this.tellTrail(); }
   // What a skipper has pointed to: a mark stands over it, and a press on either tells the story there.
   tellTrail() {
     const { app, sim } = this, T = sim.s.trail; if (!T || this.tale) return; const X = C.TRAILS[T.id], k = T.step - 1, U = this.untold?.key === `${T.id} ${T.step}` ? this.untold : null; this.spotTold = `${T.id} ${T.step}`; this.closeDrawer(false); app.select(null);
     this.tale = { id: null, who: U?.who || null, title: X.title, lines: [], at: 0, told: true }; this.queue.push({ who: U?.who || null, name: U?.name || X.title, text: X.tell[k], gain: `${T.from > sim.s.now ? 'Tomorrow' : 'It goes on like this'}: ${X.next[k]}` }); app.hold(); this.held = null; this.dirty = true; app.play('word');
   }
   moveSpot() {
-    const { app, sim } = this, el = this.$spot, T = sim.s.trail, P = T && app.playing && !app.photo && !app.placement && !this.scene() && !this.dialogs.length && !(this.small && this.drawer) && app.world.trailPoint?.(), C = app.camera.position, d = P ? Math.hypot(P.x - C.x, P.y - C.y, P.z - C.z) : 1e9, on = d < 150 && this.project({ x: P.x, y: P.y, z: P.z, top: 0 }, 0);
+    const { app, sim } = this, el = this.$spot, T = sim.s.trail, G = this.tale?.id ? { ctx: { who: this.tale.who } } : this.guestCard(); app.world.meet?.(G && app.playing && (!this.tale?.id || app.world.meetPoint()) ? G.ctx.who : '', !!this.tale);
+    const open = app.playing && !app.photo && !app.placement && !this.scene() && !this.dialogs.length && !(this.small && this.drawer), M = open && G && app.world.meetPoint(), Q = M && Math.hypot(M.x - app.camera.position.x, M.y - app.camera.position.y, M.z - app.camera.position.z), person = M && Q < 260 && this.project({ ...M, top: 0 }, 0);
+    if (person) { this.spotOf = 'guest'; const y0 = this.sy, up = this.project({ ...M, top: M.tall }, .15) ? this.sy : y0 - 20, y = (y0 + up) / 2; this.spot = { x: this.sx, y, r: clamp(1300 / Q, 26, 90) }; if (el.hidden) el.hidden = false; if (el.className) el.className = ''; el.style.transform = `translate(${this.sx.toFixed(1)}px,${Math.min(up, y0 - 14).toFixed(1)}px) translate(-50%,-100%)`; return; }
+    this.spotOf = 'trail'; const P = T && app.playing && !app.photo && !app.placement && !this.scene() && !this.dialogs.length && !(this.small && this.drawer) && app.world.trailPoint?.(), C = app.camera.position, d = P ? Math.hypot(P.x - C.x, P.y - C.y, P.z - C.z) : 1e9, on = d < 150 && this.project({ x: P.x, y: P.y, z: P.z, top: 0 }, 0);
     this.spot = null; if (el.hidden === on) el.hidden = !on; if (!on) return; const x = this.sx, y = this.sy; this.spot = { x, y, r: clamp(1400 / d, 24, 60) }; const up = this.project({ x: P.x, y: P.y, z: P.z, top: 0 }, 1.4) ? this.sy : y - 20, cls = this.spotTold === `${T.id} ${T.step}` ? 'told' : ''; if (el.className !== cls) el.className = cls;
     el.style.transform = `translate(${x.toFixed(1)}px,${Math.min(up, y - 14).toFixed(1)}px) translate(-50%,-100%)`;
   }
   atSpot(x, y) { const S = this.spot; return !!S && Math.hypot(x - S.x, y - S.y) < S.r; }
   putOff(id, days) { const c = this.sim.s.cards.find(c => c.id === id); if (!c || !this.sim.postpone(id, days)) return; if (this.tale) this.hush(); this.app.play('click'); this.toast(`${this.sim.faceName(c.ctx.who)} comes back ${days === 1 ? 'tomorrow' : `in ${days} days`}.`); this.held = null; this.dirty = true; }
-  hush() { if (!this.tale) return; this.tale = null; this.queue.length = 0; this.app.unhold(); this.held = null; this.dirty = true; }
+  hush() { if (!this.tale) return; this.tale = null; this.queue.length = 0; this.app.unhold(); this.app.lookBack(); this.held = null; this.dirty = true; }
   sceneNext(i = 0) {
     const { sim, tale: t } = this; if (this.queue.length) { this.queue.shift(); if (t?.told && !this.queue.length) this.hush(); }
     else if (t) { if (!t.lines[t.at].ask) t.at++; else { if (sim.whyNotAnswer(t.id, i)) return; t.told = true; sim.answer(t.id, i); if (!this.queue.length) this.hush(); } }
@@ -606,7 +617,7 @@ export class UI {
       h('button', { class: 'a-head', 'aria-expanded': String(open), onclick: () => {
         this.openFor = -Infinity; if (!canOpen) { this.drawer = null; app.select(null); this.openAlert = c.id; } else this.openAlert = open ? '' : c.id;
         if (!open && c.at) this.goAt(c.at, false); this.dirty = true; } }, who && !open ? portrait(who, 'small') : icon(urgent ? 'warn' : 'ask'), h('b', null, c.title), h('span', null, hm(left))),
-      open && h('div', { class: 'a-body' }, h('p', { class: who ? 'says' : '' }, who && portrait(who), h('span', null, who && h('b', null, sim.faceName(who)), c.text)), c.key === 'tale' ? [this.btn('Hear them out', () => this.hear(c.id), { key: 'hear', cls: 'main' }), h('div', { class: 'put-off', key: 'off' }, h('span', null, 'Put it off:'), this.btn('Until tomorrow', () => this.putOff(c.id, 1), { key: 'd1' }), this.btn('In 3 days', () => this.putOff(c.id, 3), { key: 'd3' }))] : sim.cardOptions(c).map((o, i) => {
+      open && h('div', { class: 'a-body' }, h('p', { class: who ? 'says' : '' }, who && portrait(who), h('span', null, who && h('b', null, sim.faceName(who)), c.text)), c.key === 'tale' ? [this.btn(this.guestCard()?.id === c.id ? this.meetText(who) : 'Hear them out', () => this.meet(c.id), { key: 'hear', cls: 'main' }), h('div', { class: 'put-off', key: 'off' }, h('span', null, 'Put it off:'), this.btn('Until tomorrow', () => this.putOff(c.id, 1), { key: 'd1' }), this.btn('In 3 days', () => this.putOff(c.id, 3), { key: 'd3' }))] : sim.cardOptions(c).map((o, i) => {
         const why = sim.whyNotAnswer(c.id, i);
         return h('div', { key: `o${i}` }, this.btn([h('b', null, o.label, o.cost ? `, ${usd(o.cost)}` : ''), sim.note(c, o) && h('span', null, sim.note(c, o))], () => { sim.answer(c.id, i); }, { why, cls: `opt-b${i === c.fallback ? ' fall' : ''}` }), this.why(why));
       }), !sim.whyNotPass(c.id) && this.btn('Not interested', () => sim.pass(c.id), { key: 'pass', cls: 'quiet small', title: 'Closes this. Nothing happens.' }), h('p', { class: 'fine' }, urgent && app.autoSpeed > 0 && !sim.speed && 'The clock waits for your answer. ', c.key === 'tale' ? 'You can also call them from the page of the locals.' : c.key === 'moment' || c.key === 'rare' ? 'If you do nothing, the moment passes.' : `If you do nothing: ${lower(c.options[c.fallback]?.label || 'nothing happens')}.`)),
@@ -1094,7 +1105,7 @@ export class UI {
         const T = C.CAST[k], n = told(k), len = T.tale.length, card = tale(k), helps = ends(k) || n > 3;
         return h('div', { class: `card local${ends(k) ? ' done' : ''}`, key: k, title: ends(k) ? T.end : T.about }, portrait(k), h('div', null, h('b', null, T.name), h('p', { class: 'role' }, T.role),
           h('div', { class: 'pips', role: 'img', 'aria-label': `Chapter ${n} of ${len}` }, T.tale.map((_, i) => h('i', { class: i < n ? 'on' : '' })), h('span', null, ends(k) ? 'Friend of the harbor' : `${n} of ${len} chapters`)),
-          h('p', null, h('b', null, helps ? 'Helps you: ' : 'As a friend: '), `${T.gives}.`), card && this.btn('Hear them out', () => this.hear(card.id)), waits(k) && this.btn('Hear the story now', () => { if (sim.call(k)) this.hear(tale(k).id); }, { key: 'call', why: sim.whyNotCall(k) })));
+          h('p', null, h('b', null, helps ? 'Helps you: ' : 'As a friend: '), `${T.gives}.`), card && this.btn(C.scene(card).far ? 'Hear them out' : this.meetText(k), () => { if (this.unseen.has(card.id)) this.deal(card.id); this.meet(card.id); }), waits(k) && this.btn('Hear the story now', () => { if (sim.call(k)) { const c = tale(k); if (this.unseen.has(c.id)) this.deal(c.id); this.meet(c.id); } }, { key: 'call', why: sim.whyNotCall(k) })));
       }), hidden > 0 && h('div', { class: 'card local', key: 'hidden' }, portrait('?'), h('div', null, h('b', null, hidden === all.length ? 'Nobody yet' : `${hidden} more to meet`), h('p', null, 'People drop by as your harbor grows.'))))];
   }
   // Small pictures. A click on one tells its story in the line of its group.
@@ -1414,7 +1425,7 @@ export class UI {
   makeTags() {
     const box = $('tags'); this.tags = [];
     for (let i = 0; i < MAX_TAGS; i++) { const el = document.createElement('div'); el.hidden = true; el.append('', document.createElement('em')); box.append(el); this.tags.push({ el, id: null, text: '', sum: '', cls: '', on: false }); }
-    this.$spot = document.createElement('button'); this.$spot.id = 'spot'; this.$spot.hidden = true; this.$spot.type = 'button'; this.$spot.innerHTML = '<i>?</i>'; this.$spot.setAttribute('aria-label', tr('Hear what they have found')); this.$spot.onclick = () => this.tellTrail(); box.after(this.$spot);
+    this.$spot = document.createElement('button'); this.$spot.id = 'spot'; this.$spot.hidden = true; this.$spot.type = 'button'; this.$spot.innerHTML = '<i>?</i>'; this.$spot.setAttribute('aria-label', tr('Hear the story')); this.$spot.onclick = () => this.tellSpot(); box.after(this.$spot);
     this.$talk = document.createElement('div'); this.$talk.className = 'talk'; this.$talk.hidden = true; box.append(this.$talk);
     for (let i = 0; i < FLOATS; i++) { const el = document.createElement('div'); el.className = 'float'; el.hidden = true; box.append(el); this.floats.push({ el, id: null, t: 0 }); }
   }

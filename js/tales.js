@@ -34,6 +34,7 @@ const seen = sim => sim.s.album.whale || sim.s.album.dolphins, surface = sim => 
 
 /* when(sim): may this person turn up yet?
    tale: chapters. after = days since the last one, when(sim, p) = extra condition, p.picks = the answers so far.
+   far: they do not come to the quay: a call on the radio, a letter, something at sea. Then the card itself opens the story.
    hook: what the card says. lines: who says what, one after the other; then the options. say: the reply, one text or several lines. */
 export const CAST = {
   tomas: {
@@ -142,14 +143,14 @@ export const CAST = {
       { title: 'The couple from the Second Wind', hook: 'Two people are arguing on your pier. They seem to enjoy it.',
         lines: [odette('We were looking for Port Verran. Henry held the map. It was a tablecloth.'), henry('A very detailed tablecloth.'), odette('But it is lovely here. We once knew a harbor that looked like this. May we always have the same berth?')],
         options: sim => [O('It is yours', repNote(sim, 1), [odette('Henry, write down where this is. No, dear. On paper.')], rep(1)), O('First come, first served', 'They will come early, then', [odette('Then we shall arrive on Tuesday for Friday.')])] },
-      { after: 2.5, title: 'Whose fault was it?', hook: 'The Second Wind is lying on a sandbank, quite comfortably. Both Vales are waving.',
+      { after: 2.5, far: true, title: 'Whose fault was it?', hook: 'The Second Wind is lying on a sandbank, quite comfortably. Both Vales are waving.',
         lines: [odette('He steered.'), henry('She navigated.'), told('They both look at you. The water goes on falling.')],
         options: [O('Odette is right', 'Brave', [odette('Forty-one years I have been waiting for a witness!')]), O('Henry is right', 'Also brave', [henry('Ha! Odette, we are never leaving this harbor.')]), O('It was the sandbank', 'Wise', [odette('You should be a judge. Or married.')])] },
       { after: 3.5, title: 'Forty-one years', hook: 'Henry is hiding behind a lamp post. The lamp post is thinner than Henry.',
         lines: [henry('Our anniversary. Today. I forgot. Again. Forty-one years, and I have remembered it twice.'), henry('We spent our wedding night out there, you know. In a storm. She was not afraid for one second. I was afraid for both of us.'), henry('Could there be fireworks tonight? And could it look as if I had planned it?')],
         options: sim => [O('Fireworks for Odette', `${repNote(sim, 2)}. Fireworks tonight`, [henry('She knows that it was you. She kissed me anyway.')], both(rep(2), s => s.showTonight()), purse(sim) * 0.4),
           O('A cake with 41 candles', repNote(sim, 1), [henry('The fire brigade came, too. A lovely evening.')], rep(1), 60)] },
-      { after: 4, title: 'A postcard', hook: 'A postcard with stamps from four countries. None of them is the right one.',
+      { after: 4, far: true, title: 'A postcard', hook: 'A postcard with stamps from four countries. None of them is the right one.',
         lines: [letter('Dear harbor, we have tried another port. The coffee was thin, and nobody was rude to Henry. We have told everybody on board about you.', 'A postcard', 'vales'),
           letter('P.S. For forty-one years we have been looking for one particular harbor. We are beginning to think that we have found it. Love, O. and H.', 'A postcard', 'vales')],
         options: [O('Pin it above your desk', WORD, [told('On the back Henry has drawn the way home. It is wrong, but it is beautiful.')], keep('postcard')),
@@ -198,22 +199,22 @@ export const CAST = {
     name: 'Vivian Black', role: 'Owner of Blackwater Marine', about: 'Your rival. Always on the radio, never off duty.',
     when: sim => !!sim.s.rival,
     tale: [
-      { when: sim => !sim.s.rival.gone, title: 'A voice on the radio', hook: 'The radio crackles. Somebody is smiling into it.',
+      { when: sim => !sim.s.rival.gone, far: true, title: 'A voice on the radio', hook: 'The radio crackles. Somebody is smiling into it.',
         lines: sim => [vivian(sim.s.past ? 'Vivian Black, Blackwater Marine. You remember me.' : 'Vivian Black, Blackwater Marine. I hear you run that charming little pond next door.'),
           sim.s.past && vivian(sim.s.past.vivian ? 'You told me to ask again in a year. I am early. I am always early.' : 'You said no to five hundred dollars. I still tell that story at dinner. Less often now.'),
           vivian('Are the boats for sale, or do they just float?')],
         options: [O('Nothing here is for sale', 'Stand tall', 'Everything is for sale, darling. I am patient.'), O('Come and visit. Bring money', 'Two can do this', 'Ha! Oh, this will be fun. Blackwater out.')] },
-      { after: 3, when: sim => !sim.s.rival.gone && !!best(sim), title: 'A bet', hook: 'It is Vivian. She sounds bored. That is never a good sign.',
+      { after: 3, when: sim => !sim.s.rival.gone && !!best(sim), far: true, title: 'A bet', hook: 'It is Vivian. She sounds bored. That is never a good sign.',
         lines: sim => [vivian('My best skipper against yours. Out to the lighthouse and back, tonight.'), vivian('The loser says something nice about the winner. On the open channel. Slowly.'), best(sim) && told(`You would send ${best(sim).skipper.name}, level ${best(sim).skipper.level}.`)],
         options: sim => [O('Take the bet', `About ${Math.round(race(sim) * 100)}% to win. Win: ${repNote(sim, 3).toLowerCase()}. Lose: reputation -1`,
           s => { if (!best(s)) return 'No boat? Then I win by standing still. How sad.'; const k = best(s).skipper, won = s.rand() < race(s); s.addRep(won ? 3 : -1); if (won) s.learn(best(s), 1); return won ? `${k.name} is... quick. There. I said something nice. It hurt.` : 'By four boat lengths! And now, the open channel. I am listening. Slowly, please.'; }),
         O('Not tonight', 'Nothing happens', 'Sensible. Boring, but sensible.')] },
-      { after: 4, title: 'After midnight', hook: 'Ten past two at night. The radio is on, and at first nobody speaks.',
+      { after: 4, far: true, title: 'After midnight', hook: 'Ten past two at night. The radio is on, and at first nobody speaks.',
         lines: [vivian('Do not read anything into this. I could not sleep. ...My father started with one rowing boat. At your pier. He and your aunt built it together, plank by plank.'),
           vivian('Then one day she threw him out. I was a baby. He never said a bad word about her. Not one. That made me furious.'),
           vivian('There used to be an old bollard with a V cut into it. Is it still there?')],
         options: sim => [O('Send her a photo', 'It costs nothing', 'It is still there. ...This channel is terrible. There is something in my eye. Out.'), O('Send her the bollard', repNote(sim, 1), 'You dug it OUT? You are mad. ...It is standing in my office. Nobody may put coffee on it.', rep(1), 200)] },
-      { after: 5, when: sim => sim.s.tier >= 3, title: 'A fair fight', hook: 'A small parcel from Blackwater. It is ticking. No, that is your clock.',
+      { after: 5, when: sim => sim.s.tier >= 3, far: true, title: 'A fair fight', hook: 'A small parcel from Blackwater. It is ticking. No, that is your clock.',
         lines: sim => [vivian(sim.s.rival.gone ? 'So you bought it. My chair, my view, my terrible coffee machine. Look after my people. They are better than I ever told them.' : 'You could have finished me in that bad week. You did not. I hate owing people.'),
           vivian('This is my father’s compass. He said it always points to the place you should have gone back to. I thought it was broken. It points at you.')],
         options: sim => [O('Then we are even', `${sim.s.rival.gone ? repNote(sim, 2) : `Blackwater grows weaker. ${COMPASS}`}. A keepsake`, 'Even. ...And do not tell anybody that I am nice. I have a reputation, too.', both(s => { if (s.s.rival.gone) s.addRep(2); else s.s.rival.strength = Math.max(0, s.s.rival.strength - 12); }, keep('compass'))),
@@ -234,7 +235,7 @@ export const CAST = {
     name: 'Rosa Quill', role: 'Diver and treasure hunter', about: 'Has a map, a bad knee and no fear of anything.',
     when: sim => sim.s.tier >= 3,
     tale: [
-      { title: 'A diver with a map', hook: 'Somebody has spread a map over your desk and put your coffee on Verran.',
+      { title: 'A diver with a map', hook: 'Somebody has spread a map over a barrel on your quay and put a coffee cup on Verran.',
         lines: [rosa('The Marigold sank here in 1888 with a hold full of silver. Everybody laughs. Then I show them the map. Then they stop laughing.'), rosa('I have a map, a bad knee and no fear of anything. What I do not have is hoses.')],
         options: sim => [O('Pay for new gear', repNote(sim, 1), 'New hoses! I can stay down twice as long. You will not regret it. Well. Probably not.', rep(1), purse(sim) * 0.4), O('Lend her a corner of the quay', 'Free', 'A dry corner and a kettle. I have started with less.')] },
       { after: 2, title: 'Where to dive?', hook: 'Rosa is wet, frozen and in an excellent mood.',
@@ -267,7 +268,7 @@ export const CAST = {
     name: 'Aunt Marta', role: 'She left you the harbor', about: 'She lit the lamp every night for forty-one years.', last: true,
     when: sim => Object.keys(CAST).every(k => k === 'marta' || chapter(sim, k) > 4),
     tale: [
-      { title: 'Paid in full', hook: 'The man from the bank is at the door. He is holding his hat, and an envelope.',
+      { title: 'Paid in full', hook: 'The man from the bank is waiting on the quay. He is holding his hat, and an envelope.',
         lines: [bank('I have something for you. I was to hand it over when the last cent was paid. That was a while ago. I kept putting it off. I do not like to cry at work.', 'The man from the bank'),
           told('The handwriting leans forward, like somebody who walks against the wind.'),
           letter('So you have stayed. Good. I would have sold it.', 'Aunt Marta', 'marta'),

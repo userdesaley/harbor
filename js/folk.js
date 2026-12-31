@@ -8,6 +8,11 @@ const PI = Math.PI, PEOPLE = 60, HOLES = [[186, 198], [-267, -257]];            
 const EARLY = [.02, .02, .03, .05, .07, .1, .13, .17];                            // how many people walk there in the beginning, by step
 const FISHING = [-24, 29, -106, 101, 186];
 const SHIRTS = ['#b0483a', '#3a6f92', '#d8cfbd', '#c08f34', '#4a7a5a', '#7a5276', '#2f4a63', '#b8714c', '#8aa9b6', '#6c7a84', '#e2dbcb', '#39424a'];
+// The residents who come with a story: which body, the shirt, how light or dark they are, hair (0 black, 1 brown, 2 fair, 3 grey, 4 red), trousers, long hair, a dress, a straw hat. off: where the second of a couple stands.
+const CAST = { tomas: [{ kind: MAN, shirt: '#34444f', hair: 3 }], mia: [{ kind: CHILD, shirt: '#e0ac2a', hair: 1, long: 1 }], ingrid: [{ kind: WOMAN, shirt: '#3c9458', hair: 2, long: 1 }], vales: [{ kind: MAN, shirt: '#2c3742', hair: 3, legs: 1 }, { kind: WOMAN, shirt: '#8a3f78', hair: 3, dress: 1, hat: 1, off: .85 }],
+  bruno: [{ kind: MAN, shirt: '#efe9dc', skin: .55, legs: 1 }], rosa: [{ kind: WOMAN, shirt: '#2a2c30', skin: .85, legs: 1 }], vivian: [{ kind: WOMAN, shirt: '#24262c', legs: 1, long: 1 }], marta: [{ kind: MAN, shirt: '#39424a', hair: 3, legs: 4 }] };          // for Marta comes the man from the bank
+export const MEET = { x: 14, z: -3.4 };                                             // where they wait, between the first two docks and clear of those who stroll
+const lookOf = ({ skin = .2, hair = 0, legs = 0, long, dress, hat }) => { let w = 0; for (let i = 0; i < 1000; i++) { const q = i / 1000; if ((q * 4.99 | 0) === legs && (q * 13 % 1 * 4.99 | 0) === hair) { w = q; break; } } return [hat ? .2 : .45, dress ? .8 : long ? .5 : .1, skin, w]; };
 const NEAR = 42;                                                                    // from this far on the light figures do
 const SEAT = .52;                                                                  // how high the hips are when somebody sits
 const ROD = { upper: .73, lower: .98 };                                             // the arms of somebody who fishes
@@ -72,13 +77,17 @@ export class Folk {
   constructor(scene, seats) {
     const r = seeded(61), c = new THREE.Color(); this.seats = seats; this.o = new THREE.Object3D(); this.q = 2;
     this.all = Array.from({ length: PEOPLE }, (_, i) => ({ x: 0, y: 0, z: 0, yaw: 0, act: 0, path: null, len: 1, d: r() * 200, sp: .95 + r() * .5, size: 0, h: .95 + r() * .1, kind: r() < .1 ? CHILD : i % 2 ? WOMAN : MAN }));
-    const list = bodies(); this.mesh = list.slice(0, 3).map((B, kind) => {
-      const g = geometry(B), low = list[kind + 3] ? geometry(list[kind + 3]) : g, mine = this.all.filter(w => w.kind === kind), J = joints(B, kind), pose = new THREE.InstancedBufferAttribute(new Float32Array(PEOPLE * 4), 4).setUsage(THREE.DynamicDrawUsage), look = new Float32Array(PEOPLE * 4); mine.forEach((w, i) => { for (let k = 0; k < 4; k++) look[i * 4 + k] = r(); });
+    this.cast = Object.entries(CAST).flatMap(([who, L], i) => L.map((q, j) => ({ ...q, who, x: MEET.x + (q.off || 0) + i % 3 * 1.4 - 1.4, y: QUAY.y + .05, z: MEET.z, yaw: j ? -.3 : .15, h: 1, size: 0 }))); this.guest = ''; this.talks = false;
+    const list = bodies(), ROOM = PEOPLE + this.cast.length; this.mesh = list.slice(0, 3).map((B, kind) => {
+      const g = geometry(B), low = list[kind + 3] ? geometry(list[kind + 3]) : g, mine = [...this.cast, ...this.all].filter(w => w.kind === kind), J = joints(B, kind), pose = new THREE.InstancedBufferAttribute(new Float32Array(ROOM * 4), 4).setUsage(THREE.DynamicDrawUsage), look = new Float32Array(ROOM * 4); mine.forEach((w, i) => { const own = w.who && lookOf(w); for (let k = 0; k < 4; k++) look[i * 4 + k] = own ? own[k] : r(); });
       const looks = new THREE.InstancedBufferAttribute(look, 4); for (const q of [g, low]) { q.setAttribute('aPose', pose); q.setAttribute('aLook', looks); }
-      const m = new THREE.InstancedMesh(low, cloth(J), PEOPLE); m.close = g; m.far = low; m.customDepthMaterial = shade(J); m.frustumCulled = false; m.receiveShadow = true; m.pose = pose; mine.forEach((w, i) => { w.at = i; m.setColorAt(i, c.set(SHIRTS[r() * SHIRTS.length | 0])); }); scene.add(m); return m;
+      const m = new THREE.InstancedMesh(low, cloth(J), ROOM); m.close = g; m.far = low; m.customDepthMaterial = shade(J); m.frustumCulled = false; m.receiveShadow = true; m.pose = pose; mine.forEach((w, i) => { w.at = i; m.setColorAt(i, c.set(w.shirt || SHIRTS[r() * SHIRTS.length | 0])); }); scene.add(m); return m;
     });
   }
   setQuality(q) { this.q = q; for (const m of this.mesh) m.castShadow = q > 1; }
+  // Somebody with a story comes to the quay ('' = nobody) and waves until the story is told.
+  meet(who, talks) { this.guest = who; this.talks = talks; }
+  meetPoint() { const w = this.cast.find(w => w.who === this.guest); return w ? { x: w.x + (this.guest === 'vales' ? .4 : 0), y: w.y, z: w.z, tall: w.kind === CHILD ? 1.25 : 1.8 } : null; }
   // Whoever stands or walks close to a boat that comes or goes stops for a moment, turns to her and waves.
   wave(x, z, reach = 34) { let n = 0; for (const w of this.all) if (w.size > .8 && w.act !== 1 && w.act !== 3 && n < 7 && Math.hypot(w.x - x, w.z - z) < reach) { w.hail = 2.6 + Math.random() * 2; w.to = [x, z]; n++; } return n; }
   // Who can be seen there now, for the small talk: { x, y, z, rod, child, sits, at } where at() is where they are by then.
@@ -114,6 +123,10 @@ export class Folk {
       }
       P[k * 4] = foot % (PI * 2); P[k * 4 + 1] = going; P[k * 4 + 2] = w.act === 3 ? 1 : 0; P[k * 4 + 3] = hail ? 3 : w.act % 3;
       o.position.set(w.x, w.y, w.z); o.rotation.set(0, w.yaw, 0); o.scale.setScalar(w.h * w.size); o.updateMatrix(); m.setMatrixAt(k, o.matrix);
+    }
+    for (const w of this.cast) {
+      const here = w.who === this.guest; w.size = clamp(w.size + (here ? dt : -dt) * 1.6 + (dt === 0 && here ? 1 : 0)); const m = this.mesh[w.kind], P = m.pose.array, k = w.at; if (w.size > 0) { n[w.kind] = Math.max(n[w.kind], k + 1); if (eye) near[w.kind] = Math.min(near[w.kind], Math.hypot(eye.x - w.x, eye.y - w.y, eye.z - w.z)); }
+      P[k * 4] = k; P[k * 4 + 1] = P[k * 4 + 2] = 0; P[k * 4 + 3] = this.talks || env.time % 7 > 4 ? 2 : 3; o.position.set(w.x, w.y, w.z); o.rotation.set(0, w.yaw, 0); o.scale.setScalar(w.h * w.size); o.updateMatrix(); m.setMatrixAt(k, o.matrix);
     }
     this.mesh.forEach((m, i) => { m.geometry = near[i] < NEAR ? m.close : m.far; m.count = n[i]; m.visible = n[i] > 0; m.instanceMatrix.needsUpdate = m.pose.needsUpdate = true; });
   }

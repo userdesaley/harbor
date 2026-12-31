@@ -113,6 +113,9 @@ export class World {
   ripple(x, z, size) { if (this.ready) this.small.ring(x, z, size); }
   leap(x, z, size) { return this.ready && this.small.jump(x, z, size); }
   jump(x, z, size) { const p = this.ready && Small.place(x, z); return !!p && this.small.jump(p.x, p.z, size); }
+  // The resident who waits on the quay with a story, and where.
+  meet(who, talks) { if (this.ready) this.life.folk.meet(who, talks); }
+  meetPoint() { return this.ready ? this.life.folk.meetPoint() : null; }
   trailPoint() { return this.ready ? this.props.point() : null; }
   sightPoint(kind) { const s = this.lastSim?.s; return this.sights.point(kind, s?.sight, s ? s.now : 0); }
   focusPoint(sel) {
