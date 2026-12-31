@@ -702,7 +702,7 @@ export class UI {
   againBtn(b) {
     const { sim } = this, away = b.nav.st !== 'berth' || !!b.trip; if (b.mine || away || sim.learning() || this.repeats(b)) return null; const small = { key: 'again', cls: 'wide again' };
     if (b.then) return h('div', { key: 'ready', class: 'again-on' }, h('span', null, `Then she leaves: ${lower(D.ROUTES[b.then].label)}.`), this.btn('Cancel', () => sim.unprepare(b.id), { cls: 'small quiet', key: 'no' }));
-    const r = sim.lastRoute(b), q = sim.careFor(b, r), what = q.repair && q.fuel ? 'Repair, refuel and send' : q.repair ? 'Repair and send' : q.fuel ? 'Refuel and send' : r === b.order.route ? 'Send again' : 'Send her', why = sim.whyNotPrepare(b.id, r);
+    const r = sim.jobRoute(b) || sim.lastRoute(b), q = sim.careFor(b, r), what = q.repair && q.fuel ? 'Repair, refuel and send' : q.repair ? 'Repair and send' : q.fuel ? 'Refuel and send' : r === b.order.route ? 'Send again' : 'Send her', why = sim.whyNotPrepare(b.id, r);
     return h('div', { key: 'ready' }, this.btn([h('b', null, what, q.cost > 0 && `, ${usd(q.cost)}`), h('span', null, `${D.ROUTES[r].label}, ${many(Math.max(0, Math.floor(sim.sea(r).free)), 'good trip')} left`)], () => { if (sim.prepare(b.id, r)) this.turn.sent(b.id, true); }, { ...small, cls: 'wide again main', why }), this.why(why));
   }
   boatView(id) {

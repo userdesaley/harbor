@@ -1203,6 +1203,7 @@ export const HE = {
   "What shall she do?": "מה היא תעשה?",
   "{} is on Repeat and waits.": "הסירה {} בהפלגה חוזרת, והיא מחכה.",
   "Half pay": "חצי תשלום",
+  "Wait": "לחכות",
   "Wait for 06:00": "לחכות ל־06:00",
   "On Repeat, when full pay is used up": "בהפלגה חוזרת, כשנגמר התשלום המלא",
   "A message asks what the boats there do for the rest of the day.": "הודעה שואלת מה הסירות שם יעשו עד סוף היום.",

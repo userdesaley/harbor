@@ -857,10 +857,15 @@ export class Sim {
   /* one press: repair her if she is worn, fill the tank if the trip needs it, and send her. You pay the same as by hand */
   // The trip she made last. When no good one is left there, another of hers that has some.
   lastRoute(b) { const L = this._able(b), last = L.includes(b.order.route) ? b.order.route : L[0], good = r => (this.free(r, b) >= 1 || this._jobWants(r, b)) && this.quote(b.id, r).net[1] > 0; return good(last) ? last : L.find(good) || last; }
-  // The trips a boat could leave on right now for her full pay, once she has fuel and is in order; the best paid one first. None where a storm would surely catch her.
+  // The trip a contract still needs from her, the most pressing contract first, or ''. Boats that are out on it or about to leave count as done. A place that rests for the wish of the town is left alone.
+  jobRoute(b, open = this.openTrips(b)) {
+    const on = r => this.s.boats.filter(x => x !== b && (x.then === r || x.trip && !x.trip.helps && !x.trip.guard && !x.trip.recalled && x.trip.route === r)).length;
+    return this.s.contracts.active.filter(c => open.includes(c.route) && !this.resting(c.route) && on(c.route) < c.need - c.have).sort((x, y) => x.due - y.due)[0]?.route || '';
+  }
+  // The trips a boat could leave on right now for her full pay, once she has fuel and is in order; the best paid one first. One for a contract counts even when it brings nothing itself, like a free trip somebody was promised. None where a storm would surely catch her.
   openTrips(b) {
     if (b.mine || b.then || !this._idle(b) || this._guards(b)) return []; const shut = this.wx().state === 'storm' || !this._paxOpen();
-    return this._able(b).filter(r => !(shut && D.ROUTES[r].pax) && !this.whyNotPrepare(b.id, r)).map(r => this.quote(b.id, r)).filter(q => q.demand >= 1 && q.net[1] > 0 && (!q.storm?.sure || q.perHour > 0 && this._braves(q.route))).sort((x, y) => y.perHour - x.perHour).map(q => q.route);
+    return this._able(b).filter(r => !(shut && D.ROUTES[r].pax) && !this.whyNotPrepare(b.id, r)).map(r => this.quote(b.id, r)).filter(q => q.demand >= 1 && (q.net[1] > 0 || this._jobWants(q.route, b)) && (!q.storm?.sure || q.perHour > 0 && this._braves(q.route))).sort((x, y) => y.perHour - x.perHour).map(q => q.route);
   }
   // Your boats that have nothing to do and somewhere to go.
   waiting() {

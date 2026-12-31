@@ -17,9 +17,9 @@ export class Turn {
     let b = L.find(b => b.id === this.id); if (!b) { b = this.nearest(L, this.sim.s.now - this.lastAt < 90 ? this.last : null); this.id = b.id; this.route = null; } return b;
   }
   nearest(L, id) { const last = id && this.sim.boat(id), x = last ? BERTH[last.berth].x : this.ui.app.cam.goal.x, far = b => Math.abs(BERTH[b.berth].x - x); return L.reduce((a, b) => far(b) < far(a) ? b : a); }
-  // The trip that is offered: what the player has chosen here, the one she made last, or the one that pays best.
+  // The trip that is offered: what the player has chosen here, one that a contract still needs, the one she made last, or the one that pays best.
   trip(b) {
-    const { sim } = this, R = sim.openTrips(b), last = sim.lastRoute(b); if (R.includes(this.route)) return this.route;
+    const { sim } = this, R = sim.openTrips(b), last = sim.jobRoute(b, R) || sim.lastRoute(b); if (R.includes(this.route)) return this.route;
     this.route = R.includes(last) && !this.sim.resting(last) ? last : R.find(r => !this.sim.resting(r)) || R[0]; return this.route;
   }
 
@@ -27,7 +27,7 @@ export class Turn {
     const { ui, sim } = this, b = this.boat(), r = b && this.trip(b); if (!r) return null; const Q = sim.quote(b.id, r), q = sim.careFor(b, r), all = sim.openTrips(b), more = sim.waiting().length - 1, home = ui.home.get(b.id), pay = home && sim.s.now - home.at < FRESH ? plus(home.pay) : '';
     const what = q.repair && q.fuel ? 'Repair, refuel, send' : q.repair ? 'Repair and send' : q.fuel ? 'Refuel and send' : 'Send her', job = sim._jobWants(r, b), bold = sim.s.contracts.active.find(c => (c.bold || c.aim === 'exam') && c.due > sim.s.now && (c.kind === 'catch' ? !!D.ROUTES[r].lots : c.route === r));
     return h('div', { class: 'turn', key: 'turn' },
-      ui.btn([h('span', { class: 'who' }, h('b', null, b.name), Q.storm?.sure && !sim._immune(b) ? h('small', { class: 'danger' }, 'Storm: at a risk') : pay ? h('em', null, pay) : job && h('small', bold ? { class: 'hurry' } : null, bold ? `${bold.aim === 'exam' ? 'Test' : 'Bold'}: ${hrs(bold.due - sim.s.now)} left` : 'for your contract')), h('span', { class: 'trip' }, all.length > 1 && icon('repeat'), h('span', null, ui.tripName(r)), h('small', null, `${ui.tall ? '~' : 'about '}${usd(round((Q.net[0] + Q.net[1]) / 2))}`))],
+      ui.btn([h('span', { class: 'who' }, h('b', null, b.name), Q.storm?.sure && !sim._immune(b) ? h('small', { class: 'danger' }, 'Storm: at a risk') : pay ? h('em', null, pay) : job && h('small', bold ? { class: 'hurry' } : null, bold ? `${bold.aim === 'exam' ? 'Test' : 'Bold'}: ${hrs(bold.due - sim.s.now)} left` : 'for your contract')), h('span', { class: 'trip' }, all.length > 1 && icon('repeat'), h('span', null, ui.tripName(r)), h('small', null, Q.notes.includes('A free trip, as promised') ? 'A free trip, as promised' : `${ui.tall ? '~' : 'about '}${usd(round((Q.net[0] + Q.net[1]) / 2))}`))],
         () => all.length > 1 ? this.swap(b, all) : ui.app.visit({ kind: 'boat', id: b.id }), { key: `trip-${b.id}`, cls: 'turn-b', label: `${b.name}: ${D.ROUTES[r].label}${all.length > 1 ? '. Another trip' : ''}`, title: all.length > 1 ? 'Another trip' : 'Open her panel' }),
       ui.btn([h('b', null, what), q.cost > 0 && h('small', null, usd(q.cost))], () => this.go(b, r), { key: 'send', cls: 'main', why: sim.whyNotPrepare(b.id, r) }),
       more > 0 && ui.btn([h('b', null, `+${more}`), icon('next')], () => this.skip(b), { key: 'more', cls: 'more-b', label: `${many(more, 'more boat')} ${more > 1 ? 'wait' : 'waits'}. Show the next one.`, title: 'The next boat' }));
