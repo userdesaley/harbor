@@ -102,12 +102,13 @@ export const GUIDE = [
   { id: 'income',   text: 'A trip pays when the boat is back at the dock.' },
   { id: 'care',     text: 'Boats need care. Open Sandpiper, then refuel and repair her.' },
   { id: 'guest',    text: 'A sailboat asks for a berth. Give your answer on her card.' },
-  { id: 'contract', text: 'Open Contracts and take one job.' },
+  { id: 'contract', text: 'Open Contracts and take one job. Two trips finish it, and it pays well.' },
   { id: 'again',    text: 'One press gets a boat ready and sends her again.' },
-  { id: 'second',   text: 'Buy a second boat. She will sail in from the sea.' },
+  { id: 'second',   text: 'Buy a fishing boat. She sails at night too, while your passengers sleep.' },
   { id: 'trouble',  text: 'Let your boats work. When one needs help, a red card asks what to do.' },
 ];
-export const GUIDE_BONUS = 3000;                          // paid by the harbor authority when the contract step is done. With it the second boat is one or two trips away
+export const GUIDE_BONUS = 3000;                          // paid by the harbor authority when the contract step is done. With it, the jar of the town and WELCOME the fishing boat is about two trips away
+export const WELCOME = { bay: 1200, isle: 1500 };         // what the two easy jobs of the guide pay. When the guide is over the clients ask for what the harbor can do, as always
 export const GUIDE_DONE = 'Your harbor is running. Next: Maritime Business. You can read everything again under Settings, Help.';
 /* While the first boats are out there is nothing to press. Then the box shows one of these, at most two for each trip: something to look at for a few seconds. Each comes once.
    go: the button that leads there. n: how many goals the next stage needs. */

@@ -1,12 +1,11 @@
 // Shows the way while somebody learns the game: the screen goes dark except for the thing to press now, with an arrow and a few words, and the panel scrolls to it when it lies further down.
-// The dark never holds anybody up: a press beside it takes it away for a while, and what has been pressed once in a step only gets the ring and the arrow.
+// Every mark looks the same, from the first step to the last. The dark never holds anybody up: a press beside it takes it away for a while, and for good when it was only something to look at.
 // While the boats are out and there is nothing to press, it has something to look at (LOOKS), and then the button that runs the clock until a boat is back.
 // It only looks at the page and at the rules. What the steps ask is in content.js (GUIDE). In the days of the ruined harbor (begin.js) it marks nothing: there only what makes sense now is blue.
 import * as D from './data.js';
 import { GUIDE, LOOKS } from './content.js';
 import { HULLS } from './layout.js';
 import { tr } from './lang.js';
-import { usd } from './sim.js';
 
 const WAIT = 0.8, TIME = 1.5, REST = [2, 5], EACH = 2, SEEN = 8, LEAST = 45, READ = 5, ASIDE = 6;           // seconds before the first and the next thing to look at, how many for each wait, after how long one counts as read, the game minutes it needs, and the seconds for a page, and how long the dark stays away after a press beside it
 const byKey = (root, key) => root && [...root.querySelectorAll('*')].find(n => n.__key === `${n.localName} ${key}`) || null;
@@ -15,12 +14,12 @@ const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 
 // What there is to look at while nothing can be pressed. at: what the ring marks, done: the player has found it.
 const LOOK = {
-  follow:  { when: g => !!g.out(), at: g => g.inBox('go'), done: ({ ui }) => ui.app.following || ui.app.riding },
-  pace:    { at: g => g.speeds(), done: ({ ui, from }) => !ui.app.holds && !ui.app.autoSpeed && ui.sim.speed !== from.speed },
-  map:     { at: g => g.page('map'), done: ({ ui }) => ui.drawer === 'map' },
+  follow:  { when: g => !!g.out(), at: g => g.inBox('go'), say: 'Press here', done: ({ ui }) => ui.app.following || ui.app.riding },
+  pace:    { at: g => g.speeds(), say: 'Here you set the pace', done: ({ ui, from }) => !ui.app.holds && !ui.app.autoSpeed && ui.sim.speed !== from.speed },
+  map:     { at: g => g.page('map'), say: 'Press Map', done: ({ ui }) => ui.drawer === 'map' },
   view:    { at: () => null, done: ({ ui, from }) => ui.app.cam.moves > from.moves + 12 },
-  weather: { at: ({ ui }) => ({ el: ui.$bar.querySelector('.wx') }), done: ({ ui }) => ui.dialogs.some(d => d.name === 'today') },
-  goals:   { at: ({ ui }) => ui.drawer !== 'goals' && { el: ui.$bar.querySelector('.to-next') }, done: ({ ui }) => ui.drawer === 'goals' },
+  weather: { at: ({ ui }) => ({ el: ui.$bar.querySelector('.wx') }), say: 'The weather is here', done: ({ ui }) => ui.dialogs.some(d => d.name === 'today') },
+  goals:   { at: ({ ui }) => ui.drawer !== 'goals' && { el: ui.$bar.querySelector('.to-next') }, say: 'Your goals are here', done: ({ ui }) => ui.drawer === 'goals' },
 };
 // The thing itself on the page that the first words and the help have opened (SHOW in ui.js).
 const THING = {
@@ -38,15 +37,15 @@ const cut = ({ x, y, w, h }, r) => { const n = v => v.toFixed(1), q = Math.min(r
 
 export class Guide {
   constructor(ui) {
-    this.ui = ui; this.clock = 1; this.T = null; this.shown = new Set(); this.move = null; this.text = '';
-    this.look = null; this.from = null; this.time = this.age = this.quiet = this.told = this.reads = 0; this.calm = false; this.asked = null; this.known = new Set(); this.aside = 0; this.hand = -9; this.now = 0; this.cut = '';
+    this.ui = ui; this.clock = 1; this.T = null; this.move = null; this.text = '';
+    this.look = null; this.from = null; this.time = this.age = this.quiet = this.told = this.reads = 0; this.calm = false; this.asked = null; this.known = new Set(); this.aside = 0; this.cut = '';
     this.dim = document.createElement('div'); this.dim.id = 'mark-dim'; this.dim.setAttribute('aria-hidden', 'true'); this.arrow = document.createElement('div'); this.arrow.id = 'mark-arrow'; this.arrow.hidden = true; this.arrow.setAttribute('aria-hidden', 'true');
     this.ring = document.createElement('div'); this.ring.id = 'mark'; this.ring.hidden = true; this.ring.setAttribute('aria-hidden', 'true'); this.note = document.createElement('div'); this.note.id = 'mark-note'; this.note.hidden = true; this.note.setAttribute('aria-hidden', 'true'); document.body.append(this.dim, this.ring, this.arrow, this.note);
     for (const e of ['pointerdown', 'wheel', 'keydown']) document.addEventListener(e, () => { this.move = null; this.clock = 1; }, { capture: true, passive: true });
-    document.addEventListener('pointerdown', e => { const r = this.ring.hidden ? null : this.ring.getBoundingClientRect(); this.hand = this.now; if (r && !(e.clientX >= r.x && e.clientX <= r.right && e.clientY >= r.y && e.clientY <= r.bottom)) this.aside = ASIDE; }, { capture: true, passive: true });
+    document.addEventListener('pointerdown', e => { const r = this.ring.hidden ? null : this.ring.getBoundingClientRect(); if (r && !(e.clientX >= r.x && e.clientX <= r.right && e.clientY >= r.y && e.clientY <= r.bottom)) { this.aside = ASIDE; if (this.calm && this.T) this.known.add(this.key(this.T)); } }, { capture: true, passive: true });
     document.addEventListener('click', e => { this.clock = 1; if (this.asked && this.T?.el?.contains(e.target)) this.asked = null; });
   }
-  reset() { this.shown.clear(); this.known.clear(); this.aside = 0; this.move = this.T = this.look = this.asked = null; this.told = this.quiet = 0; this.calm = false; this.clock = 1; }
+  reset() { this.known.clear(); this.aside = 0; this.move = this.T = this.look = this.asked = null; this.told = this.quiet = 0; this.calm = false; this.clock = 1; }
 
   /* ---------- what to press now: { el } on the page or { boat } in the harbor, say: a few words, id: what is meant, top: what the scroll brings to the top ---------- */
   target() {
@@ -62,7 +61,7 @@ export class Guide {
     if (ui.drawer && this.look) { const T = LOOK[this.look].at(this); if (this.seen(T?.el)) return { id: `look-${this.look}-in`, ...T }; }          // the way goes on inside the page
     if (ui.drawer) return this.reads > READ && (this.steps || this.look) ? { ...this.shut(), id: 'back', say: 'Back to the harbor' } : null;
     if (!this.look) { const T = this.waits && this.inBox('ahead'); return T ? { id: 'ahead', ...T } : null; }
-    const T = LOOK[this.look].at(this), S = this.seen(T?.el) ? T : this.look === 'view' ? null : this.inBox('go'); return S ? { id: `look-${this.look}`, ...S } : null;       // the thing itself, or the button in the box when a panel covers it
+    const T = LOOK[this.look].at(this), S = this.seen(T?.el) ? T : this.look === 'view' ? null : this.inBox('go'); return S ? { id: `look-${this.look}`, say: S === T ? LOOK[this.look].say : '', ...S } : null;       // the thing itself, or the button in the box when a panel covers it
   }
   // The steps still run. After them what has not been looked at yet still comes, in the first stage.
   get steps() { const G = this.ui.sim.s.guide; return !G.off && G.step < GUIDE.length; }
@@ -93,7 +92,7 @@ export class Guide {
   page(name, tab = null) { const { ui } = this; return ui.drawer !== name ? { el: ui.$nav.querySelector(`[data-d=${name}]`) } : tab && ui.askTab !== tab ? { el: byKey(ui.$drawer.querySelector('.seg'), tab) } : null; }
 
   /* ---------- "Show me": the page is open, and the ring stays on the thing itself for a while ---------- */
-  show(id) { this.asked = { id, at: THING[id], left: 25 }; this.shown.delete(`ask-${id}`); this.clock = 1; }
+  show(id) { this.asked = { id, at: THING[id], left: 25 }; this.clock = 1; }
   inPanel(find) { const { ui } = this, el = !ui.drawer && ui.app.selection && find(ui.$inspector); return el ? this.panel({ el }) : null; }
   fold(p, id) { const el = byKey(p, `fold-${id}`); return el && [...el.querySelectorAll('.item button')].find(free) || el?.querySelector('.fold-b'); }
   inDrawer(name, key, what) { const { ui } = this; if (ui.drawer !== name) return null; const body = ui.$drawer.querySelector('.d-body'), card = key ? byKey(body, key) : [...body.querySelectorAll('.card:not(.have)')].find(c => free(c.querySelector('.c-end button'))), el = card && (what ? byKey(card, what) : card.querySelector('.c-end button')); return el ? { el, card } : null; }
@@ -109,7 +108,7 @@ export class Guide {
   guest() { const c = this.ui.sim.s.cards.find(c => c.key === 'guest'); return c && this.card(c); }
   contract() {
     const { ui } = this, { sim } = ui, C = sim.s.contracts, c = C.active[0]; if (c) return sim.whyNotWorkContract(c.id) || !ui.drawer && ui.app.selection?.kind === 'boat' ? this.earn(c.route) : this.menu('contracts', 'clients', c.id, 'work', 'Your boats sail for this client');
-    const best = C.offers.filter(c => !sim.whyNotAcceptContract(c.id)).sort((a, b) => this.worth(b) - this.worth(a) || a.need - b.need)[0]; return best ? this.menu('contracts', 'clients', best.id, '.main', this.can(best) ? 'Your boat can do this one' : '') : null;
+    const best = C.offers.filter(c => !sim.whyNotAcceptContract(c.id)).sort((a, b) => this.can(b) - this.can(a) || a.need - b.need || this.worth(b) - this.worth(a))[0]; return best ? this.menu('contracts', 'clients', best.id, '.main', this.can(best) ? 'Your boat can do this one' : '') : null;
   }
   can(c) { return this.ui.sim.s.boats.some(b => c.kind === 'catch' ? b.type === 'fishing' : D.BOATS[b.type].routes.includes(c.route)) ? 1 : 0; }
   // Rough sea takes most of the pay of a long trip: then the job close by comes first.
@@ -118,9 +117,8 @@ export class Guide {
   again() { const { ui } = this, b = ui.sim.waiting()[0]; return b ? this.line() || this.shut() : null; }
   line() { const { ui } = this, el = ui.$chip.querySelector('.turn .main'); return free(el) && this.seen(el) ? { el, id: `turn-${ui.turn.id}` } : null; }
   second() {
-    const { ui } = this, { sim } = ui; if (sim.guideShort() > 0) return this.earn();
-    const best = Object.keys(D.BOATS).filter(t => !ui.later(D.BOATS[t].tier) && !sim.whyNotBuyBoat(t)).map(t => ({ t, day: sim.estimate(t).perDay || 0 })).sort((a, b) => b.day - a.day)[0];
-    return best ? this.menu('build', 'boats', best.t, 'button', `Would earn about ${usd(best.day)} a day`) : this.earn();
+    const { sim } = this.ui; if (sim.guideShort() > 0) return this.earn();
+    return sim.whyNotBuyBoat('fishing') ? this.earn() : this.menu('build', 'boats', 'fishing', 'button', 'She sails at night too');
   }
   trouble() { return this.earn(); }
 
@@ -173,8 +171,8 @@ export class Guide {
 
   /* ---------- drawing ---------- */
   frame(dt) {
-    const { ui } = this; this.now += dt; this.aside = Math.max(0, this.aside - dt); this.time += dt; if (this.asked && (this.asked.left -= dt) <= 0) this.asked = null;
-    this.clock += dt; if (this.clock >= 0.2) { this.clock = 0; let T = null; try { this.meanwhile(this.time); this.time = 0; T = this.target(); } catch (e) { console.warn('Harbor: the guide has lost its way.', e); } if (T && !T.el && !T.boat) T = null; if (T && T.id !== this.T?.id) this.begin(T); if (!T) this.move = null; if (this.T && T?.id !== this.T.id && this.now - this.hand < 1.5 && !this.aside) this.known.add(this.key(this.T)); if (!!T?.boat !== !!this.T?.boat) ui.dirty = true; this.T = T; }
+    const { ui } = this; this.aside = Math.max(0, this.aside - dt); this.time += dt; if (this.asked && (this.asked.left -= dt) <= 0) this.asked = null;
+    this.clock += dt; if (this.clock >= 0.2) { this.clock = 0; let T = null; try { this.meanwhile(this.time); this.time = 0; T = this.target(); } catch (e) { console.warn('Harbor: the guide has lost its way.', e); } if (T && !T.el && !T.boat) T = null; if (T && T.id !== this.T?.id) this.begin(T); if (!T) this.move = null; if (!!T?.boat !== !!this.T?.boat) ui.dirty = true; this.T = T; }
     const { T } = this; if (!T || (T.el && !T.el.isConnected)) return this.hide(); if (this.move) this.scroll(dt);
     let x, y, w, h, off = 0;
     if (T.boat) { const p = ui.app.fleet.pose(T.boat); if (!p?.vis || !ui.project({ ...p, top: 1 }, 0)) return this.hide(); const cx = ui.sx, cy = ui.sy, k = clamp(this.size(T), 44, 84); w = h = k * 2; x = cx - k; y = cy - k; }
@@ -182,35 +180,37 @@ export class Guide {
       const r = T.el.getBoundingClientRect(), box = this.box(T.el), q = box?.getBoundingClientRect(); if (!r.width) return this.hide(); x = r.x - 4; y = r.y - 4; w = r.width + 8; h = r.height + 8;
       if (q) { const head = this.head(box), mid = r.y + r.height / 2; off = T.el.closest('.p-head') ? 0 : mid > Math.min(q.bottom, innerHeight) - 8 ? 1 : mid < q.y + head ? -1 : 0; if (off) { w = h = 44; x = q.x + q.width / 2 - 22; y = off > 0 ? Math.min(q.bottom, innerHeight) - 58 : q.y + head + 10; } }
     }
-    const soft = this.calm, R = this.ring, N = this.note, A = this.arrow, cls = `${T.boat ? 'round ' : ''}${off ? `way ${off > 0 ? 'down' : 'up'} ` : ''}${soft ? 'soft' : ''}`.trim(); if (R.className !== cls) { R.className = cls; N.className = soft ? 'soft' : ''; }
-    document.body.classList.toggle('to-nav', !soft && !!T.el?.closest('#nav')); R.hidden = false; R.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`; R.style.width = `${w}px`; R.style.height = `${h}px`;
+    if (off && this.move) return this.hide();                                      // on the way there
+    const R = this.ring, N = this.note, A = this.arrow, cls = `${T.boat ? 'round ' : ''}${off ? `way ${off > 0 ? 'down' : 'up'}` : ''}`.trim(); if (R.className !== cls) R.className = cls;
+    this.room(T.el); R.hidden = false; R.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`; R.style.width = `${w}px`; R.style.height = `${h}px`;
     // The words of the box and the card around the button stay bright as well.
-    const said = ui.$chip.querySelector('.guide p'), words = this.seen(said) && said.getBoundingClientRect(), text = words?.width ? pad(words, 6) : null, card = !T.boat && T.el.closest('.card, .route, .alert')?.getBoundingClientRect();
-    if (soft || off || this.aside || ['shut', 'back'].includes(T.id) || this.known.has(this.key(T))) this.dark(''); else {
+    const said = ui.$chip.querySelector(this.calm ? '.guide' : '.guide p'), words = this.seen(said) && said.getBoundingClientRect(), text = words?.width ? pad(words, this.calm ? 2 : 6) : null, card = !T.boat && (this.calm && said?.contains(T.el) ? said : T.el.closest('.card, .route, .alert'))?.getBoundingClientRect();
+    if (off || this.aside || this.known.has(this.key(T))) this.dark(''); else {
       let hole = { x, y, w, h }, round = T.boat ? w / 2 : 8; if (card && card.height < innerHeight * .6) { const c = pad(card, 2), q = this.box(T.el)?.getBoundingClientRect(), top = q ? Math.max(c.y, q.y) : c.y, end = q ? Math.min(c.y + c.h, q.bottom, innerHeight) : c.y + c.h; hole = { x: Math.min(x, c.x), y: Math.min(y, top), w: Math.max(x + w, c.x + c.w) - Math.min(x, c.x), h: Math.max(y + h, end) - Math.min(y, top) }; }
       this.dark(`M0 0H${innerWidth}V${innerHeight}H0Z${cut(hole, round)}${text && !meet(hole, text) ? cut(text, 6) : ''}`);
     }
-    const say = off ? (soft ? '' : tr(off > 0 ? 'Further down' : 'Further up')) : tr(T.say || (soft ? '' : 'Press here')); if (say !== this.text) this.text = N.textContent = say; N.hidden = !say; A.hidden = soft || !!off; if (!say) return;
+    const say = tr(off ? off > 0 ? 'Further down' : 'Further up' : T.say || 'Press here'); if (say !== this.text) this.text = N.textContent = say; N.hidden = !say; A.hidden = !!off;
     const nw = N.offsetWidth, nh = N.offsetHeight, bar = ui.$bar.offsetHeight + 2, gap = A.hidden ? 6 : 42, mid = x + w / 2, nx = clamp(mid - nw / 2, 6, innerWidth - nw - 6);
-    let up; if (soft) { const B = T.el?.closest('#strip, #chip, .alert, .card, .route')?.getBoundingClientRect(), over = B && B.y - nh - 6 > bar && B.y > y - 160; up = over || y - nh - 6 > bar; let ny = over ? B.y - nh - 6 : up ? y - nh - 6 : Math.min(y + h + 6, innerHeight - nh - 4); N.style.transform = `translate(${nx.toFixed(1)}px,${ny.toFixed(1)}px)`; return; }
     // Under a button in a panel, so that what the card says can be read; over everything else.
-    const fits = y + h + gap + nh < innerHeight - 4, high = y - gap - nh > bar, under = { x: nx, y: y + h + gap, w: nw, h: nh }; up = off ? off > 0 : high && (T.boat || !fits || !!text && meet(under, text) || !T.el.closest('#drawer, #inspector, #strip')); if (!up && !fits && high) up = true;
+    const fits = y + h + gap + nh < innerHeight - 4, high = y - gap - nh > bar, under = { x: nx, y: y + h + gap, w: nw, h: nh }; let up = off ? off > 0 : high && (T.boat || !fits || !!text && meet(under, text) || !T.el.closest('#drawer, #inspector, #strip')); if (!up && !fits && high) up = true;
     let ny = up ? y - gap - nh : under.y; if (up && text && meet({ x: nx, y: ny, w: nw, h: nh }, text) && !off) { if (text.y - nh - 6 > bar) ny = text.y - nh - 6; else if (fits && T.boat) { up = false; ny = under.y; } }
     N.style.transform = `translate(${nx.toFixed(1)}px,${ny.toFixed(1)}px)`; A.className = up ? '' : 'under'; A.style.transform = `translate(${clamp(mid - 20, 2, innerWidth - 42).toFixed(1)}px,${(up ? y - 40 : y + h + 4).toFixed(1)}px)`;
   }
   // Half of what the ring needs around a boat, in pixels.
   size(T) { const { ui } = this, p = ui.app.fleet.pose(T.boat); if (!p?.vis || !ui.project({ ...p, top: 1 }, 0)) return 0; const y = ui.sy; return ui.project({ ...p, top: 1 + T.len / 2 }, 0) ? (y - ui.sy) * 1.35 : 60; }
+  // The box makes room for the arrow and its words: they never lie on what the box says.
+  room(el) { const C = document.body.classList; for (const [k, q] of [['to-nav', '#nav'], ['to-bar', '#bar'], ['to-box', '#chip .guide']]) C.toggle(k, !!el?.closest(q)); }
   key(T) { return `${this.ui.sim.s.guide.step}:${T.id}`; }
   // Everything goes dark but the holes of this path. '' takes the dark away.
   dark(path) { if (path === this.cut) return; this.cut = path; this.dim.classList.toggle('on', !!path); if (path) this.dim.style.clipPath = `path(evenodd, "${path}")`; }
-  hide() { if (!this.ring.hidden) this.ring.hidden = true; if (!this.arrow.hidden) this.arrow.hidden = true; document.body.classList.remove('to-nav'); this.dark(''); if (!this.note.hidden) { this.note.hidden = true; } }
+  hide() { if (!this.ring.hidden) this.ring.hidden = true; if (!this.arrow.hidden) this.arrow.hidden = true; this.room(null); this.dark(''); if (!this.note.hidden) { this.note.hidden = true; } }
   // What scrolls around it, and how much of that a head covers that stays in place.
   box(el) { for (let n = el.parentElement; n && n !== document.body; n = n.parentElement) if (n.scrollHeight > n.clientHeight + 4 && /auto|scroll/.test(getComputedStyle(n).overflowY)) return n; return null; }
   head(box) { const h = box.id === 'inspector' && box.querySelector('.p-head'); return h ? h.offsetHeight : 0; }
-  // The first time something is meant the panel moves to it by itself, slowly enough to be seen. A touch, the wheel or a key stops it.
+  // The panel moves to what is meant by itself, slowly enough to be seen. A touch, the wheel or a key stops it.
   begin(T) {
-    this.move = null; const { app } = this.ui; if (T.boat && !this.known.has(this.key(T)) && !this.aside && !app.following && !app.riding && this.size(T) < 44) app.focus({ kind: 'boat', id: T.boat });          // too far off to be told from the others: the view goes closer
-    if (!T.el || this.shown.has(T.id)) return; this.shown.add(T.id); this.move = { t: 0, el: T.el, top: T.top || null, from: null };
+    this.move = null; const { app } = this.ui; if (T.boat && !this.aside && !app.following && !app.riding && this.size(T) < 44) app.focus({ kind: 'boat', id: T.boat });          // too far off to be told from the others: the view goes closer
+    if (!T.el) return; this.move = { t: 0, el: T.el, top: T.top || null, from: null };
   }
   scroll(dt) {
     const M = this.move, box = this.box(M.el); if (!box) { this.move = null; return; } M.t += Math.min(dt, 0.05); if (M.t < WAIT) return;

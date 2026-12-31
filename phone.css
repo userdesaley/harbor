@@ -134,3 +134,4 @@ body.small.flat:not(.narrow):not(.map) #drawer { inset-inline: 16vw 0; box-shado
 /* the stars and the way to the next stage: a line of their own under the bar when upright */
 .tall.metered { --bar: 8.2rem; } .tall.metered #bar { padding-bottom: 3.8rem; } #bar .prog .to-next { display: flex; align-items: center; gap: 1rem; } #bar .prog .to-next .track { flex: 1 0 5rem; } #bar .prog { position: absolute; inset: auto 0 0 0; height: 3.8rem; display: flex; align-items: stretch; padding-inline: 0.4rem; border-top: 1px solid #2a4757; } #bar .prog button { height: 100%; min-height: 0; } #bar .prog .rep { flex: none; padding: 0 0.8rem; } #bar .prog .to-next { flex: 1; }
 .tall.to-nav #chip { bottom: calc(var(--foot) + var(--gap) + 4rem); transition: bottom 0.25s; }
+body:not(.tall).to-bar #chip { margin-top: 8.6rem; } .tall.to-box #chip .guide p { margin-bottom: 3.4rem; }

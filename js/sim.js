@@ -961,7 +961,7 @@ export class Sim {
     }
     // In the guide nobody waits for the second boat longer than one night: what is still missing then comes from the harbor authority.
     const short = this.guiding() && C.GUIDE[s.guide.step].id === 'second' ? Math.ceil(this.guideShort()) : 0;
-    if (short > 0 && short <= C.GUIDE_BONUS) { this.earn('other', short, 'Harbor authority bonus', {}, false); this.say(`The harbor authority wants to see a second boat here. It adds the missing ${usd(short)}.`, 'good'); }
+    if (short > 0 && short <= C.GUIDE_BONUS) { this.earn('other', short, 'Harbor authority bonus', {}, false); this.say(`The harbor authority wants to see a fishing boat here. It adds the missing ${usd(short)}.`, 'good'); }
     const spendPer = (this._perk('fuel', 'sales') + this._perk('restaurant', 'spend')) * (this.friend('bruno') ? D.FRIENDS.bruno : 1);
     let guests = 0; for (const v of s.visitors) if (v.nav.st === 'berth') { const m = Math.round(D.GUESTS.eq[BERTH[v.berth].size] * spendPer * this._club()); v.spent += m; guests += m; }
     this.earn('visitors', guests, 'Guests spending');
@@ -1067,12 +1067,12 @@ export class Sim {
   }
   _easyOffers() {
     const O = this.s.contracts.offers;
-    for (const r of ['bay', 'isle']) if (!O.some(c => c.kind === 'trips' && c.route === r)) this._offer('trips', r, 2, 3, D.JOBS.pay * 2 * D.ROUTES[r].pay, 2);
+    for (const r of ['bay', 'isle']) if (!O.some(c => c.kind === 'trips' && c.route === r)) this._offer('trips', r, 2, 3, this.learning() && !this.s.contracts.done ? C.WELCOME[r] : D.JOBS.pay * 2 * D.ROUTES[r].pay, 2);
   }
   _tripsPerDay(b, routeId) { const h = (this._minutes(b, routeId) + D.BOATS[b.type].turn) / HOUR; return D.ROUTES[routeId].pax ? Math.max(1, Math.floor((D.PAX_HOURS[1] - D.PAX_HOURS[0]) / h + 0.6)) : 22 / h; }
   _fleetTrips(route) { let n = 0; for (const b of this.s.boats) if (!b.lentUntil && D.BOATS[b.type].routes.includes(route)) n += this._tripsPerDay(b, route); return n; }
   _renewOffers() {
-    const s = this.s, O = s.contracts.offers; if (s.tier >= D.PAIR.tier) return this._clientsAsk();
+    const s = this.s, O = s.contracts.offers; if (this.learning()) return; if (s.tier >= D.PAIR.tier) return this._clientsAsk();
     for (let tries = 0; O.length < D.JOBS.offers && tries < 14; tries++) {
       const ease = s.contracts.done < 4 ? 0.65 : 1;            // the first jobs leave plenty of time to spare
       const kind = this.rand() < 0.7 ? 'trips' : 'catch', fleet = s.boats.filter(b => !b.lentUntil), dup = route => [...O, ...s.contracts.active].some(c => c.kind === kind && c.route === route);
@@ -1523,7 +1523,7 @@ export class Sim {
   lined() { return !this.learning() || !this.s.hands && this.s.guide.step >= AGAIN; }
   // The guide is over: life begins. What the sky does within twelve hours stays as it is, the first story comes next day at the earliest.
   _lifeBegins() {
-    const s = this.s, W = s.weather, end = Math.ceil((s.now + 12 * HOUR) / BLOCK_MIN) * BLOCK_MIN; s.lastEvent = s.lastTale = s.lastRare = s.lastSight = s.now;
+    this.s.contracts.offers.length = 0; this._renewOffers(); const s = this.s, W = s.weather, end = Math.ceil((s.now + 12 * HOUR) / BLOCK_MIN) * BLOCK_MIN; s.lastEvent = s.lastTale = s.lastRare = s.lastSight = s.now;
     while (W.length > 1 && W[W.length - 1].from >= end) W.pop(); const last = W[W.length - 1]; if (last.to > end && last.from < end) last.to = end; this._fc = null; this._extendWeather();
   }
   guideStepDone(id) {
@@ -1734,7 +1734,7 @@ export class Sim {
   }
   whyNotBuyBoat(type, berthId = null) {
     if (this.s.hands) return 'You cannot sail two boats. Hire a skipper first.';
-    if (!has(D.BOATS, type)) return 'There is no such boat.'; const T = D.BOATS[type], tier = this._needTier(T.tier); if (tier) return tier;
+    if (!has(D.BOATS, type)) return 'There is no such boat.'; const T = D.BOATS[type], tier = this._needTier(T.tier); if (tier) return tier; if (type !== 'fishing' && this.guiding() && this.s.boats.length < 2) return 'First comes the fishing boat. She sails at night too.';
     if (T.needs && !this.level(T.needs)) return 'Build a passenger terminal first.';
     if (berthId !== null) {
       const b = has(BERTH, berthId) ? BERTH[berthId] : null; if (!b || !this._berthOpen(berthId)) return 'This berth is not open.';
@@ -1917,8 +1917,8 @@ export class Sim {
   }
   whyNotSkipHands() { return this.s.hands ? '' : 'The beginning is already over.'; }
   skipHands() { if (this.whyNotSkipHands()) return false; B0.skip(this, D.START.money); return this._done(); }
-  // What is missing for the cheapest boat, 0 when there is enough.
-  guideShort() { return Math.max(0, Math.min(...Object.keys(D.BOATS).filter(t => D.BOATS[t].tier <= this.s.tier).map(t => this.price('boat', t))) - this.s.money); }
+  // What is missing for the fishing boat of the guide and her skipper, 0 when there is enough.
+  guideShort() { return Math.max(0, this.price('boat', 'fishing') + Math.min(...this.s.crew.map(k => 5 * this._wageOf('fishing', k)), 500) - this.s.money); }
   // The present step of the guide in words, as things stand now.
   guideText() {
     const s = this.s, G = C.GUIDE[s.guide.step], name = s.boats[0]?.name || 'your boat'; if (!G) return '';
@@ -1926,7 +1926,7 @@ export class Sim {
     if (G.id === 'income' && s.boats[0]?.trip) return `${name} is back at about ${this.at(this._readyAt(s.boats[0]) - D.BOATS[s.boats[0].type].turn)}. A trip pays when the boat is at the dock again.`;
     if (G.id === 'care') return s.guide.fuel ? `Now press Repair on her panel. Every trip wears ${name} down, and below 60% she breaks down more often.` : `Every trip uses fuel. Click ${name} at the dock and press Refuel.`;
     if (G.id === 'again') { const b = this.waiting()[0]; return b ? `${b.name} is back. This button does it all in one press: it fills her tank, repairs her if she needs it, and sends her again.` : `When ${name} is back, one press gets her ready and sends her again. The button appears when she is ready.`; }
-    if (G.id === 'second' && this.guideShort() > 0) return `Buy a second boat. You need ${usd(Math.ceil(this.guideShort()))} more for the cheapest one. Keep ${name} sailing until then.`;
+    if (G.id === 'second' && this.guideShort() > 0) return `Next comes a fishing boat, which sails at night too. You need ${usd(Math.ceil(this.guideShort()))} more for her and a skipper. Keep ${name} sailing until then.`;
     const alone = G.id === 'trouble' && this.alone(); if (alone) return `${alone.name} has come in, and she needs a skipper. Each has a strong side and a weak one. Or take the wheel yourself.`;
     return G.text;
   }

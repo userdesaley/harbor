@@ -3,7 +3,7 @@
 import { HULLS, BERTH } from './layout.js';
 
 const DAY = 1440, HOUR = 60;
-export const START_HANDS = { money: 60, debt: 8000, rep: 10, days: 6.5, jar: 2500, boat: 35, parts: 20 };
+export const START_HANDS = { money: 60, debt: 8000, rep: 10, days: 6.5, jar: 5000, boat: 35, parts: 20 };
 const NELL = 'Nell Quayle';
 // Fuel (litres) and wear of the trips you sail yourself, what is in the tank on the first day, and how cheap and quick Tomas repairs.
 export const CARE = { tank: 45, fuel: { mia: 35, tour: 25, fish: 25, isle: 40 }, wear: { mia: 3, tour: 3, fish: 4, isle: 6 }, price: 0.15, minutes: 45, least: 40, lamp: 150 };   // least: with too little money Tomas still fills her up to here; lamp: the first repair always leaves this much, so the lamp can be repaired the same evening
@@ -65,7 +65,7 @@ export const SCENES = {
   hire: [
     { text: 'Next morning you stand on the dock. For the first time, Sandpiper can leave without you.' },
     { who: 'tomas', text: 'Strange feeling, is it not? That is what a harbor is.' },
-    { who: 'k:Hugo Sands', text: 'We, um. The town put a jar on the bar. There is $2,500 in it. For the harbor. Do not thank us, it is embarrassing.' },
+    { who: 'k:Hugo Sands', text: 'We, um. The town put a jar on the bar. There is $5,000 in it. For the harbor. Do not thank us, it is embarrassing.' },
   ],
 };
 
