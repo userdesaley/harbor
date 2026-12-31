@@ -104,3 +104,10 @@
 .g-act { flex: none; width: 11.4rem; padding: 0.7rem 0.6rem; border-radius: var(--r); text-align: center; font-weight: 700; font-size: 1.3rem; background: #1f5f82; color: #fff; } .g-act.on { background: none; color: var(--ink-2); border: 1px solid var(--line); font-weight: 600; } .g-act.none { background: none; color: var(--ink-2); font-weight: 600; }
 .small .g-act { width: 8.6rem; } .flat .g-act { width: 8rem; }
 .small:not(.flat) .g-storm { row-gap: 0.7rem; padding-block: 0.8rem; } .small .g-storm .g-thing { padding-block: 0.5rem; } .small .g-storm .named .face { width: 4.4rem; height: 4.4rem; }
+
+/* the Night of Lights */
+.n-have { display: grid; gap: 0.5rem; } .n-dots { display: flex; flex-wrap: wrap; gap: 0.5rem; } .n-dots i { width: 1.2rem; height: 1.2rem; border-radius: 50%; background: #ffd24a; box-shadow: inset 0 0 0 1px #a8740b; } .n-dots i.on { background: var(--green); box-shadow: none; }
+.n-side { flex: none; display: grid; justify-items: center; gap: 0.4rem; } .n-need { font-size: 1.5rem; white-space: nowrap; } .box .g-storm .n-more { color: var(--red); } .box .g-storm .n-more.ok { color: var(--green); } .t-body .g-thing small.n-word, .n-word { color: var(--red); }
+.n-out { margin: 0; padding: 0; display: grid; gap: 0.7rem; list-style: none; text-align: start; } .n-out li { display: flex; gap: 0.8rem; align-items: flex-start; } .n-out .ic { flex: none; width: 2rem; height: 2rem; } .n-out .ok { color: var(--green); }
+.n-friends > div { display: flex; flex-wrap: wrap; gap: 0.6rem 1.2rem; margin-top: 0.5rem; } .n-friends span { display: grid; justify-items: center; gap: 0.2rem; } .n-friends .face { width: 4.4rem; height: 4.4rem; box-shadow: 0 0 0 2px #ffd24a, 0 0 1.4rem #ffcf5a; border-radius: 50%; }
+.flat .n-lights .g-list { grid-template-columns: repeat(3, minmax(0, 1fr)); } .flat .n-lights .g-thing { flex-direction: column; align-items: stretch; gap: 0.5rem; } .flat .n-lights .n-side { display: flex; justify-content: space-between; align-items: center; } .flat .n-lights .n-dots i { width: 1rem; height: 1rem; } .small .n-lights .g-act { width: 9.4rem; }

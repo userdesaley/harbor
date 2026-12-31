@@ -116,13 +116,14 @@ async function start() {
     // Nights with nothing to decide run at 4x from 22:00 to 05:30: no boat waits for you, and nothing urgent is open. A touch or a new card slows the clock down for a while.
     // night = the speed to go back to, rest = the seconds since the last touch.
     nightly(dt = 0.05) {
-      const h = sim.s.now / 60 % 24, dark = (h >= 22 || h < 5.5) && !(sim.galeOn() && h >= 22); this.rest += dt;      // nobody should miss the worst hours of the Great Storm
+      const h = sim.s.now / 60 % 24, dark = (h >= 22 || h < 5.5) && !(sim.galeOn() && h >= 22) && !this.lightsNight(); this.rest += dt;      // nobody should miss the worst hours of the Great Storm
       const free = dark && settings.fastNights && this.playing && !sim.s.hands && !this.holds && !this.skipping && !this.placement && !this.photo && !this.following && !this.riding && this.rest > 12 && !ui.drawer && !ui.scene() && !sim.learning()
         && !sim.s.cards.some(c => c.kind === 'urgent') && !sim.waiting().length;
       if (this.night ? !free : free && sim.speed && sim.speed < 4) { if (this.night) this.endNight(); else { this.night = sim.speed; sim.setSpeed(4); ui.dirty = true; } }
     },
     // The church on the hill at eight, at noon and at six.
     chime() { const h = Math.floor(sim.s.now / 60) % 24; if (h === this.hour) return; const first = this.hour === undefined; this.hour = h; if (!first && [8, 12, 18].includes(h) && this.playing && sim.speed && sim.speed < 4 && !this.skipping && !sim.s.hands) this.play('bell'); },
+    lightsNight() { const g = sim.s.lights; return !!g && sim.s.now >= g.at && sim.s.now < g.to + 200; },
     endNight() { if (!this.night) return; const v = this.night; this.night = 0; if (sim.speed) sim.setSpeed(v); this.ui.dirty = true; },
     wake() { this.rest = 0; this.endNight(); },
     unhold() { if (this.holds && !--this.holds) sim.setSpeed(this.resume); },
@@ -174,6 +175,10 @@ async function start() {
       this.ui.notices = this.ui.notices.filter(n => n.key !== 'sight');
       cam.stop(); cam.endFollow(); cam.idle = false; cam.saved = null; cam.glideTo({ x: P.x, y: P.y, z: P.z, dist: P.dist * cam.far, pitch: P.pitch, ...(P.yaw !== undefined && { yaw: P.yaw }) }, 2.2); this.ui.turn.back(18);
     },
+    // The Night of Lights: from the entrance out to sea, where the lights lie and the ships wait. Then the ships inside, with the new harbor behind them.
+    seeLights() { this.lookOut({ x: 48, y: 4, z: 262, dist: 285 * (cam.tall ? 1.3 : 1), pitch: 0.3, yaw: Math.PI - 0.12 }); },
+    seeOpening() { this.lookOut({ x: 176, y: 30, z: 84, dist: 290 * cam.far, pitch: 0.17, yaw: -0.22 }); },
+    lookOut(to) { this.ui.turn.stop(); this.stopFollow(); this.select(null); this.ui.closeDrawer(false); if (sim.speed > 1 && !this.holds) sim.setSpeed(1); this.rest = 0; cam.stop(); cam.idle = false; cam.saved = null; cam.atHome = false; cam.glideTo(to, 2.4); },
     // Close to somebody on the quay; when the story is over the view goes back, unless the player has moved it.
     lookFrom(P) {
       this.ui.turn.stop(); this.select(null); if (sim.speed > 1 && !this.holds) sim.setSpeed(1); this.stopFollow(); this.from = { view: { ...cam.goal }, home: cam.atHome, moves: cam.moves }; cam.stop(); cam.idle = false;
@@ -366,7 +371,7 @@ async function start() {
     app.endNight(); app.rest = Math.min(app.rest, -8); if (card.kind === 'urgent') app.phone?.buzz(40); if (card.kind !== 'urgent' || !settings.autoPause || !sim.speed) return;
     const v = sim.speed; sim.setSpeed(0); app.autoSpeed = v; ui.dirty = true;
   });
-  world.onBoom = () => app.play('boom'); world.onCrash = (x, z, size) => audio.crash(x, z, size); world.spray = (...a) => fleet.fx?.spray(...a); if (world.small) world.small.onSplash = () => app.play('plop');
+  world.onBoom = () => app.play('boom'); world.fleet = fleet; if (fleet.convoy) { audio.convoy = fleet.convoy; fleet.convoy.onGate = (type, x, z) => audio.pass(type, x, z); fleet.convoy.onSail = () => ui.notice({ key: 'lights', kind: 'good', icon: 'star', text: 'The first ships follow your lights.', act: ['Look', () => app.seeLights()], go: () => app.seeLights() }); } world.onCrash = (x, z, size) => audio.crash(x, z, size); world.spray = (...a) => fleet.fx?.spray(...a); if (world.small) world.small.onSplash = () => app.play('plop');
   // People on the quay wave when a boat with passengers comes or goes.
   const wave = e => { const m = sim.mover(e.id), p = m && sim.speed < 4 && fleet.pose(e.id); if (p?.vis && (e.own === false || m.trip && data.ROUTES[m.trip.route]?.pax || !m.trip)) world.wave?.(p.x, p.z); }; sim.on('depart', wave); sim.on('arrive', wave);
   sim.on('cardClosed', () => {

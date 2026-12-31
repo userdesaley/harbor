@@ -2,6 +2,7 @@
 // State: s.gale = null, or { at, to, base, price, list, picks, hired, fish, sent, seen, over, out } from the warning until the next one; s.nextGale = when the next may come.
 import * as D from './data.js';
 import { BERTH } from './layout.js';
+import * as NL from './lights.js';
 
 const DAY = 1440, HOUR = 60, G = D.GALE, clamp = (v, a, b) => Math.min(b, Math.max(a, v)), round = v => Math.round(v / 100) * 100;
 const HOUSES = ['fuel', 'workshop', 'restaurant', 'warehouse', 'boatyard', 'beachclub'];       // without the office and the terminal nothing would sail at all
@@ -49,7 +50,7 @@ export function view(sim) {
 // Called every hour. It never comes together with Vivian, a story, a test of the town or another storm, and it waits a day when one of them is there.
 export function hourly(sim, now) {
   const s = sim.s; if (s.tier < G.tier || sim.learning()) return; s.nextGale ??= now + G.first * DAY;
-  if (on(sim) || now < s.nextGale || now % DAY !== G.hour * HOUR || s.flag || s.exam?.on || s.contracts.active.some(c => c.aim === 'exam') || s.cards.some(c => c.key === 'tale' || c.kind === 'urgent') || sim.wx().state === 'storm' || sim.stormAhead()) return;
+  if (on(sim) || NL.on(sim) || now < s.nextGale || now % DAY !== G.hour * HOUR || s.flag || s.exam?.on || s.contracts.active.some(c => c.aim === 'exam') || s.cards.some(c => c.key === 'tale' || c.kind === 'urgent') || sim.wx().state === 'storm' || sim.stormAhead()) return;
   const list = pickList(sim, now + DAY); if (list.length < 3) return;
   const base = Math.max(G.base, sim.netPerDay()); s.gale = { at: now + DAY, to: now + DAY + G.long * HOUR, base, price: round(Math.max(G.least, G.hire * base)), list, picks: [], hired: false, fish: false, sent: 0, seen: false, over: false, out: null };
   s.weather = weather(s.weather, s.gale.at, s.gale.to, now); sim._fc = null;

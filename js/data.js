@@ -157,4 +157,8 @@ export const TOW = { share: 0.04, least: 250, dry: 1.5 };
 export const SERVICE = { tier: 2, days: 7, share: 0.035, fleet: 0.08, least: 1500, time: 0.5, fill: 0.9, needs: { fuel: 'fuel', repair: 'workshop', sea: null }, clean: 250, cleanLeast: 800 };
 export const LOAN = { offer: [0, 5000, 15000, 60000, 200000, 400000], cost: 1.2, parts: 10 };   // one at a time: get the offer, pay it back x cost in equal parts, one every morning
 export const SKILL = { pay: 0.03, pace: 0.02, risk: 0.9 };                 // what every skipper level above the first adds to the pay of a trip and to her speed, and the breakdowns that are left
+// The Night of Lights (js/lights.js), the opening of the Grand Harbor: hours ahead the news comes at least, the hour the fog comes, after how many hours it moves and how long it stays.
+// need = lights of a group and more = what the fog adds at midnight, as shares of your boats and one; alone = Vivian without a company. A finished story brings one light more.
+// The cruise ships pay a share of a day, the fishing families show you how to catch more, Vivian grows weaker and keeps away for some days. broken = reputation for leaving a group at midnight.
+export const LIGHTS = { ahead: 10, hour: 20, turn: 4, long: 6, need: { cruise: 0.45, fish: 0.36, vivian: 0.27 }, alone: 0.12, more: 0.5, cash: 0.6, fish: 0.05, weaker: 25, away: 7, rep: 3, broken: 3 };
 export const FINALE = { label: 'The Grand Harbor', stage: 300000, stages: 4, contracts: 5, minutes: 720 };

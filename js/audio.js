@@ -116,6 +116,17 @@ export class HarborAudio {
     }));
   }
   clink(pan) { const f = 1500 + Math.random() * 1400; this.shot(0.5, 0.05, pan, this.ambience, (g, t) => [0, 0.13 + Math.random() * 0.1].flatMap(d => [this.osc('sine', f, t + d, this.env(g, t + d, 0.5, 0.002, 0.25)), this.osc('sine', f * 2.41, t + d, this.env(g, t + d, 0.25, 0.002, 0.12))])); }
+  /* ---------- the Night of Lights ---------- */
+  // A ship calls out of the fog. Whoever is led gets an answer from your boats; the others call in vain.
+  call() {
+    const L = this.convoy?.ships.filter(o => o.off.fade > .5 && o.id.endsWith('0')); if (!L?.length) return; const o = L[Math.random() * L.length | 0]; this.place(o.off.x, o.off.z); this.horn(o.type, this.side, 0.13 + this.near * 0.4);
+    if (o.led) this.later(HORN[o.type].len * 1000 + 900, () => { this.horn('tug', -this.side * 0.6, 0.12); this.later(1100, () => this.horn('motorboat', this.side * 0.4, 0.1)); });
+  }
+  later(ms, fn) { setTimeout(() => { try { if (this.ctx?.state === 'running') fn(); } catch { /* silence */ } }, ms); }
+  // A ship comes in through the entrance.
+  pass(type, x, z) { try { if (!this.ctx) return; const T = this.ctx.currentTime; if (T - (this.last.pass ?? -9) < 1.4) return; this.last.pass = T; this.place(x, z); this.horn(type, this.side, 0.25 + this.near * 0.5); } catch { /* silence */ } }
+  // Everybody who came in sounds the horn, one after the other, and the bell on the hill joins in.
+  chorus(kinds) { this.later(1800, () => this.play('bell')); const L = [...kinds, 'tug', ...kinds, 'ferry', 'motorboat']; L.forEach((t, i) => this.later(2300 + i * 640 + Math.random() * 200, () => this.horn(t, (i % 3 - 1) * 0.5, 0.26))); }
   thunder() { this.shot(4.2, 0.55, Math.random() - 0.5, this.ambience, (g, t) => { const e = this.ctx.createGain(); e.gain.setValueAtTime(0, t); e.gain.linearRampToValueAtTime(0.9, t + 0.25); e.gain.linearRampToValueAtTime(0.4, t + 0.8); e.gain.linearRampToValueAtTime(0.7, t + 1.2); e.gain.exponentialRampToValueAtTime(0.001, t + 4); e.connect(g); const s = this.hiss(t, e, 'lowpass', 220); s.filter.frequency.exponentialRampToValueAtTime(60, t + 3.5); return [s]; }); }
   // A big wave breaks at x, z: a blow deep down, and the water that falls back. size: about 0.3 to 1.8.
   crash(x, z, size = 1) {
@@ -148,8 +159,8 @@ export class HarborAudio {
   // n notes of the chord of this moment, from a pitch upwards.
   tones(from, n) { try { const L = this.music?.tones(from, n); if (L?.length === n) return L; } catch { /* the home chord then */ } return tones([7, 11, 2], from, n); }
   background(env, T) {
-    const gale = clamp01(env.gale), howl = 0.5 + 0.5 * Math.sin(env.time * 0.29) * Math.sin(env.time * 0.71 + 2), wind = clamp01(env.wind), rain = clamp01(env.rain), near = Math.max(0.35, 1 - Math.max(0, this.ear.y - 20) / 260), t = env.time, sea = Math.min(1.6, env.amp), gust = 0.75 + 0.25 * Math.sin(t * 0.37) * Math.sin(t * 0.83 + 1);
-    set(this.waves.g, (0.16 + sea * 0.2) * near * (0.72 + 0.28 * Math.sin(t * 0.55) * Math.sin(t * 0.21 + 2)), T, 0.5); set(this.waves.f, 320 + sea * 260 + 90 * Math.sin(t * 0.5), T, 0.5);
+    const gale = clamp01(env.gale), howl = 0.5 + 0.5 * Math.sin(env.time * 0.29) * Math.sin(env.time * 0.71 + 2), wind = clamp01(env.wind), rain = clamp01(env.rain), fog = clamp01(env.lights), near = Math.max(0.35, 1 - Math.max(0, this.ear.y - 20) / 260) * (1 - 0.35 * fog), t = env.time, sea = Math.min(1.6, env.amp), gust = 0.75 + 0.25 * Math.sin(t * 0.37) * Math.sin(t * 0.83 + 1);
+    set(this.waves.g, (0.16 + sea * 0.2) * near * (0.72 + 0.28 * Math.sin(t * 0.55) * Math.sin(t * 0.21 + 2)), T, 0.5); set(this.waves.f, (320 + sea * 260 + 90 * Math.sin(t * 0.5)) * (1 - 0.45 * fog), T, 0.5);
     set(this.wind.g, wind * wind * 0.5 * gust + 0.015 + gale * 0.22 * howl, T, 0.6); set(this.wind.f, 260 + wind * 420 * gust + gale * 260 * howl, T, 0.6);
     set(this.rain.g, rain * 0.16, T, 1); set(this.rig.g, clamp01(env.night) * wind * 0.09 * gust * near + Math.max(0, wind - 0.7) * 0.1 * gust + gale * 0.16 * howl, T, 0.8); set(this.rig.f, (1150 + 500 * wind * gust) * (1 - gale * 0.5) + gale * 220 * howl, T, 0.8);      // in the Great Storm it howls deep
   }
@@ -180,6 +191,7 @@ export class HarborAudio {
     if (env.lightning > 0.5 && this.flash <= 0.5) this.nextThunder = Math.min(this.nextThunder, t + 0.7 + Math.random() * 1.8);
     this.flash = env.lightning || 0;
     if (env.look !== 'storm') this.nextThunder = t + 9; else if (t > this.nextThunder) { this.nextThunder = t + 14 + Math.random() * 14; this.thunder(); }
+    if (env.lights > 0.3) { if (t > (this.nextCall ?? 0)) { this.nextCall = t + 7 + Math.random() * 6; this.call(); } } else this.nextCall = t + 2;
     if (env.look !== 'fog') this.nextHorn = Math.max(this.nextHorn, t + 3); else if (t > this.nextHorn) { this.nextHorn = t + 22; this.foghorn(); }
   }
 
@@ -199,7 +211,7 @@ export class HarborAudio {
     on('built', () => this.play('build'));
     // The harbor has grown: its own tune, with everybody, and up to three of the boats at the docks sound their horns.
     on('tier', () => { this.play('tier'); this.music?.cue('quay'); [...new Set(sim.s.boats.map(b => b.type))].slice(-3).forEach((t, i) => setTimeout(() => { try { if (this.ctx?.state === 'running') this.horn(t, i * 0.5 - 0.5, 0.3); } catch { /* silence */ } }, 1900 + i * 850)); });
-    on('ending', () => { this.play('tier'); this.music?.cue('quay'); });                                          // cards and messages sound when they are shown, see news.js
+    on('ending', () => { this.play('tier'); this.music?.cue('quay'); this.chorus((sim.s.lights?.out || []).filter(o => o.ok).map(o => ({ cruise: 'liner', fish: 'fishing', vivian: 'yacht' })[o.key])); });                                          // cards and messages sound when they are shown, see news.js
   }
 }
 function set(p, v, t, tc) { p.setTargetAtTime(v, t, tc); }

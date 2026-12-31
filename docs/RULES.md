@@ -91,7 +91,17 @@ You need **any 3** goals from the list to reach a stage. On Hard you need **any 
 
 Big trips are private charters, island crossings and freight runs.
 
-**The end:** at stage 5 you build the Grand Harbor in 4 parts. Each costs $300,000 and takes 12 hours. The last part also needs 5 contracts finished during stage 5. The story then ends, but you can play on.
+**The end:** at stage 5 you build the Grand Harbor in 4 parts. Each costs $300,000 and takes 12 hours. The last part also needs 5 contracts finished during stage 5. Then comes the opening.
+
+**The Night of Lights** (numbers in `LIGHTS`, rules in `js/lights.js`) happens once, at 20:00, at least 10 hours after the last part is ready. Fog lies on the coast until 02:00, and three groups of ships need lights to find the way in. Harbors that were finished before this night existed get it too.
+- Your lights: one for each boat with a skipper, and one for each person whose story has reached the fourth chapter. All crewed boats are lights from 20:00 to 02:00 and do no other work.
+- What a group needs is a share of your boats plus one: cruise ships 45%, fishing families 36%, Vivian 27%. If you have bought her company, she comes alone and needs 12%. So there is enough for about two groups. A group gets all its lights or none.
+- You choose until 20:00. At midnight the fog moves over one group you lead, and it needs 50% more (of your boats plus one, like the shares above). If enough lights are free, they go there by themselves. If not, that group has lost its lights, and you choose again until 02:00.
+- Leaving a group that you led at 20:00 costs 3 points of reputation. If you choose nothing, Tomas chooses. At 02:00 he also uses the lights that are left.
+- **Cruise ships** pay 60% of a day's income. **Fishing families:** fish trips bring 5% more, for good. **Vivian** leaves at once, keeps away for 7 days and loses 25 strength; without a company she brings 3 points of reputation instead. Groups without lights wait outside and come in the morning. Nothing is lost.
+- Then the story ends with 10 points of reputation, but you can play on. The Great Storm and Vivian wait while the night is on its way.
+
+The ships you lead sail in from 00:45 on. When the night is over there are fireworks. Until they end, the night does not run fast by itself.
 
 ## 5. Boats
 

@@ -56,6 +56,8 @@ export function news(ui) {
   on('tip', e => ui.tell({ text: e.text, kind: 'tip', key: `tip-${e.key}`, go: () => ui.show(e.key) }, 3));
   // The Great Storm has a page of its own, so the ordinary storm messages keep quiet.
   on('gale', e => { if (app.guided) app.endSkip(); if (e.state === 'over') { ui.unsay('storm'); return; } if (e.state === 'here') ui.notice({ key: 'storm', kind: 'bad', icon: 'storm', text: `The Great Storm is here.${e.tomas > 0 ? ' Tomas chose for the free teams.' : ''}`, act: ['See your teams', () => ui.showGale()], go: () => ui.showGale() }); });
+  // The Night of Lights: its pages open by themselves, this says when the boats go out.
+  on('lights', e => { if (app.guided) app.endSkip(); if (e.state === 'here') ui.notice({ key: 'lights', kind: 'good', icon: 'star', text: `The fog is here. Your boats light the way.${e.tomas > 0 ? ' Tomas chose for you.' : ''}`, act: ['See your lights', () => app.seeLights()], go: () => ui.showLights() }); if (e.state === 'over') ui.unsay('lights'); });
   on('weather', e => {
     if (sim.galeOn()) { const g = sim.gale(); if (e.soon) { if (app.guided) app.endSkip(); ui.notice({ key: 'storm', kind: 'bad', icon: 'storm', text: `The Great Storm comes at ${at(g.at)}.${g.free ? ` You can still save ${many(g.free, 'more thing')}.` : ''}`, act: sim._shy().length ? ['Recall the boats', () => sim.recallShy()] : ['See your teams', () => ui.showGale()], go: () => ui.showGale() }); } return; }
     if (e.soon && app.guided) app.endSkip();

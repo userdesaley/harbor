@@ -29,6 +29,7 @@ function now(ui, T) {
   const { sim } = ui, s = sim.s, V = T.flag, out = [], add = (...r) => out.push(r), due = t => dayOf(t) > T.day ? 'tomorrow' : 'today', black = [...new Set(T.sea.filter(r => r.black).map(r => r.place))], free = T.sea.reduce((n, r) => n + (r.black ? 0 : r.free), 0);
   if (V) add(pic('flag'), V.deal ? `You made a deal with Vivian. She keeps away for ${DEAL.days} days.` : V.have >= V.n ? `Your boats meet Vivian at ${V.place}, ${due(V.at)} at noon.` : V.kind === 'place' ? `Vivian comes to ${V.place} ${due(V.at)} at noon.` : [`Vivian comes ${due(V.at)} at noon.`, ' ', V.wants]);
   const gale = sim.gale(); if (gale && !gale.over) add(icon('storm'), gale.open ? `The Great Storm comes ${due(gale.at)} at ${at(gale.at)}. ${gale.free ? `You can still save ${many(gale.free, 'more thing')}.` : 'You have chosen what to save.'}` : 'The Great Storm is here.');
+  const N = sim.lightsOn() && sim.lights(); if (N) add(icon('star'), N.state === 'before' ? `The Night of Lights is ${due(N.at)} at ${at(N.at)}. You have ${many(N.free, 'free light')}.` : 'The Night of Lights is here.');
   for (const p of s.plots) if (p?.hurt) add(icon('warn'), `${D.BUILDINGS[p.type].label}: broken by the storm. It does not help you until you repair it.`);
   if (black.length) add(pic('flag'), `Vivian is at ${listed(black)}: half pay.`);
   for (const j of T.jobs) add(icon('contracts'), `${j.title}: ${Math.ceil(j.need - j.have)} to go, due ${due(j.due)} at ${at(j.due)}.`);

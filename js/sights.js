@@ -14,10 +14,10 @@ export class Sights {
   // Where to look. The balloon and the old ship move, so their place depends on the time.
   point(kind, sight, now) {
     const S = SIGHTS[kind], u = sight ? (now - sight.from) / (sight.until - sight.from) : .5, p = { x: S.x, y: S.y, z: S.z, dist: S.dist, pitch: S.pitch, yaw: S.yaw };
-    if (kind === 'balloon') p.x += (u - .5) * 130; else if (kind === 'ghost') p.x += (.5 - u) * 90; return p;
+    if (this.opening && kind === 'fireworks') { p.x = 176; p.y = 34; p.dist = 290; p.pitch = .17; p.yaw = -.22; } if (kind === 'balloon') p.x += (u - .5) * 130; else if (kind === 'ghost') p.x += (.5 - u) * 90; return p;
   }
   update(dt, env, sim) {
-    const v = sim.s.sight, kind = v ? v.kind : null;
+    const v = sim.s.sight, kind = v ? v.kind : null, L = sim.s.lights; this.opening = !!L?.over && !!v && v.from >= L.to && v.from < L.to + 60;      // the fireworks of the Night of Lights rise in front of the Grand Harbor
     if (kind !== this.kind) { if (this.kind) this.made[this.kind].visible = false; if (this.spray) this.spray.visible = false; this.kind = kind; if (kind) { this.made[kind] ||= this[kind](); this.made[kind].visible = true; } }
     if (!kind) return; const u = (sim.s.now - v.from) / (v.until - v.from), q = this.point(kind, v, sim.s.now);
     this.part = smooth(Math.min(u, 1 - u) * 18); this[`${kind}Move`](this.made[kind], q, env, Math.min(dt, .1), u);
@@ -112,10 +112,11 @@ export class Sights {
     this.vel = new Float32Array(n * 3); this.burst = Array.from({ length: BURSTS }, (_, i) => ({ t: -.3 - i * .55, x: 0, y: 60, z: 90, col: this.c.clone(), up: false })); for (const b of this.burst) this.load(b); return this.add(m);
   }
   load(b) {
-    const S = SIGHTS.fireworks; b.x = S.x + (this.rnd() - .5) * 110; b.z = S.z + 30 + this.rnd() * 40; b.y = 48 + this.rnd() * 34; b.up = false; b.kind = this.rnd() * 3 | 0; b.col.set(['#ffd24a', '#ff6a4d', '#7fd4ff', '#8dff9a', '#ff8ad0', '#fff1d0'][this.rnd() * 6 | 0]);
+    const S = SIGHTS.fireworks; b.x = (this.opening ? 176 : S.x) + (this.rnd() - .5) * (this.opening ? 200 : 110); b.z = S.z + 30 + this.rnd() * 40; b.y = 48 + this.rnd() * 34; b.up = false; b.kind = this.rnd() * 3 | 0; b.col.set(['#ffd24a', '#ff6a4d', '#7fd4ff', '#8dff9a', '#ff8ad0', '#fff1d0'][this.rnd() * 6 | 0]);
     const j = this.burst.indexOf(b) * SPARKS; for (let i = 0; i < SPARKS; i++) { const u = this.rnd() * 2 - 1, a = this.rnd() * TAU, r = Math.sqrt(1 - u * u), v = b.kind === 1 ? 29 : 14 + this.rnd() * 20, o = (j + i) * 3; this.vel[o] = Math.cos(a) * r * v; this.vel[o + 1] = u * v; this.vel[o + 2] = Math.sin(a) * r * v; if (b.kind === 2) { this.vel[o + 1] *= .15; this.vel[o] *= 1.300; this.vel[o + 2] *= 1.300; } }
   }
   fireworksMove(m, q, env, dt, u) {
+    m.material.size = this.opening ? 4.9 : 3.8;
     const P = m.geometry.attributes.position.array, C = m.geometry.attributes.color.array, RISE = 1.300, LIFE = 2.700;
     for (let k = 0; k < BURSTS; k++) {
       const b = this.burst[k]; b.t += dt; const j = k * SPARKS;

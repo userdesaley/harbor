@@ -67,7 +67,7 @@ export class Bot {
   look() {
     if (this.o.until && this.sim.day() > this.o.until) this.o = { ...BASE };
     const { o, sim } = this, six = !o.dawn || !this.looked || sim.s.now % DAY === 6 * HOUR, dawn = !this.looked || sim.s.now % DAY === 6 * HOUR, may = part => o.slow?.includes(part) ? dawn : six || o.often?.includes(part); this.looked = true;
-    if (o.cards && may('cards')) this.cards(); if (may('contracts')) this.contracts(); if (o.town && may('town')) this.town(); if (may('vivian')) this.vivian(); this.gale(); if (may('guests')) this.guests(); if (may('guests')) this.arrange(); if (may('grow')) this.grow(); if (may('sail') || !sim.mayRepeat() || sim.s.boats.some(b => sim.needs(b))) this.sail(); if (o.chaos) this.chaos();
+    if (o.cards && may('cards')) this.cards(); if (may('contracts')) this.contracts(); if (o.town && may('town')) this.town(); if (may('vivian')) this.vivian(); this.gale(); this.lights(); if (may('guests')) this.guests(); if (may('guests')) this.arrange(); if (may('grow')) this.grow(); if (may('sail') || !sim.mayRepeat() || sim.s.boats.some(b => sim.needs(b))) this.sail(); if (o.chaos) this.chaos();
   }
   count(type) { return this.sim.s.boats.filter(b => b.type === type && !b.lentUntil).length; }
   able(b) { const { sim } = this, T = D.BOATS[b.type]; return T.needs && !sim.level(T.needs) ? [] : T.routes.filter(r => D.ROUTES[r].tier <= sim.s.tier && !(this.o.town !== 'idle' && sim.resting(r))); }
@@ -141,6 +141,8 @@ export class Bot {
     if (have < f.n || (['judge', 'nodeal'].includes(o.flag) && loss + this.need('turned') < cost)) { sim.letGo(); return; } for (const b of crew) sim.guard(b.id);
   }
 
+  // The Night of Lights: as many groups as there are lights for, or by chance.
+  lights() { const { sim, o } = this, g = sim.lights(); if (!g?.open || o.gale === 'no') return; for (const x of g.groups) if (o.chaos ? this.rnd() < 0.3 : !x.on) sim.light(x.key); }
   // The Great Storm: the dearest things get the teams, a third team is hired when what it saves is worth more, and what is broken is repaired.
   gale() {
     const { sim, o } = this, g = sim.gale(); for (let i = 0; i < sim.s.plots.length; i++) if (!sim.whyNotMend(i)) sim.mend(i); if (!g?.open || o.gale === 'no') return;

@@ -16,6 +16,7 @@ import { Till } from './till.js';
 import { news } from './news.js';
 import { askPanel, guestsTab, rivalPanel, todayBox } from './today.js';
 import { galeBox } from './galepage.js';
+import { endingBox, lightsBox } from './lightspage.js';
 import { lang, languages, setLang, tr } from './lang.js';
 import { installed, lever } from './phone.js';
 import { fetchFaces } from './faces.js';
@@ -194,7 +195,7 @@ export class UI {
     on('change', () => { this.dirty = true; }); on('speed', () => { this.dirty = true; });
     on('reset', () => { this.till.reset(); this.lead.reset(); this.turn.reset(); this.teller.clear(); this.unseen.clear(); this.home.clear(); this.queue.length = 0; this.tale = null; this.notices.length = 0; this.confirm = this.renaming = this.forBerth = null; this.openAlert = null; this.alertOrder = []; for (const f of this.floats) f.id = null; if (app.playing) app.select(null); this.dirty = true; });
     on('morning', () => { if (this.stored('harbor-today') === 'open') { this.todayDue = true; this.morning(); } });
-    on('tier', e => { this.dialog({ name: 'tier', data: e }); app.phone?.buzz([40, 60, 40, 60, 120]); }); on('ending', e => this.dialog({ name: 'ending', data: e.stats }));
+    on('tier', e => { this.dialog({ name: 'tier', data: e }); app.phone?.buzz([40, 60, 40, 60, 120]); });
     on('sold', e => { if (app.selection?.id === e.id) app.select(null); });
     on('scene', () => { this.held = null; this.confirm = null; app.dockView?.(); this.dirty = true; });
     on('step', e => { app.play(e.id === 'hire' || e.id === 'bank' ? 'tier' : 'success'); this.dirty = true; });
@@ -311,7 +312,7 @@ export class UI {
   frame(dt) {
     const { app } = this; this.time += dt; this.clock += dt;
     if (this.toastLeft > 0 && (this.toastLeft -= dt) <= 0) this.$toast.hidden = true;
-    if (this.todayDue) this.morning(); this.galeWaits();
+    if (this.todayDue) this.morning(); this.galeWaits(); this.lightsWait();
     const free = this.free(), told = this.teller.next(dt, free, !this.reading()); if (told) { if (told.card) this.deal(told.card); else this.notice(told); }
     if (!free || this.teller.wait.length) this.calm = Math.min(this.calm, 8); else if ((this.calm += dt) >= (app.following || app.riding ? 26 : HUSH)) this.quietMoment();
     if (this.small && this.openAlert && (this.openFor += dt) > CARD_OPEN && this.openFor < Infinity) { this.openAlert = ''; this.openFor = 0; this.dirty = true; }       // a card nobody answers folds into one line, and the harbor is in sight again
@@ -836,8 +837,8 @@ export class UI {
   finaleView() { return [this.head(D.FINALE.label, () => this.close()), this.finaleCard()]; }
   finaleCard() {
     const { sim } = this, F = sim.s.finale, w = sim.whyNotBuildFinale(), n = D.FINALE.stages;
-    return h('div', { class: 'card wide-card', key: 'finale' }, h('b', null, D.FINALE.label, h('span', null, F.stage >= n ? 'Finished' : `${usd(D.FINALE.stage)} for each of ${n} stages`)), h('p', null, F.stage >= n ? 'The landmark of the whole coast.' : 'The old yard in the east becomes a landmark, in ' + `${n} stages of ${D.FINALE.minutes / 60} hours each. The last stage also needs ${D.FINALE.contracts} contracts finished as a ${D.TIERS[5].name}.`),
-      this.meter('Stages', `${F.stage} of ${n}`, F.stage / n), F.left > 0 ? [h('p', null, `Building stage ${F.stage + 1}, ${hm(F.left)} left.`), this.helped()] : F.stage < n && [this.btn(`Build stage ${F.stage + 1}`, () => { if (sim.buildFinale()) this.app.play('build'); }, { why: w, cls: 'main' }), this.why(w)]);
+    return h('div', { class: 'card wide-card', key: 'finale' }, h('b', null, D.FINALE.label, h('span', null, F.stage >= n ? 'Finished' : `${usd(D.FINALE.stage)} for each of ${n} stages`)), h('p', null, F.stage >= n ? sim.s.ended ? 'The landmark of the whole coast.' : 'It is ready. Now comes the opening night.' : 'The old yard in the east becomes a landmark, in ' + `${n} stages of ${D.FINALE.minutes / 60} hours each. The last stage also needs ${D.FINALE.contracts} contracts finished as a ${D.TIERS[5].name}.`),
+      this.meter('Stages', `${F.stage} of ${n}`, F.stage / n), F.left > 0 ? [h('p', null, `Building stage ${F.stage + 1}, ${hm(F.left)} left.`), this.helped()] : F.stage < n && [this.btn(`Build stage ${F.stage + 1}`, () => { if (sim.buildFinale()) this.app.play('build'); }, { why: w, cls: 'main' }), this.why(w)], sim.lightsOn() && this.btn('The Night of Lights', () => { this.closeDrawer?.(); this.showLights(); }, { cls: 'main', key: 'lights' }));
   }
 
   /* ---------- drawers ---------- */
@@ -1297,18 +1298,22 @@ export class UI {
   // The button at the end of the page. In the morning it always starts the clock, also when the game was paused before.
   endToday(start) { const { app } = this; if (start && !app.resume && !this.sim.s.cards.some(c => c.kind === 'urgent')) app.resume = app.lastSpeed || 1; this.closeDialog(); }
   showIdle() { const idle = this.sim.s.boats.filter(b => this.sim.status(b.id).key === 'idle'); if (idle.length === 1) return this.app.visit({ kind: 'boat', id: idle[0].id }); this.filter = 'idle'; this.fleetShown = []; this.openDrawer('fleet'); }
-  weather() { if (this.sim.s.hands) this.toggleDrawer('weather'); else if (this.sim.galeOn()) this.showGale(); else this.openToday(); }
+  weather() { if (this.sim.s.hands) this.toggleDrawer('weather'); else if (this.sim.galeOn()) this.showGale(); else if (this.sim.lightsOn()) this.showLights(); else this.openToday(); }
   // The page of the Great Storm. It opens by itself twice: when Tomas warns you, and on the morning after, once the player is done with what is in hand.
   showGale() { const { app, sim } = this; if (!sim.s.gale || !app.playing || this.dialogs.length || this.scene()) return false; if (app.skipping) app.endSkip(); if (app.placement) app.endPlacement(); app.play('open'); this.dialog({ name: 'gale' }); sim.galeSeen(); return true; }
   galeBox() { return galeBox(this); }
   galeWaits() { const g = this.sim.s.gale, { app } = this; if (!g || g.seen || this.todayDue || this.dialogs.length || app.placement || app.photo || app.wheel?.on || this.scene() || this.tale) return; this.showGale(); }
+  // The Night of Lights opens its page when the news comes and at midnight, and ends with the ending.
+  showLights() { const { app, sim } = this, g = sim.s.lights; if (!g || !app.playing || this.dialogs.length || this.scene()) return false; if (app.skipping) app.endSkip(); if (app.placement) app.endPlacement(); app.play(g.over ? 'success' : 'open'); this.dialog({ name: g.over ? 'ending' : 'lights' }); sim.lightsSeen(); return true; }
+  lightsBox() { return lightsBox(this); }
+  lightsWait() { const g = this.sim.s.lights, { app } = this; if (!g || g.seen || this.todayDue || this.dialogs.length || app.placement || app.photo || app.wheel?.on || this.scene() || this.tale) return; this.showLights(); }
   todayBox() { return todayBox(this); }
   drawDialog(fresh = false) {
     const d = this.dialogs[this.dialogs.length - 1], el = this.$dialog; if (this.held === el && !fresh) return;
     const others = ['scene', 'wheel', 'bar', 'chip', 'alerts', 'inspector', 'drawer', 'strip', 'nav', 'tools']; for (const n of others) this[`$${n}`].inert = !!d;
     el.hidden = !d; if (!d) return;
-    el.className = `ui dlg-${d.name}${d.name === 'gale' ? ' dlg-today' : ''}`;
-    patchKids(el, [h('div', { class: 'box', key: d.name, role: 'dialog', 'aria-modal': 'true', 'aria-label': { title: 'Harbor', fresh: 'New harbor', settings: 'Settings', note: 'Write a note', welcome: 'Welcome back', install: 'Install the game', tier: 'New stage', ending: 'The Grand Harbor', today: 'Today', gale: 'The Great Storm' }[d.name], tabindex: '-1', onkeydown: e => this.trap(e) }, flat([this[`${d.name}Box`](d)]))]);
+    el.className = `ui dlg-${d.name}${['gale', 'lights'].includes(d.name) ? ' dlg-today' : ''}`;
+    patchKids(el, [h('div', { class: 'box', key: d.name, role: 'dialog', 'aria-modal': 'true', 'aria-label': { title: 'Harbor', fresh: 'New harbor', settings: 'Settings', note: 'Write a note', welcome: 'Welcome back', install: 'Install the game', tier: 'New stage', ending: 'The Grand Harbor', today: 'Today', gale: 'The Great Storm', lights: 'The Night of Lights' }[d.name], tabindex: '-1', onkeydown: e => this.trap(e) }, flat([this[`${d.name}Box`](d)]))]);
     if (fresh) { const box = el.firstChild; (box.querySelector('[data-first], .set-body button, .set-body input') || box).focus({ preventScroll: true }); }
   }
   trap(e) {
@@ -1347,11 +1352,7 @@ export class UI {
     return [h('div', { class: 'paper', key: 'paper', 'aria-hidden': 'true' }, Array.from({ length: 34 }, (_, i) => h('i', { key: `p${i}`, style: `left:${(i * 29.3 + 4) % 100}%;background:${['#ffd24a', '#a93226', '#1f5c7d', '#f4eddc', '#2b6b4f'][i % 5]};--x:${(i * 37) % 160 - 80}px;--r:${(i * 151) % 720 - 360}deg;animation-delay:${(i * 0.137) % 1.6}s` }))), h('p', { class: 'over' }, 'Your harbor has grown'), h('h1', null, t.name), t.test && h('p', { class: 'ok' }, icon('good'), t.test === 'best' ? 'You passed the test with time to spare.' : 'You passed the test of the town.'), t.grant ? h('p', null, `The town pays you a grant of ${usd(t.grant)}.`) : null, h('h3', null, 'New from now on'), h('ul', null, (UNLOCKS[t.tier] || []).map(x => h('li', null, x))),
       h('div', { class: 'row' }, h('button', { class: 'main', 'data-first': true, onclick: () => { this.closeDialog(); this.build(t.tier === 5 ? 'projects' : 'buildings'); } }, 'See what you can build'), this.btn('Carry on', () => this.closeDialog()))];
   }
-  endingBox(d) {
-    const s = this.sim.s, T = d.data || s.stats, rows = [['Days', this.sim.day()], ['Earned', usd(s.earned)], ['Trips', T.trips], ['Fish landed', `${Math.round(T.lots)} lots`], ['Guests', T.visitors], ['Happy guests', T.happy], ['Contracts', T.contracts], ['Vivian turned back', T.turned], ['Deals with Vivian', T.deals], ['Boats', s.boats.length]];
-    return [h('p', { class: 'over' }, 'It is done'), h('h1', null, 'The Grand Harbor!'), h('p', null, 'You started with one old motorboat. Now ships from everywhere steer by your lights. Well done, harbormaster!'), h('dl', null, rows.map(([a, b]) => [h('dt', { key: a }, a), h('dd', { key: `${a}v` }, String(b ?? 0))])),
-      h('div', { class: 'row' }, h('button', { class: 'main', 'data-first': true, onclick: () => { this.closeDialog(); this.app.visit({ kind: 'finale' }); } }, 'Play on'))];
-  }
+  endingBox() { return endingBox(this); }
   // A word to whoever builds the game, at the moment it comes to mind. It goes into the diary, with the day and the page.
   noteBox() {
     const { app } = this, T = this.text, done = () => { if (!T.note?.trim()) return; app.diary?.note(T.note); T.note = ''; this.closeDialog(); this.toast('Written into the diary.'); };

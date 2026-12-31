@@ -46,13 +46,13 @@ export class Offshore {
     const R = rivalAt(s, now, {});
     if (R) { this.was = [R.x, R.z]; this.away = null; } else if (this.was) { this.away = { P: [this.was, ...(this.was[1] < 520 ? [[-165, Math.max(this.was[1] + 60, 480)]] : []), LURK, ...SEA], t: now }; this.was = null; }
     if (this.away && now - this.away.t > 5 * H) this.away = null;
-    if (R || this.away) out.push({ id: 'rival', type: 'yacht', name: 'Vivian', livery: 6, berth: null, off: R || this.away, nav: { st: 'work' } });
+    if ((R || this.away) && !(s.lights && now >= s.lights.at && now < s.lights.to)) out.push({ id: 'rival', type: 'yacht', name: 'Vivian', livery: 6, berth: null, off: R || this.away, nav: { st: 'work' } });
     return out;
   }
   // Fills in the pose of a vessel of this list, or of a guest who has just been welcomed and is still outside. real: where the rules have her.
   pose(m, now, r) {
     if (m.id === 'rival') { const O = m.off; if (O.P) { const u = (now - O.t) / (5 * H); along(O.P, u, r); r.v = 12; r.fade = Math.min(1, (1 - u) * 6); } else { r.x = O.x; r.z = O.z; r.h = O.h; r.v = O.v; r.fade = 1; } r.vis = true; r.st = 'work'; return true; }
-    if (m.off) { r.x = m.off.x; r.z = m.off.z; r.h = m.off.h; r.v = 0; r.vis = true; r.fade = 1; r.st = 'work'; return true; }
+    if (m.off) { r.x = m.off.x; r.z = m.off.z; r.h = m.off.h; r.v = m.off.v || 0; r.vis = true; r.fade = m.off.fade ?? 1; r.st = 'work'; return true; }
     const spot = this.spots.get(m.id); if (!spot) return false; if (r.vis && r.z <= 232 && m.nav.st !== 'work') { this.spots.delete(m.id); return false; }
     const far = m.nav.st === 'work' ? 0 : Math.max(0, Math.min(1, (1050 - r.z) / (1050 - 232))), P = [[spot.x, spot.z], [spot.x + Math.sin(spot.h) * 14, spot.z + 6], [spot.side < 0 ? 40 : 84, 236], [62, 233]], z = r.h;
     if (!far) { r.x = spot.x; r.z = spot.z; r.h = spot.h; r.v = 0; } else { along(P, Math.sqrt(far) * 0.5 + far * 0.5, r); const k = Math.max(0, (far - 0.9) * 10); r.h += Math.atan2(Math.sin(z - r.h), Math.cos(z - r.h)) * k; r.v = 5; }
