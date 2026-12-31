@@ -56,3 +56,40 @@ body:not(.small) .dlg-settings .set-body { padding: 1.6rem 2.4rem; margin: 0; ba
 /* the menu hangs from the bar like a board, and what lies on the picture has a fine second line */
 .menu-pop { background: var(--rope) repeat-x bottom, var(--grain), linear-gradient(var(--board), var(--board-2)); padding-bottom: 6px; } #bar .menu-pop button { color: var(--cream); } #bar .menu-pop button + button { border-top: 1px solid #ffffff24; } .menu-pop kbd { color: var(--on-ink-2); } .menu-pop .ic { color: #dcbc83; } @media (hover: hover) { #bar .menu-pop button:hover { background: #ffffff1a; } }
 .turn, .next, .guide, .strip-info { background: var(--chart), var(--paper); } .turn { box-shadow: inset 0 0 0 1px #c9b27c, var(--shadow); }
+
+/* ---- the same labels on every page ---- */
+/* the state of a thing is a stripe at the side: yours, waits, done, in trouble */
+.card.have, .card.done, .card.fresh { border-inline-start: 4px solid var(--sea); box-shadow: 0 1px 0 #b9a77c; } .card.done { border-inline-start-color: var(--green); } .card.fresh { border-color: var(--green); }
+.card.off { border-style: dashed; background: #fbf5e699; } .card h3 { margin: 0; }
+.pips { display: flex; align-items: center; gap: 0.5rem; } .pips i { width: 1.8rem; height: 1rem; border-radius: 0.2rem 0.2rem 0.6rem 0.6rem; box-shadow: inset 0 0 0 1.5px #a8946a; } .pips i.own { background: var(--sea); box-shadow: none; } .pips i.guest { background: var(--flag); box-shadow: inset 0 0 0 1.5px #b98500; } .pips span { margin-inline-start: 0.4rem; } .pips.level i { width: 2.4rem; height: 0.6rem; border-radius: 0.3rem; }
+.d-build .b-meters { padding: 0.5rem 0; border-block: 1px dashed #d3c5a2; } .d-build .b-m { flex-direction: column; gap: 0; } .d-build .b-m > span { font-size: 1.2rem; }
+.notyet { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 26rem), 1fr)); gap: 0.8rem; } .notyet li { align-content: flex-start; padding: 0.8rem 1rem; border: 1px dashed #b9a77c; border-radius: var(--r); } .notyet li b { width: 100%; color: var(--ink); }
+/* reputation */
+.g-stars { gap: 0.8rem; } .s-sum > b { align-items: center; } .s-sum .track { height: 0.8rem; } .s-sum .track i { background: #d99a00; } .updown { gap: 0.8rem; font-size: 1.4rem; } .updown > div { padding: 0.9rem 1.1rem; background: #fbf5e6; border: 1px solid #d3c5a2; border-inline-start: 4px solid var(--green); border-radius: var(--r); box-shadow: 0 1px 0 #b9a77c; } .updown > div + div { border-inline-start-color: var(--red); } .tall .updown { grid-template-columns: 1fr; }
+/* guests */
+.asks-guests .t-viv { padding: 0.7rem 1rem; background: #fbf5e6; border: 1px solid #d3c5a2; border-inline-start: 4px solid #17181d; border-radius: var(--r); box-shadow: 0 1px 0 #b9a77c; }
+.asks-guests .t-guest { background: #fbf5e6; border: 1px solid #d3c5a2; border-inline-start: 4px solid var(--flag); box-shadow: 0 1px 0 #b9a77c; } .asks-guests .t-guest.none { background: #fbf5e699; border-style: dashed; border-inline-start: 4px solid #b9a77c; box-shadow: none; } .asks-guests .t-guest.done { border-inline-start-color: var(--green); } .asks-guests .t-guest[aria-expanded=true] { border-color: var(--sea); background: #fffaf0; }
+/* people, money, the log */
+.crew button { background: #fbf5e6; border-color: #d3c5a2; border-inline-start: 4px solid var(--sea); box-shadow: 0 1px 0 #b9a77c; } @media (hover: hover) { .crew button:hover { background: #fffaf0; } }
+.m-left { padding: 1.2rem 1.4rem; background: #fbf5e6; border: 1px solid #d3c5a2; border-radius: var(--r); box-shadow: 0 1px 0 #b9a77c; } .small .m-left { padding: 1rem; } .m-left, .m-left > * { min-width: 0; }
+.log li { padding: 0.6rem 0.2rem; border-bottom: 1px dashed #c4b283; }
+/* the board of a boat, a berth, a building or a guest */
+.i-body > .p-head { color: var(--cream); background: none; border-image: var(--grain) fill 0; border-image: linear-gradient(var(--board), var(--board-2)) fill 0 / 0 / 0 100vw; box-shadow: none; padding-bottom: 0.7rem !important; } .i-body > .p-head h2, .i-body > .p-head h2 button, .i-body > .p-head button { color: var(--cream); } .i-body > .p-head .ic { color: inherit; } @media (hover: hover) { .i-body > .p-head button:hover { background: #ffffff1f; } }
+.i-body > .p-head::after { bottom: 0; } .i-body > .p-head + * { margin-top: 0.8rem; } .i-body > .p-head input { color: var(--ink); } .tall .i-body > .p-head::before { background: #ffffff66; }
+.state { background: #fbf5e6; border: 1px solid #d3c5a2; border-inline-start: 4px solid var(--sea); box-shadow: 0 1px 0 #b9a77c; } .state .track { background: #e6dabc; } .state.s-idle { border-inline-start-color: var(--flag); } .state.s-trouble { border-inline-start-color: var(--red); } .meters .track i { background: var(--green); } .meters .low .track i { background: var(--red); }
+.brings { background: #fbf5e6; border: 1px solid #d3c5a2; }
+/* settings: every group is a label of its own */
+.dlg-settings .set-body { background: var(--chart), var(--paper); background-attachment: local; } .dlg-settings .set-body > section { padding: 1.2rem 1.4rem; background: #fbf5e6; border: 1px solid #d3c5a2; border-radius: var(--r); box-shadow: 0 1px 0 #b9a77c; } .small .dlg-settings .set-body { gap: 1rem; } .small .dlg-settings .set-body > section { padding: 1rem 1.1rem; }
+.dlg-settings .check + .check, .dlg-settings .check + .field, .dlg-settings .field + .check { border-top: 1px dashed #d3c5a2; padding-top: 0.8rem; }
+/* the page of the morning */
+.t-past .t-tile, .t-tiles > * { background: #fbf5e6; border: 1px solid #d3c5a2; }
+/* windows with a name: the same board */
+.dlg-welcome .box, .dlg-fresh .box, .dlg-install .box, .dlg-tier .box, .dlg-ending .box { overflow-x: hidden; box-shadow: var(--shadow); padding-top: 0; background: var(--chart), var(--paper); }
+.dlg-welcome h2, .dlg-fresh h2:first-child, .dlg-install .p-head, .dlg-tier h1, .dlg-ending h1 { position: relative; margin-inline: -2.4rem; padding: 1.2rem 2.4rem 1.7rem; background: var(--rope) repeat-x bottom, var(--grain), linear-gradient(var(--board), var(--board-2)); color: var(--cream); } .dlg-install .p-head .x { color: var(--cream); } .dlg-install .p-head { padding-block: 0.6rem 1.2rem !important; }
+.dlg-tier .over, .dlg-ending .over { margin: 0 -2.4rem -1.4rem; padding: 1.4rem 2.4rem 0; background: var(--board); color: #dcbc83; }
+.dlg-title .box { background: var(--chart), var(--paper); } .dlg-title h1 { border: 0; padding: 0.2em 0.35em 0.4em; background: var(--rope) repeat-x bottom, var(--grain), linear-gradient(var(--board), var(--board-2)); color: var(--cream); border-radius: var(--r) var(--r) 0 0; }
+.t-sums div { background: #fbf5e6; border: 1px solid #d3c5a2; box-shadow: 0 1px 0 #b9a77c; }
+.m-days button { white-space: normal; line-height: 1.15; align-content: end; } body:not(.small) .d-money { gap: 1.2rem; grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr); } .d-build .pips { flex-wrap: wrap; gap: 0.3rem 0.5rem; } .d-build .pips span { margin: 0; }
+/* somebody speaks: chart paper with a rope along the top, and a plate for the name */
+.s-body { background: var(--rope) repeat-x top, var(--chart), var(--paper); overflow: visible; } .s-body.letter { background: var(--rope) repeat-x top, #fbf6e6; } .s-text > b:first-child { display: inline-block; padding: 0.1rem 0.9rem; border-radius: 3px; background: var(--board); color: var(--cream); }
+#inspector { overflow-x: hidden; }
