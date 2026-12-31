@@ -174,7 +174,7 @@ export const HELP_PAGES = [
     ['send',    'Send a boat', 'Press a boat, choose a trip and press Send. The trip pays when she is back at the dock.'],
     ['map',     'Good trips', 'Each yellow dot is one trip at full pay. When none is left, a trip pays half. New ones come every morning, and more of them where you left some.'],
     ['night',   'Day and night', 'Passengers sail between 06:00 and 20:00. Fishing boats also go out at night. When all boats are in port in the evening, you can skip to the morning.'],
-    ['wheel',   'At the wheel', 'You can steer a small boat without a skipper yourself. Every hit costs a heart, and every heart is a part of the pay.'],
+    ['wheel',   'At the wheel', 'You can steer a small boat without a skipper yourself. Every hit costs a heart, and every heart is a part of the pay. You choose the speed, in the harbor too. The faster she is, the wider she turns and the longer she needs to stop.'],
     ['trouble', 'When she breaks down', 'With a tug she keeps her full pay. If she limps home, she gets half. Under Fleet you can decide it once for all boats.'],
     ['rocks',   'Rocks, logs and crates', 'They lie out at sea, new ones every day. A good skipper hits them less, and a cleaning company takes them away for a week.'],
   ]],

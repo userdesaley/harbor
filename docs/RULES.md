@@ -178,6 +178,7 @@ Big trips are private charters, island crossings and freight runs.
   - Rock: a leak (10 to 20% of a full tank is gone) or a damaged hull (14% more condition). If the rest of the fuel is too little for the way home, she runs dry and needs a tug. A full tank is always enough. A trip with less than that reserve is marked "no reserve".
   - Log: a bent propeller (she comes home at 65% speed) or, on a fishing boat, a torn net (fishing takes half as long again).
   - Crate: 15 to 35% of the catch, the freight or the fares.
+  - At the wheel a motorboat reaches 47 knots, a fishing boat 33 and a sailing boat 31, in the harbor as well as outside.
   - At the wheel: a rock costs 12% of a full tank, a log 20% of your top speed until you are home, and every hit a heart.
 - Three new skippers look for work every morning. Hiring one costs five days of their wages.
 

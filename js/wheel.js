@@ -85,7 +85,7 @@ export class Wheel {
   // What the panel shows.
   info() {
     const H = this.H, T = H.target(), J = JOBS[H.job], d = Math.hypot(T.x - H.x, T.z - H.z);
-    const text = this.T ? this.T.t < 0 ? 'The tug is on its way to you' : 'The tug pulls you home' : H.phase === 'dry' ? 'Out of fuel. Call a tug.' : H.phase === 'launch' ? this.own ? 'She backs out of her berth' : 'Tomas pushes you off' : H.phase !== 'sail' ? 'Home' : T.berth ? (d < 40 ? 'Slowly now. Touch the green ring to dock' : 'Back to the dock') : T.hold ? (d < T.r ? (Math.abs(H.v) < 3 ? 'The net is filling' : 'Slow down and stop here') : 'To the fishing spot') : H.i + 1 === H.pts.length ? 'Back through the harbor entrance' : H.i ? J.text : 'Out through the harbor entrance';
+    const text = this.T ? this.T.t < 0 ? 'The tug is on its way to you' : 'The tug pulls you home' : H.phase === 'dry' ? 'Out of fuel. Call a tug.' : H.phase === 'launch' ? this.own ? 'She backs out of her berth' : 'Tomas pushes you off' : H.phase !== 'sail' ? 'Home' : T.berth ? (d < 40 + 3 * Math.abs(H.v) ? 'Slowly now. Touch the green ring to dock' : 'Back to the dock') : T.hold ? (d < T.r ? (Math.abs(H.v) < 3 ? 'The net is filling' : 'Slow down and stop here') : 'To the fishing spot') : H.i + 1 === H.pts.length ? 'Back through the harbor entrance' : H.i ? J.text : 'Out through the harbor entrance';
     return { label: J.label, text, left: Math.max(0, Math.round((d - T.r) / 5) * 5), hearts: this.own ? H.hearts : null, speed: Math.round(Math.abs(H.v) * 1.94), hold: T.hold ? H.hold / T.hold : null, fuel: this.own ? Math.round(H.left) : null, low: this.own && H.left < H.need * 1.3, dry: H.phase === 'dry', towed: !!this.T };
   }
 }

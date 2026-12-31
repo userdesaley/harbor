@@ -168,7 +168,7 @@ Every message has a button that closes it. One about a sight stays 12 seconds; t
 - The four buttons at the bottom have an icon, a word and a number or a mark. Build, Fleet and the other pages are sheets: upright they leave the harbor in sight above them until their list is read further down, sideways beside them. A tap on the harbor closes them, and so does pulling them down. Only the map takes the whole screen.
 - The arrow in the head of a panel makes it short. Following a boat does so by itself. Upright the panel can also be pulled down and up.
 - Fingers work as on a map: one moves, two zoom, turn and tilt. A tap chooses, two taps go there, a long press on a place sends the chosen boat. A tap on the name of a boat counts as the boat. Two round buttons show the whole harbor and the view from above.
-- At the wheel there are two levers. The left one turns the boat and goes back to the middle. The right one is the engine and stays where it is left.
+- At the wheel there are two levers. The left one turns the boat and goes back to the middle. The right one is the engine and stays where it is left. No speed limit anywhere: the lever alone decides. A fast boat turns wider and needs longer to stop, and pulling the lever back brakes.
 - The game asks for full screen when it starts, and the screen stays on while the clock runs. Back closes what is open, and leaves the game only when pressed twice.
 - The picture begins at a middle quality and gets better when there is time for it. The phone remembers where it ended.
 
