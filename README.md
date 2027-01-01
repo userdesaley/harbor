@@ -1,10 +1,12 @@
 <div align="center">
 
-<a href="https://userdesaley.github.io/harbor/"><img src="media/cover.jpg" alt="Harbor: build a harbor, meet its people, beat Vivian" width="100%"></a>
+<a href="https://userdesaley.github.io/harbor/"><img src="media/cover.jpg" alt="Harbor: fireworks over the Grand Harbor" width="100%"></a>
 
 # Harbor
 
 **A broken dock, one old boat and a debt. Turn them into the Grand Harbor.**
+
+A calm 3D strategy game about boats, people, and choices you remember.
 
 ### [▶ Play now](https://userdesaley.github.io/harbor/) &nbsp;·&nbsp; [🎬 Watch the video](https://userdesaley.github.io/harbor/media/harbor.mp4) &nbsp;·&nbsp; [הסבר בעברית](#hebrew)
 
@@ -16,7 +18,7 @@ Free, in your browser, on a computer or a phone. Nothing to install. In English 
 
 [![A short look at the game. Click for the whole video with sound](media/preview.webp)](https://userdesaley.github.io/harbor/media/harbor.mp4)
 
-<div align="center"><sub>Click the picture to watch the whole video, one minute, with sound.</sub></div>
+<div align="center"><sub>Click the picture to watch the whole video, one minute, with the music and sounds of the game.</sub></div>
 
 ## The game
 
@@ -26,16 +28,25 @@ Your aunt left you her harbor, and also her debt. At first you pump out the boat
 - ⛵ **A living harbor.** Motorboats, fishing boats, yachts, tugs, ferries and cargo ships, each with her own work.
 - 🏗️ **Build with a plan.** A building helps the dock it stands in front of, so the place matters.
 - 🖤 **Vivian Black wants your best places.** Stand guard, let her have one, or make a deal.
-- ⛈️ **Weather that matters.** A storm costs money when it catches a boat at sea.
+- 👋 **People with stories.** Tomas, Mia, Rosa and others. Listen to them, and a friend helps your harbor for good. And each of them knows a piece of what happened on the night the lamp went out.
 - 🔦 **Something is always going on.** A light on the water, a dog on the rocks, a buoy that sings. Your skippers tell you about it, and tomorrow you hear the next part.
 - 🎵 **Quiet music that goes with the hour.** A tune for the morning, another for the evening, and only the sea in between.
-- 👋 **People with stories.** Tomas, Mia, Rosa and others. Listen to them, and a friend helps your harbor for good. And each of them knows a piece of what happened on the night the lamp went out.
+
+### Two nights you will remember
 
 | | |
 |---|---|
-| ![The broken dock at the start](media/dock.jpg) | ![Vivian Black makes an offer](media/vivian.jpg) |
+| ![Waves break on the quay in the Great Storm](media/storm.jpg) | ![Boats with lamps show the ships the way through the fog](media/lights.jpg) |
+| ⛈️ **The Great Storm.** One night the sea comes for your harbor. You have a few teams and too many things to protect. What do you save? | 🏮 **The Night of Lights.** The Grand Harbor opens, and thick fog falls. Your boats become the lights that lead the ships home. There is not enough light for everybody. |
+
+## Pictures
+
+| | |
+|---|---|
+| ![The broken dock at the start](media/dock.jpg) | ![The same harbor, much later](media/evening.jpg) |
+| ![Vivian Black makes an offer](media/vivian.jpg) | ![The choice before the Great Storm](media/choice.jpg) |
 | ![The page of the morning](media/today.jpg) | ![The map with the good trips](media/map.jpg) |
-| ![A storm over the harbor](media/storm.jpg) | ![The harbor in the evening](media/evening.jpg) |
+| ![A cruise ship follows the lights into the harbor](media/ship.jpg) | ![Fireworks over the Grand Harbor](media/fireworks.jpg) |
 
 ![The people of the harbor: Tomas, Mia, Ingrid, Henry and Odette, Bruno, Vivian, Rosa and Aunt Marta](media/people.jpg)
 
@@ -78,6 +89,8 @@ Harbor saves by itself in your browser. To take your harbor to another device, u
 
 [![המשחק בעברית](media/hebrew.jpg)](https://userdesaley.github.io/harbor/)
 
+[🎬 לצפות בסרטון](https://userdesaley.github.io/harbor/media/harbor.mp4)
+
 ### הסיפור
 
 הדודה שלכם השאירה לכם נמל, וגם חוב. יש לכם רציף שבור וסירה אחת ישנה. בהתחלה אתם שואבים את המים מהסירה, מתקנים את הרציף ומשיטים את הסירה בעצמכם. אחר כך אתם שוכרים סקיפרים, והנמל מתחיל לגדול.
@@ -94,6 +107,8 @@ Harbor saves by itself in your browser. To take your harbor to another device, u
 - **לא לקחת הכול.** אם משאירים הפלגה טובה אחת במקום, מחר יחזרו שם יותר הפלגות.
 - **ויויאן בלאק** רוצה את המקומות הכי טובים שלכם. אפשר לעמוד על המשמר, לוותר לה או לעשות איתה עסקה.
 - **סערה** שתופסת סירה בים עולה ביוקר. כדאי להסתכל על התחזית.
+- **הסערה הגדולה.** לילה אחד הים עולה על הנמל. יש לכם מעט צוותים, ויותר מדי דברים להגן עליהם. על מה תגנו?
+- **ליל האורות.** הנמל הגדול נפתח, וערפל כבד יורד. הסירות שלכם הן האורות שמובילים את האוניות הביתה, ואין מספיק אורות לכולם.
 - **אורחים** שמקבלים את המקום שהם רוצים משלמים יותר.
 - **תמיד קורה משהו.** אור על המים, כלב על הסלעים, מצוף ששר. הסקיפרים מספרים לכם, ומחר שומעים את ההמשך.
 - **לאנשים יש סיפורים.** מי שמקשיב להם מרוויח חבר, והחבר עוזר לנמל לתמיד. וכל אחד מהם יודע חלק ממה שקרה בלילה שבו המנורה כבתה.
