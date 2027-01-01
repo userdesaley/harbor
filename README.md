@@ -37,7 +37,7 @@ A calm 3D strategy game about boats, people, and choices you remember.
 
 ## See it
 
-[![A short look at the game. Click for the whole video with sound](media/preview.webp)](https://userdesaley.github.io/harbor/media/harbor.mp4)
+<a href="https://userdesaley.github.io/harbor/media/harbor.mp4"><img src="media/preview.webp" alt="A short look at the game. Click for the whole video with sound" width="100%"></a>
 
 <div align="center"><sub>Click the picture to watch the whole video, one minute, with the music and sounds of the game.</sub></div>
 
@@ -53,14 +53,9 @@ In the first days you do everything yourself: you pump out the boat, repair the 
 
 ## How a day works
 
-```mermaid
-flowchart LR
-  A["🌅 Morning<br>weather, guests, clients"] --> B["🧭 Choose<br>trips, berths, one job"]
-  B --> C["⛵ Boats sail<br>and bring money"]
-  C --> D["🏗️ Build and buy<br>boats, docks, buildings"]
-  D --> E["⭐ Reach goals<br>and the next stage"]
-  E --> A
-```
+| 🌅 Morning | 🧭 Choose | ⛵ Sail | 🏗️ Build | ⭐ Grow |
+|:---:|:---:|:---:|:---:|:---:|
+| The weather, the guests and the clients of the day | Trips for your boats, berths for guests, one job | The boats go out and bring money home | Boats, docks and buildings | Reach goals and the next stage |
 
 The harbor never waits for a menu. Guests lie outside the breakwater with their name over the boat, Vivian's yacht really sails in, and your boats really go where you send them.
 
@@ -252,7 +247,7 @@ flowchart LR
   S --> T["<b>tools/</b><br>test players and checks"]
 ```
 
-The rules know nothing about the picture. So programs can play whole harbors in seconds and check every rule, every story and every save. GitHub runs these checks after every change.
+The rules know nothing about the picture. So programs can play whole harbors in seconds and check the rules, the stories and the saves. GitHub runs these checks after every change.
 
 ```sh
 node tools/app.mjs             # every file is there, also for playing without internet
