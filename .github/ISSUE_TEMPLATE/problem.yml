@@ -1,0 +1,21 @@
+name: Something does not work
+description: Tell us about a problem in the game, in English or Hebrew
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes: { label: What happened?, description: "What did you do, and what did you see? A picture helps a lot." }
+    validations: { required: true }
+  - type: textarea
+    id: expected
+    attributes: { label: What did you expect? }
+  - type: dropdown
+    id: device
+    attributes: { label: Where do you play?, options: [Computer, Phone, Tablet] }
+    validations: { required: true }
+  - type: input
+    id: browser
+    attributes: { label: Which browser?, placeholder: Chrome on Windows }
+  - type: input
+    id: day
+    attributes: { label: Which day and stage of the game?, placeholder: "Day 12, Marina" }

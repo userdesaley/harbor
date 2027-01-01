@@ -1,0 +1,11 @@
+name: An idea
+description: Something that would make Harbor more fun, in English or Hebrew
+labels: [enhancement]
+body:
+  - type: textarea
+    id: idea
+    attributes: { label: What is your idea? }
+    validations: { required: true }
+  - type: textarea
+    id: why
+    attributes: { label: What would it make better?, description: In Harbor every function has a purpose. What would this one give the player? }

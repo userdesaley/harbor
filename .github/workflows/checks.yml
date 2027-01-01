@@ -1,0 +1,28 @@
+name: Checks
+on:
+  push: { branches: [main] }
+  pull_request:
+  workflow_dispatch:
+permissions: { contents: read }
+jobs:
+  check:
+    name: ${{ matrix.name }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: Files, run: node tools/app.mjs }
+          - { name: Rules and saves, run: node tools/bots.mjs check 1 40 rules }
+          - { name: The beginning, run: node tools/begin.mjs }
+          - { name: Stories, run: node tools/stories.mjs }
+          - { name: Messages, run: node tools/words.mjs && node tools/quiet.mjs }
+          - { name: The two nights, run: node tools/gale.mjs && node tools/lights.mjs }
+          - { name: Boat traffic, run: node tools/traffic.mjs }
+          - { name: Tunes, run: node tools/tunes.mjs }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: ${{ matrix.run }}

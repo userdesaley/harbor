@@ -1,6 +1,6 @@
-# Harbor: complete rules, for review
+# Harbor: the complete rules
 
-Harbor is a 3D harbor management game that runs in the browser (Three.js). It is for one player, in English and Hebrew. This document describes the version of 27 December 2026. The numbers are taken from the game's code and are for the Standard difficulty unless stated otherwise.
+Harbor is a 3D harbor management game that runs in the browser (Three.js). It is for one player, in English and Hebrew. This document describes the version of 31 December 2026. The numbers are taken from the game's code and are for the Standard difficulty unless stated otherwise.
 
 ## 1. The idea
 
@@ -396,7 +396,7 @@ In a separate builder's test, well-placed buildings paid for themselves in about
 - The Grand Harbor has not been balance-tested.
 - Speed on a real graphics card and sound have not been tested by a person. Touch control was tested with simulated fingers only.
 
-## 18. Questions for the reviewer
+## 18. Open questions
 
 1. Which rules are hard to understand for a new player, and how could they be simpler?
 2. Which decisions are not real decisions, because one answer is nearly always best?
@@ -406,6 +406,4 @@ In a separate builder's test, well-placed buildings paid for themselves in about
 6. Does the step from steering in the beginning to managing afterwards work?
 7. Since you cannot lose, is there enough tension?
 8. What would make a player come back the next day?
-9. What are the three most valuable changes, in order? Please give concrete rules and numbers.
-
-Please name the section you are commenting on, and separate problems in the rules from matters of taste.
+9. What are the three most valuable changes, in order?
