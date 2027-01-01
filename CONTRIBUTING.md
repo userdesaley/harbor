@@ -16,6 +16,8 @@ Open an issue for that too. Good ideas for Harbor have three things in common:
 
 ## You want to change the code
 
+Harbor is not open source: [all rights are reserved](LICENSE.md). You may change a copy only to prepare a change for this repository.
+
 Please open an issue first, so that we can talk about it before you spend time on it. Then:
 
 1. Read [Working on Harbor](docs/DEVELOPING.md). It says what is in which file.

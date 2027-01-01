@@ -270,6 +270,10 @@ node tools/words.mjs           # the messages of whole games
 - 3D drawing: [Three.js](https://threejs.org/), MIT License, [included here](lib/THREE-LICENSE.txt).
 - The people are made from the free body of [MakeHuman](https://static.makehumancommunity.org/) (CC0). No picture of a real person was used.
 
+## License
+
+**© 2026-2027 userdesaley. All rights reserved.** You may play Harbor for free and look at the code. You may not copy, change, publish or sell the game or parts of it without permission. Three.js and the MakeHuman body keep their own free licenses. [The whole text](LICENSE.md)
+
 <a id="hebrew"></a>
 
 <div dir="rtl">
